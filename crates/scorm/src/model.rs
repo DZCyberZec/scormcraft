@@ -154,6 +154,21 @@ fn button(locale: &str, label: &str, name: &str, action: Option<ButtonAction>, (
     b
 }
 
+/// Italian for an `it` locale, English otherwise: the names the author sees in the editor.
+pub fn tr<'a>(locale: &str, it: &'a str, en: &'a str) -> &'a str {
+    if locale.split('-').next() == Some("it") { it } else { en }
+}
+
+/// Visible name of a tab button; the importer paints idle tabs by this prefix (see `idle_tab`).
+fn tab_name(locale: &str, label: &str, active: bool) -> String {
+    let p = if active { tr(locale, "Scheda attiva: ", "Active tab: ") } else { idle_tab_prefix(locale) };
+    clip(&format!("{p}{label}"), 255)
+}
+
+pub fn idle_tab_prefix(locale: &str) -> &'static str {
+    tr(locale, "Scheda: ", "Tab: ")
+}
+
 fn submit_label(locale: &str) -> &'static str {
     match locale.split('-').next().unwrap_or("") {
         "it" => "Invia",
@@ -198,7 +213,7 @@ pub fn placed_quiz_slide(locale: &str, name: &str, title: Option<&str>, prompt: 
         return None;
     }
     let action = ButtonAction { kind: ButtonActionType::Submit, target: None };
-    blocks.push(button(locale, submit_label(locale), "submit", Some(action), at(MARGIN, y, 180.0, BUTTON_H)));
+    blocks.push(button(locale, submit_label(locale), tr(locale, "Pulsante Invia", "Submit button"), Some(action), at(MARGIN, y, 180.0, BUTTON_H)));
     let style = TextStyle { font_family: "var(--pd-font-body)".into(), font_size: BODY_FONT, color: scormcraft_core::Color::hex("#333333"), ..Default::default() };
     let mut q = question.clone();
     q.base.placement = Some(Box::new(QuestionPlacement { choices: boxes, style: Some(style), accent: None }));
@@ -228,16 +243,17 @@ pub fn tabs_slide(locale: &str, name: &str, title: &str, tabs: Vec<Tab>) -> Opti
     let labels: Vec<String> = tabs.iter().map(|t| t.label.clone()).collect();
     let layer_ids: Vec<String> = labels.iter().map(|_| new_id("layer")).collect();
     let (mut layers, mut triggers) = (Vec::new(), Vec::new());
-    let mut click = |target: &Block, layer_id: &str| {
+    let mut click = |target: &Block, layer_id: &str, label: &str| {
         triggers.push(json!({
             "id": new_id("trigger"),
+            "name": clip(&format!("{}{label}", tr(locale, "Mostra scheda: ", "Show tab: ")), 255),
             "event": { "type": "click", "targetId": target.id() },
             "actions": [{ "type": "showLayer", "layerId": layer_id }],
         }));
     };
     for (i, label) in labels.iter().enumerate() {
-        let btn = button(locale, label, "tab", None, place(i));
-        click(&btn, &layer_ids[i]);
+        let btn = button(locale, label, &tab_name(locale, label, false), None, place(i));
+        click(&btn, &layer_ids[i], label);
         blocks.push(btn);
     }
     // A layer covers the slide and takes the clicks, so it carries the whole row
@@ -245,9 +261,9 @@ pub fn tabs_slide(locale: &str, name: &str, title: &str, tabs: Vec<Tab>) -> Opti
     for (i, tab) in tabs.into_iter().enumerate() {
         let mut shown = Vec::new();
         for (j, label) in labels.iter().enumerate() {
-            let btn = button(locale, label, if j == i { "tab-active" } else { "tab" }, None, place(j));
+            let btn = button(locale, label, &tab_name(locale, label, j == i), None, place(j));
             if j != i {
-                click(&btn, &layer_ids[j]);
+                click(&btn, &layer_ids[j], label);
             }
             shown.push(btn);
         }

@@ -86,6 +86,11 @@ pub fn Backstage() -> Element {
                             crate::i18n::LanguagePicker {}
                         }
                         div { class: "backstage-card",
+                            h2 { {tr("Interface")} }
+                            p { class: "studio-muted", {tr("Simple shows what you need to edit text, check questions, preview and publish. Advanced shows every tool. Nothing is removed: switch any time.")} }
+                            super::interface::InterfacePicker {}
+                        }
+                        div { class: "backstage-card",
                             h2 { {tr("Appearance")} }
                             p { class: "studio-muted", {tr("Skins change how SCORMCraft looks: colours, corners, font and where the toolbar lives.")} }
                             button { r#type: "button", class: "studio-button ghost", onclick: move |_| crate::skin::store::open_appearance(), {tr("Appearance\u{2026}")} }

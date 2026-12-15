@@ -14,6 +14,7 @@ use dioxus::prelude::*;
 use super::commands::{self, Btn, Cmd, Content, Entry, Item, Menu, State, TabId, Widget};
 use super::{design, format, gallery, home, insert, topbar, transitions, Group};
 use crate::editor::icons::Icon;
+use crate::editor::interface::{self, Pane};
 use crate::editor::statusbar::SaveText;
 use crate::editor::ui::{Ui, Zoom};
 use crate::editor::{actions, animation_pane, designs, inspector, masters, review, thumbnails, triggers, Doc, MenuItem, PopoverMenu};
@@ -217,9 +218,10 @@ fn TabStrip() -> Element {
     let doc = use_context::<Doc>();
     let mut ui = use_context::<Ui>();
     let has_selection = !doc.selection.read().is_empty();
-    let current = commands::effective_tab((ui.ribbon_tab)(), has_selection);
+    let simple = interface::simple();
+    let current = commands::effective_tab((ui.ribbon_tab)(), has_selection, simple);
     let collapsed = (ui.ribbon_collapsed)();
-    let tabs = commands::visible_tabs(has_selection);
+    let tabs = commands::visible_tabs(has_selection, simple);
     let mut mounted = use_signal(HashMap::<TabId, Rc<MountedData>>::new);
     rsx! {
         div { class: "office-tabs",
@@ -280,7 +282,7 @@ fn RibbonBody() -> Element {
         return rsx! {};
     }
     let has_selection = !doc.selection.read().is_empty();
-    let current = commands::effective_tab((ui.ribbon_tab)(), has_selection);
+    let current = commands::effective_tab((ui.ribbon_tab)(), has_selection, interface::simple());
     // Keyed by the tab, so each tab measures its own groups.
     rsx! { RibbonPanel { key: "{current:?}", current } }
 }
@@ -293,6 +295,7 @@ fn RibbonPanel(current: TabId) -> Element {
     use_context_provider(|| fit);
     let mut avail = fit.avail;
     let tab = current.tab();
+    let simple = interface::simple();
     rsx! {
         div {
             class: "ribbon-body",
@@ -308,9 +311,9 @@ fn RibbonPanel(current: TabId) -> Element {
             },
             match tab.content {
                 Content::Groups(groups) => rsx! {
-                    for g in groups.iter() {
+                    for g in groups.iter().filter(|g| interface::group_visible(current, g.name, simple)) {
                         Group { key: "{current:?}-{g.name}", label: g.name,
-                            for (i, item) in g.items.iter().enumerate() {
+                            for (i, item) in g.items.iter().enumerate().filter(|(_, it)| !(simple && matches!(it, Item::Big(b) if b.cmd == Cmd::InsertHotspot))) {
                                 ItemView { key: "{i}", item: *item }
                             }
                         }
@@ -541,7 +544,9 @@ pub fn DocTabs() -> Element {
     rsx! {
         div { class: "doctabs",
             div { class: "doctabs-list", role: "tablist", "aria-label": tr("Open views"),
+                if !interface::simple() {
                 button { r#type: "button", role: "tab", class: if story { "doctab on" } else { "doctab" }, "aria-selected": if story { "true" } else { "false" }, onclick: move |_| ui.story.set(true), {tr("Story View")} }
+                }
                 button { r#type: "button", role: "tab", class: if story { "doctab" } else { "doctab on" }, "aria-selected": if story { "false" } else { "true" }, onclick: move |_| ui.story.set(false), "{label}" }
             }
             span { class: "studio-spacer" }
@@ -588,7 +593,8 @@ pub fn Dock() -> Element {
         }
     });
     let mut tabs = vec![(DockTab::Slide, tr("Slide"))];
-    if (ui.animation_pane)() {
+    let simple = interface::simple();
+    if interface::pane_visible(Pane::Animation, simple) && (ui.animation_pane)() {
         tabs.push((DockTab::Animations, tr("Animations")));
     }
     if (ui.review_pane)() {
@@ -614,7 +620,9 @@ pub fn Dock() -> Element {
             div { class: "dock-body",
                 match active {
                     DockTab::Slide => rsx! {
-                        DockSection { title: tr("Triggers"), open: ui.triggers_pane, triggers::TriggersPane {} }
+                        if interface::pane_visible(Pane::Triggers, simple) {
+                            DockSection { title: tr("Triggers"), open: ui.triggers_pane, triggers::TriggersPane {} }
+                        }
                         DockSection { title: if one_block { tr("Properties") } else { tr("Slide Properties") }, open: ui.format_pane, inspector::Inspector {} }
                     },
                     DockTab::Animations => rsx! { animation_pane::AnimationPane {} },

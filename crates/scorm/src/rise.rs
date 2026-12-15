@@ -184,12 +184,12 @@ pub(crate) fn build(pkg: &Package, path: &str, data: &Value, manifest: Option<Ma
     let description = Some(plain(s(course, "description")));
     let mut course = model::course(model::Draft { title: course_title.clone(), description, locale: cx.locale.clone(), scenes, pools: Vec::new(), pass_percent: None, has_quiz: cx.has_quiz });
     look.apply(&mut cx, &mut course, &course_title);
-    rules(data, &mut course, &mut cx.notes);
+    rules(data, &cx.locale, &mut course, &mut cx.notes);
     Ok(Built { course, assets: cx.assets.into_assets(), notes: cx.notes })
 }
 
 /// Navigation, completion and the "finish this before going on" gates of the Rise course.
-fn rules(data: &Value, course: &mut Value, notes: &mut Vec<String>) {
+fn rules(data: &Value, locale: &str, course: &mut Value, notes: &mut Vec<String>) {
     let rise = &data["course"];
     let mode = Some(s(rise, "navigationMode")).filter(|m| !m.is_empty()).unwrap_or_else(|| s(&rise["navigation"], "mode"));
     let gated = match mode {
@@ -205,7 +205,8 @@ fn rules(data: &Value, course: &mut Value, notes: &mut Vec<String>) {
     if gated {
         let mut vars = Vec::new();
         let mut has_video = false;
-        for slide in course["scenes"].as_array_mut().into_iter().flatten().flat_map(|sc| sc["slides"].as_array_mut()).flatten() {
+        let tr = |it, en| model::tr(locale, it, en);
+        for (no, slide) in course["scenes"].as_array_mut().into_iter().flatten().flat_map(|sc| sc["slides"].as_array_mut()).flatten().enumerate() {
             let media: Vec<Value> = arr(slide, "blocks").iter().filter(|b| matches!(s(b, "type"), "video" | "audio")).map(|b| b["id"].clone()).collect();
             has_video |= arr(slide, "blocks").iter().any(|b| s(b, "type") == "video");
             let quiz = s(slide, "type") == "quiz";
@@ -214,13 +215,21 @@ fn rules(data: &Value, course: &mut Value, notes: &mut Vec<String>) {
             }
             // The lock is raised on every visit, so a flag remembers that the slide was done once.
             let var = model::new_id("var");
-            vars.push(json!({ "id": var, "name": format!("done-{}", vars.len() + 1), "type": "boolean", "defaultValue": false }));
+            let has_video = arr(slide, "blocks").iter().any(|b| s(b, "type") == "video");
+            // (done, lock, unlock) names, Italian or English.
+            let (done, lock, open) = match (quiz, has_video) {
+                (true, _) => (tr("domanda superata", "question passed"), tr("Blocca Avanti finché la domanda non è superata", "Lock Next until the question is passed"), tr("Sblocca Avanti con risposta corretta", "Unlock Next on a correct answer")),
+                (_, true) => (tr("video guardato", "video watched"), tr("Blocca Avanti finché il video non finisce", "Lock Next until the video ends"), tr("Sblocca Avanti a fine video", "Unlock Next at the end of the video")),
+                _ => (tr("audio ascoltato", "audio played"), tr("Blocca Avanti finché l'audio non finisce", "Lock Next until the audio ends"), tr("Sblocca Avanti a fine audio", "Unlock Next at the end of the audio")),
+            };
+            let name = format!("Slide {} {} ({done})", no + 1, tr("completata", "completed"));
+            vars.push(json!({ "id": var, "name": name, "type": "boolean", "defaultValue": false }));
             let unlock = json!([{ "type": "unlockNavigation", "direction": "next" }, { "type": "setVariable", "variableId": var, "value": true }]);
-            let mut triggers = vec![json!({ "id": model::new_id("trigger"), "event": { "type": "slideStart" },
+            let mut triggers = vec![json!({ "id": model::new_id("trigger"), "name": lock, "event": { "type": "slideStart" },
                 "conditions": [{ "variableId": var, "operator": "==", "value": false }], "actions": [{ "type": "lockNavigation", "direction": "next" }] })];
             // shortcut: with several media on one slide the first to end unlocks it; upgrade with a counter if that matters.
             let events = if quiz { vec![json!({ "type": "quizPass" })] } else { media.into_iter().map(|id| json!({ "type": "mediaComplete", "objectId": id })).collect() };
-            triggers.extend(events.into_iter().map(|event| json!({ "id": model::new_id("trigger"), "event": event, "actions": unlock })));
+            triggers.extend(events.into_iter().map(|event| json!({ "id": model::new_id("trigger"), "name": open, "event": event, "actions": unlock })));
             match slide["triggers"].as_array_mut() {
                 Some(t) => t.extend(triggers),
                 None => slide["triggers"] = json!(triggers),
@@ -319,7 +328,7 @@ impl Look {
     }
 
     /// Fonts, title colour, picture corners and button colours of blocks.
-    fn style(&self, blocks: &mut [Value]) {
+    fn style(&self, locale: &str, blocks: &mut [Value]) {
         for b in blocks {
             match b["type"].as_str() {
                 Some("text") => {
@@ -331,7 +340,7 @@ impl Look {
                 }
                 // A tab not shown is pale with the accent as its text; the shown tab and Submit are solid.
                 Some("button") => {
-                    let pale = b["name"] == "tab";
+                    let pale = b["name"].as_str().is_some_and(|n| n.starts_with(model::idle_tab_prefix(locale)));
                     b["fill"] = if pale { mix(&self.color, "#ffffff", 0.88) } else { self.color.clone() }.into();
                     if pale {
                         b["style"]["color"] = self.color.clone().into();
@@ -355,11 +364,11 @@ impl Look {
         for scene in course["scenes"].as_array_mut().into_iter().flatten() {
             for slide in scene["slides"].as_array_mut().into_iter().flatten() {
                 if let Some(blocks) = slide.get_mut("blocks").and_then(Value::as_array_mut) {
-                    self.style(blocks);
+                    self.style(&locale, blocks);
                 }
                 for layer in slide.get_mut("layers").and_then(Value::as_array_mut).into_iter().flatten() {
                     if let Some(blocks) = layer.get_mut("blocks").and_then(Value::as_array_mut) {
-                        self.style(blocks);
+                        self.style(&locale, blocks);
                     }
                 }
             }
@@ -774,6 +783,18 @@ mod tests {
     }
 
     #[test]
+    fn generated_names_are_human() {
+        let mut data = one_lesson(vec![tabs_block("tabs", 2)]);
+        data["course"]["navigationMode"] = json!("restricted");
+        for got in [restricted(json!({ "navigationMode": "restricted" })), import_of(&data, &[])] {
+            assert!(!serde_json::to_string(&got.course).unwrap().contains("done-"));
+            assert!(got.course.variables.iter().all(|v| v.name.starts_with("Slide ")), "{:?}", got.course.variables);
+            let triggers: Vec<_> = got.course.slides().flat_map(|s| s.base.triggers.iter()).collect();
+            assert!(!triggers.is_empty() && triggers.iter().all(|t| t.name.as_deref().is_some_and(|n| !n.is_empty())));
+        }
+    }
+
+    #[test]
     fn free_or_unknown_navigation_and_partial_completion() {
         use scormcraft_core::schema::{CourseCompletionRule, NavigationMode};
         let free = restricted(json!({ "navigationMode": "free", "exportSettings": { "completionPercentage": 60 } }));
@@ -830,7 +851,7 @@ mod tests {
                 for (j, b) in row.iter().enumerate() {
                     assert_eq!((b.base.position, b.base.size), (buttons[j].base.position, buttons[j].base.size));
                     assert!(all_ids.insert(b.id().clone()));
-                    assert_eq!(b.base.name.as_deref() == Some("tab-active"), j == i);
+                    assert_eq!(b.base.name.as_deref().is_some_and(|n| n.starts_with("Active tab")), j == i);
                     if j != i {
                         let t = s.base.triggers.iter().find(|t| matches!(&t.event, TriggerEvent::Click { target_id } if target_id == b.id())).expect("trigger on layer button");
                         assert!(matches!(&t.actions[..], [TriggerAction::ShowLayer { layer_id }] if layer_id == &layer_ids[j]));

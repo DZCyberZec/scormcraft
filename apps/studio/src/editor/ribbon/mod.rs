@@ -32,6 +32,7 @@ pub fn Ribbon() -> Element {
     // The Format panel has nothing to show once its selection goes away.
     let panel = match (ui.panel)() {
         Some(Panel::Format) if !has_selection => None,
+        Some(Panel::Design | Panel::Transitions) if super::interface::simple() => None,
         p => p,
     };
     rsx! {

@@ -355,8 +355,10 @@ fn SlideMenuList(id: Id, x: f64, y: f64, menu: Signal<Option<(Id, f64, f64)>>, r
             }, {tr("Change Design…")} }
             button { r#type: "button", role: "menuitem", onclick: move |_| { close(); renaming.set(Some(rename_id.clone())) }, {tr("Rename Slide…")} }
             button { r#type: "button", role: "menuitem", onclick: move |_| { close(); ui.slide_props.set(Some(id.clone())) }, {tr("Slide Properties…")} }
-            hr {}
-            button { r#type: "button", role: "menuitem", onclick: move |_| { close(); ui.story.set(true) }, {tr("Story View")} }
+            if !super::interface::simple() {
+                hr {}
+                button { r#type: "button", role: "menuitem", onclick: move |_| { close(); ui.story.set(true) }, {tr("Story View")} }
+            }
         }
     }
 }
