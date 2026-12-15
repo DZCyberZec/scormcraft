@@ -82,7 +82,7 @@ impl Lang {
     ];
 
     /// The languages the studio itself can be shown in.
-    pub const STUDIO: [Lang; 3] = [Lang::En, Lang::Es, Lang::PtBr];
+    pub const STUDIO: [Lang; 4] = [Lang::En, Lang::Es, Lang::PtBr, Lang::It];
 
     /// The BCP 47 tag, for `<html lang>`, a course's language and keeping the choice.
     pub fn tag(self) -> &'static str {
@@ -191,7 +191,7 @@ fn source(domain: Domain, lang: Lang) -> &'static str {
         };
     }
     match domain {
-        Domain::Studio => files!("studio": Es => "es", PtBr => "pt-BR"),
+        Domain::Studio => files!("studio": Es => "es", PtBr => "pt-BR", It => "it"),
         Domain::Player => files!("player":
             Es => "es", PtBr => "pt-BR", Fr => "fr", De => "de", It => "it", Nl => "nl", Id => "id",
             Pl => "pl", Tr => "tr", Ja => "ja", Ko => "ko", ZhHans => "zh-Hans", Vi => "vi", Th => "th"),
