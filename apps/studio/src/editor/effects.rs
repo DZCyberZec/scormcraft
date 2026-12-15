@@ -35,7 +35,7 @@ impl Category {
         match self {
             Category::Entrance => mark("Entrance"),
             Category::Emphasis => mark("Emphasis"),
-            Category::Exit => mark("Exit"),
+            Category::Exit => mark("Exit (animation)"),
         }
     }
 
