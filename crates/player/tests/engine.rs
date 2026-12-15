@@ -1457,3 +1457,24 @@ fn an_enormous_slide_with_a_state_listener_stops_the_chain_early() {
     assert!(started.elapsed().as_secs_f64() < 1.0, "took {:?}", started.elapsed());
     assert!(fx.iter().any(|e| matches!(e, Effect::TriggerLimit { .. })));
 }
+
+/// The gate the Rise importer builds: Next locked on slide start until the video ends, and not locked again on a revisit.
+#[test]
+fn a_video_gate_refuses_next_until_the_media_ends_and_stays_open_on_a_revisit() {
+    let video = json!({ "id": id(30), "type": "video", "src": "media/v.mp4", "position": { "x": 0, "y": 0 }, "size": { "width": 10, "height": 10 } });
+    let gate = json!([
+        { "id": id(40), "event": { "type": "slideStart" }, "conditions": [{ "variableId": id(50), "operator": "==", "value": false }],
+          "actions": [{ "type": "lockNavigation", "direction": "next" }] },
+        { "id": id(41), "event": { "type": "mediaComplete", "objectId": id(30) },
+          "actions": [{ "type": "unlockNavigation", "direction": "next" }, { "type": "setVariable", "variableId": id(50), "value": true }] }
+    ]);
+    let vars = json!({ "variables": [{ "id": id(50), "name": "done-1", "type": "boolean", "defaultValue": false }] });
+    let c = course(vec![slide(10, json!({ "blocks": [video], "triggers": gate })), slide(11, json!({})), slide(12, json!({}))], vars);
+    let mut p = Player::new(c, 1);
+    p.handle(Input::Start);
+    assert_eq!(refused(&p.handle(Input::Next)), Some(Refusal::Locked));
+    p.handle(Input::MediaEnded { block_id: iid(30) });
+    assert_eq!(entered(&p.handle(Input::Next)), [iid(11)]);
+    assert_eq!(entered(&p.handle(Input::Prev)), [iid(10)]);
+    assert_eq!(entered(&p.handle(Input::Next)), [iid(11)], "a finished slide does not lock again");
+}

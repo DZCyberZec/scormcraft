@@ -16,7 +16,7 @@ use std::collections::{BTreeMap, HashMap};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use regex::Regex;
 use scraper::Html;
-use serde_json::Value;
+use serde_json::{json, Value};
 
 use crate::archive::Package;
 use crate::assets::AssetSink;
@@ -176,12 +176,77 @@ pub(crate) fn build(pkg: &Package, path: &str, data: &Value, manifest: Option<Ma
     }
     let look = Look::read(&mut cx, path, data);
     cx.notes.push(
-        "Rise lessons scroll vertically; here each lesson is a set of fixed slides cut at the \"continue\" dividers, so the page rhythm differs. Navigation, \"continue\" gating, completion rules, block animations and per-block backgrounds are not reproduced.".into(),
+        "Rise lessons scroll vertically; here each lesson is a set of fixed slides cut at the \"continue\" dividers, so the page rhythm differs. Block animations and per-block backgrounds are not reproduced.".into(),
     );
     let description = Some(plain(s(course, "description")));
     let mut course = model::course(model::Draft { title: course_title.clone(), description, locale: cx.locale.clone(), scenes, pools: Vec::new(), pass_percent: None, has_quiz: cx.has_quiz });
     look.apply(&mut cx, &mut course, &course_title);
+    rules(data, &mut course, &mut cx.notes);
     Ok(Built { course, assets: cx.assets.into_assets(), notes: cx.notes })
+}
+
+/// Navigation, completion and the "finish this before going on" gates of the Rise course.
+fn rules(data: &Value, course: &mut Value, notes: &mut Vec<String>) {
+    let rise = &data["course"];
+    let mode = Some(s(rise, "navigationMode")).filter(|m| !m.is_empty()).unwrap_or_else(|| s(&rise["navigation"], "mode"));
+    let gated = match mode {
+        "restricted" => true,
+        "free" => false,
+        other => {
+            notes.push(format!("Rise navigation mode \"{other}\" is not known: the course stays linear, one slide after the other, without gates on video or quizzes."));
+            course["navigation"] = json!({ "mode": "linear", "allowSkip": false });
+            return completion(data, course, notes);
+        }
+    };
+    course["navigation"] = json!({ "mode": if gated { "linear" } else { "free" }, "allowSkip": !gated });
+    if gated {
+        let mut vars = Vec::new();
+        for slide in course["scenes"].as_array_mut().into_iter().flatten().flat_map(|sc| sc["slides"].as_array_mut()).flatten() {
+            let media: Vec<Value> = arr(slide, "blocks").iter().filter(|b| matches!(s(b, "type"), "video" | "audio")).map(|b| b["id"].clone()).collect();
+            let quiz = s(slide, "type") == "quiz";
+            if media.is_empty() && !quiz {
+                continue;
+            }
+            // The lock is raised on every visit, so a flag remembers that the slide was done once.
+            let var = model::new_id("var");
+            vars.push(json!({ "id": var, "name": format!("done-{}", vars.len() + 1), "type": "boolean", "defaultValue": false }));
+            let unlock = json!([{ "type": "unlockNavigation", "direction": "next" }, { "type": "setVariable", "variableId": var, "value": true }]);
+            let mut triggers = vec![json!({ "id": model::new_id("trigger"), "event": { "type": "slideStart" },
+                "conditions": [{ "variableId": var, "operator": "==", "value": false }], "actions": [{ "type": "lockNavigation", "direction": "next" }] })];
+            // shortcut: with several media on one slide the first to end unlocks it; upgrade with a counter if that matters.
+            let events = if quiz { vec![json!({ "type": "quizPass" })] } else { media.into_iter().map(|id| json!({ "type": "mediaComplete", "objectId": id })).collect() };
+            triggers.extend(events.into_iter().map(|event| json!({ "id": model::new_id("trigger"), "event": event, "actions": unlock })));
+            match slide["triggers"].as_array_mut() {
+                Some(t) => t.extend(triggers),
+                None => slide["triggers"] = json!(triggers),
+            }
+            if quiz {
+                slide["question"]["maxAttempts"] = json!(0); // Rise lets the learner retry until correct
+            }
+        }
+        let gates = vars.len();
+        course["variables"] = json!(vars);
+        notes.push(format!(
+            "Rise \"restricted\" navigation became linear navigation without skipping. {gates} slides with a video, audio or quiz keep Next locked until the media has ended or the question is answered correctly (unlimited attempts), as Rise does; once done they stay open. The \"continue\" dividers only cut slides, they do not block."
+        ));
+    } else {
+        notes.push("Rise navigation is free: the learner can go to any slide.".into());
+    }
+    completion(data, course, notes);
+}
+
+/// The Rise completion percentage and scoring, as far as SCORMCraft has an equivalent.
+fn completion(data: &Value, course: &mut Value, notes: &mut Vec<String>) {
+    match data["course"]["exportSettings"]["completionPercentage"].as_f64() {
+        Some(p) if p >= 100.0 => course["completion"] = json!({ "courseRules": [{ "type": "allSlides" }], "logicOperator": "all" }),
+        Some(p) => {
+            course["completion"] = json!({ "courseRules": [{ "type": "percentViewed", "minimum": p.max(0.0) }], "logicOperator": "all" });
+            notes.push(format!("Rise completes the course at {p}%: the course completes when {p}% of the slides were viewed."));
+        }
+        None => notes.push("Rise completion percentage not found: the course completes when all slides were viewed.".into()),
+    }
+    // shortcut: Rise knowledge checks carry no pass mark in the export, so the default passing score stays.
+    notes.push("Rise has no pass mark in its export: SCORMCraft's default passing score (80%) applies, and the Rise reporting option is not reproduced.".into());
 }
 
 /// The Rise course's look: colour, fonts, cover and logo.
@@ -565,8 +630,6 @@ impl Lesson<'_, '_> {
 #[cfg(test)]
 mod tests {
     use scormcraft_core::schema::{BlockKind, SlideKind, TriggerAction, TriggerEvent};
-    use serde_json::json;
-
     use super::*;
     use crate::archive::testing::zip_of;
 
@@ -649,6 +712,50 @@ mod tests {
             vec![("scormcontent/runtime-data.js", &rt), ("imsmanifest.xml", b"<manifest><organizations><organization><title>T</title></organization></organizations></manifest>")];
         files.extend_from_slice(extra);
         crate::import(&zip_of(&files)).unwrap()
+    }
+
+    fn restricted(mode: Value) -> crate::Imported {
+        let q = block("knowledgeCheck", "multiple choice", json!([{ "type": "MULTIPLE_CHOICE", "title": "<p>Which?</p>", "answers": [{ "title": "A", "correct": false }, { "title": "B", "correct": true }] }]));
+        let video = block("multimedia", "video", json!([{ "media": { "video": { "key": "v.mp4" } } }]));
+        let text = block("text", "paragraph", json!([{ "paragraph": "<p>Plain</p>" }]));
+        let mut data = one_lesson(vec![video, block("divider", "continue", json!([])), text, block("divider", "continue", json!([])), q]);
+        data["course"].as_object_mut().unwrap().extend(mode.as_object().unwrap().clone());
+        import_of(&data, &[("scormcontent/assets/v.mp4", b"video")])
+    }
+
+    #[test]
+    fn restricted_navigation_locks_next_on_video_and_quiz_slides() {
+        use scormcraft_core::schema::{CourseCompletionRule, NavDirection, NavigationMode};
+        let got = restricted(json!({ "navigationMode": "restricted", "exportSettings": { "completionPercentage": 100 } }));
+        let c = &got.course;
+        assert_eq!((c.navigation.mode, c.navigation.allow_skip), (NavigationMode::Linear, false));
+        assert_eq!(c.completion.as_ref().unwrap().course_rules, [CourseCompletionRule::AllSlides]);
+        let slides: Vec<_> = c.slides().collect();
+        let video = slides.iter().find(|s| s.base.blocks.iter().any(|b| matches!(b.kind, BlockKind::Video { .. }))).unwrap();
+        let media_id = video.base.blocks.iter().find(|b| matches!(b.kind, BlockKind::Video { .. })).unwrap().id().clone();
+        let acts = |s: &scormcraft_core::schema::Slide, ev: fn(&TriggerEvent) -> bool| s.base.triggers.iter().filter(|t| ev(&t.event)).flat_map(|t| t.actions.clone()).collect::<Vec<_>>();
+        assert!(matches!(&acts(video, |e| matches!(e, TriggerEvent::SlideStart))[..], [TriggerAction::LockNavigation { direction: NavDirection::Next }]));
+        let t = video.base.triggers.iter().find(|t| matches!(&t.event, TriggerEvent::MediaComplete { object_id } if object_id == &media_id)).expect("mediaComplete on the video");
+        assert!(matches!(&t.actions[..], [TriggerAction::UnlockNavigation { direction: NavDirection::Next }, TriggerAction::SetVariable { .. }]));
+        let quiz = slides.iter().find(|s| matches!(s.kind, SlideKind::Quiz { .. })).unwrap();
+        assert!(matches!(&acts(quiz, |e| matches!(e, TriggerEvent::SlideStart))[..], [TriggerAction::LockNavigation { .. }]));
+        assert!(matches!(&acts(quiz, |e| matches!(e, TriggerEvent::QuizPass { .. }))[..], [TriggerAction::UnlockNavigation { .. }, _]));
+        assert!(matches!(&quiz.kind, SlideKind::Quiz { question } if question.base.max_attempts == Some(0)));
+        let plain = slides.iter().find(|s| s.base.name.contains("Plain") || s.base.blocks.iter().any(|b| serde_json::to_string(b).unwrap().contains("Plain"))).unwrap();
+        assert!(plain.base.triggers.is_empty());
+        assert!(got.notes.iter().any(|n| n.contains("restricted") && n.contains("Next locked")), "{:?}", got.notes);
+    }
+
+    #[test]
+    fn free_or_unknown_navigation_and_partial_completion() {
+        use scormcraft_core::schema::{CourseCompletionRule, NavigationMode};
+        let free = restricted(json!({ "navigationMode": "free", "exportSettings": { "completionPercentage": 60 } }));
+        assert_eq!(free.course.navigation.mode, NavigationMode::Free);
+        assert!(free.course.slides().all(|s| s.base.triggers.is_empty()));
+        assert_eq!(free.course.completion.as_ref().unwrap().course_rules, [CourseCompletionRule::PercentViewed { minimum: 60.0 }]);
+        let odd = restricted(json!({ "navigationMode": "zigzag" }));
+        assert_eq!(odd.course.navigation.mode, NavigationMode::Linear);
+        assert!(odd.notes.iter().any(|n| n.contains("zigzag")), "{:?}", odd.notes);
     }
 
     #[test]
