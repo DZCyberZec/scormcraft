@@ -839,7 +839,7 @@ impl Lesson<'_, '_> {
     fn card(&self, it: &Value, n: usize) -> (String, Value) {
         let side = |v: &Value| if v.is_string() { json!({ "description": v }) } else { v.clone() };
         let (front, back) = (side(&it["front"]), side(&it["back"]));
-        let text = |v: &Value| ["title", "heading", "description", "paragraph"].iter().map(|k| plain(s(v, k))).find(|t| !t.is_empty()).unwrap_or_default();
+        let text = |v: &Value| ["title", "heading", "description", "paragraph"].iter().map(|k| plain(s(v, k))).find(|t| !t.is_empty() && !is_card_placeholder(t)).unwrap_or_default();
         let has_media = |v: &Value| v["media"].as_object().is_some_and(|m| m.contains_key("video") || m.contains_key("audio") || m.get("image").is_some_and(|i| s(i, "sourcedFrom") != "DEFAULT"));
         let media = if has_media(&back) { &back["media"] } else { &front["media"] };
         let label = text(&front);
@@ -983,6 +983,13 @@ impl Lesson<'_, '_> {
         e.0 += 1;
         e.1 |= kept;
     }
+}
+
+/// Rise's untouched default texts ("Front of card 2", "Back of card"): not worth showing to learners.
+fn is_card_placeholder(t: &str) -> bool {
+    let t = t.trim().to_lowercase();
+    let rest = t.strip_prefix("front of card").or_else(|| t.strip_prefix("back of card"));
+    rest.is_some_and(|r| r.trim().chars().all(|c| c.is_ascii_digit()))
 }
 
 #[cfg(test)]
@@ -1323,6 +1330,11 @@ mod tests {
         // The whole page is on the stage's flow: nothing but the shown tab is solid.
         let fills: Vec<_> = buttons.iter().map(|b| b.base.fill.clone().unwrap().to_string()).collect();
         assert!(fills[0] == fills[2] && fills[0] != fills[1], "{fills:?}");
+    }
+
+    #[test]
+    fn untouched_rise_card_texts_are_not_shown() {
+        assert!(is_card_placeholder("Front of card 2") && is_card_placeholder(" Back of card ") && !is_card_placeholder("Front of card design"));
     }
 
     #[test]
