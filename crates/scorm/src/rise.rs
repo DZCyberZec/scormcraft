@@ -201,8 +201,10 @@ fn rules(data: &Value, course: &mut Value, notes: &mut Vec<String>) {
     course["navigation"] = json!({ "mode": if gated { "linear" } else { "free" }, "allowSkip": !gated });
     if gated {
         let mut vars = Vec::new();
+        let mut has_video = false;
         for slide in course["scenes"].as_array_mut().into_iter().flatten().flat_map(|sc| sc["slides"].as_array_mut()).flatten() {
             let media: Vec<Value> = arr(slide, "blocks").iter().filter(|b| matches!(s(b, "type"), "video" | "audio")).map(|b| b["id"].clone()).collect();
+            has_video |= arr(slide, "blocks").iter().any(|b| s(b, "type") == "video");
             let quiz = s(slide, "type") == "quiz";
             if media.is_empty() && !quiz {
                 continue;
@@ -225,6 +227,10 @@ fn rules(data: &Value, course: &mut Value, notes: &mut Vec<String>) {
             }
         }
         let gates = vars.len();
+        if has_video {
+            course["navigation"]["videoGuard"] = json!("mobile");
+            notes.push("Video guard on phones and tablets: Next waits for the full video length, even if the video is sped up.".into());
+        }
         course["variables"] = json!(vars);
         notes.push(format!(
             "Rise \"restricted\" navigation became linear navigation without skipping. {gates} slides with a video, audio or quiz keep Next locked until the media has ended or the question is answered correctly (unlimited attempts), as Rise does; once done they stay open. The \"continue\" dividers only cut slides, they do not block."
@@ -744,6 +750,8 @@ mod tests {
         let plain = slides.iter().find(|s| s.base.name.contains("Plain") || s.base.blocks.iter().any(|b| serde_json::to_string(b).unwrap().contains("Plain"))).unwrap();
         assert!(plain.base.triggers.is_empty());
         assert!(got.notes.iter().any(|n| n.contains("restricted") && n.contains("Next locked")), "{:?}", got.notes);
+        assert_eq!(c.navigation.video_guard, scormcraft_core::schema::VideoGuard::Mobile);
+        assert!(got.notes.iter().any(|n| n.contains("Video guard")), "{:?}", got.notes);
     }
 
     #[test]

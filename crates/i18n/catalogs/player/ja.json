@@ -43,6 +43,7 @@
   "Playback speed {speed}": "再生速度 {speed}",
   "Player controls": "プレーヤー コントロール",
   "Please answer before submitting.": "送信する前に回答してください。",
+  "Please wait": "お待ちください",
   "Previous slide": "前のスライド",
   "Questions": "問題",
   "Replay slide": "スライドを再生し直す",
@@ -64,11 +65,13 @@
   "That part of the course isn't available yet.": "その部分はまだ利用できません。",
   "That's right.": "正解です。",
   "This slide": "このスライド",
+  "To continue the course, wait until the video has finished completely.": "コースを続けるには、動画が最後まで終了するまでお待ちください。",
   "Transcript": "トランスクリプト",
   "True": "正",
   "Try again": "もう一度",
   "Unmute": "ミュート解除",
   "Video": "動画",
+  "Video {n} of {total}": "動画 {n} / {total}",
   "Volume": "音量",
   "Volume level": "音量レベル",
   "You can close this window now.": "このウィンドウを閉じても問題ありません。",
@@ -80,5 +83,6 @@
   "{count} tries left": "残り {count} 回",
   "{n} of {total}": "{n} / {total}",
   "{percent}% complete": "{percent}% 完了",
+  "{time} remaining": "残り {time}",
   "…": "…"
 }

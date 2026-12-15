@@ -41,6 +41,10 @@
 //!   timeline); actions `openLightbox` and `restartCourse`; a condition can
 //!   compare with another variable (`compareVariableId`) and a trigger can
 //!   require object states (`stateConditions`). (Added in 1.5.0.)
+//! - **Video guard.** `navigation.videoGuard` (`off`, `mobile`, `always`;
+//!   absent means `off`) holds Next and the LMS's completed status until each
+//!   video on the slide has been on screen for its own length. (Added in
+//!   1.6.0.)
 //! - **[`SCHEMA_VERSION`] is recorded but not yet acted on.** There is no
 //!   upgrade step; see `docs/decisions/0001-course-format-stability.md` for
 //!   how one should work before the first incompatible change.
