@@ -380,3 +380,16 @@ body { background: var(--scormcraft-bg); color: var(--scormcraft-text); font: 15
   .scormcraft-leaving { display: none; }
   .scormcraft-block { animation: none !important; }
 }
+
+/* A learner who has not been told it is blocked sees the button dimmed, not dead: it still says why when pressed. */
+.scormcraft-next[aria-disabled="true"] { opacity: .55; }
+.scormcraft-next.scormcraft-finish { opacity: 1; }
+/* Phone: answers and buttons are at least 44 px tall and 16 px in text, whatever the density. */
+[data-phone="true"] .scormcraft-choice, [data-phone="true"] .scormcraft-match { min-height: 48px; font-size: 16px; }
+[data-phone="true"] .scormcraft-choice input { flex: none; width: 24px; height: 24px; }
+[data-phone="true"] .scormcraft-match select, [data-phone="true"] .scormcraft-text { min-height: 44px; font-size: 16px; }
+[data-phone="true"] .scormcraft-question legend { font-size: 18px; }
+[data-phone="true"] .scormcraft-quiz .scormcraft-button, [data-phone="true"] .scormcraft-results .scormcraft-button, [data-phone="true"] .scormcraft-bottom .scormcraft-button { min-height: 44px; font-size: 16px; }
+
+/* The author's preview-only skip: quiet, but still a full-size target. */
+.scormcraft-skip { margin-left: 8px; font-weight: 500; font-size: 14px; opacity: .85; }

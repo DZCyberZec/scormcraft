@@ -8,8 +8,8 @@
 use std::collections::BTreeMap;
 
 use scormcraft_core::schema::{
-    AcceptedAnswer, AnswerChoice, Block, BlockKind, ButtonAction, ButtonActionType, FontWeight, ImageBlockFit, Localized, MatchPair,
-    PlacedBox, Position, Question, QuestionBase, QuestionFeedback, QuestionKind, QuestionPlacement, Size, TextAlign, TextOverflow, TextStyle, VerticalAlign,
+    AcceptedAnswer, AnswerChoice, Block, BlockA11y, BlockKind, ButtonAction, ButtonActionType, ContainerLayout, FlowAlign, FlowItem, FontWeight, ImageBlockFit, Localized,
+    MatchPair, PlacedBox, Position, Question, QuestionBase, QuestionFeedback, QuestionKind, QuestionPlacement, Sides, Size, TextAlign, TextOverflow, TextStyle, VerticalAlign,
 };
 use scormcraft_core::{Id, LocaleKey, MediaSrc};
 use serde_json::{json, Value};
@@ -103,6 +103,7 @@ pub fn image_block(locale: &str, src: &str, alt: &str, y: f64, w: f64, h: f64) -
     Some(Block::new(Position { x: ((STAGE_W - w) / 2.0).round(), y }, Size { width: w, height: h }, kind))
 }
 
+#[derive(Clone, Copy)]
 pub enum MediaKind {
     Video,
     Audio,
@@ -135,9 +136,15 @@ const ANSWER_W: f64 = 900.0;
 const ANSWER_CHARS: usize = 70;
 const ANSWER_GAP: f64 = 12.0;
 const BUTTON_H: f64 = 48.0;
-/// Tab buttons' row, and the y where a tab's content starts.
+/// Tab buttons' row, and the y where a tab's content starts. At least 44 px, a finger's size.
 const TAB_H: f64 = 56.0;
 pub const TAB_CONTENT_Y: f64 = BODY_Y + TAB_H + 2.0 * GAP;
+/// A tab's label shows at most this many characters; the whole of it is the button's accessible name.
+const TAB_LABEL_MAX: usize = 28;
+/// The shown tab wears a tick, the others a chevron: a glyph in the label, as the player draws no
+/// icon for a shape's `iconId` yet (a button cannot hold an icon block).
+const TAB_MARK_ACTIVE: &str = "\u{2713} ";
+const TAB_MARK_IDLE: &str = "\u{203a} ";
 
 fn lines(text: &str, per_line: usize) -> f64 {
     text.chars().count().div_ceil(per_line).max(1) as f64
@@ -147,7 +154,8 @@ fn lines(text: &str, per_line: usize) -> f64 {
 fn button(locale: &str, label: &str, name: &str, action: Option<ButtonAction>, (pos, size): (Position, Size)) -> Block {
     let style = TextStyle {
         font_family: "var(--pd-font-body)".into(),
-        font_size: 18.0,
+        // 22 stage px stay 16 px or more on a phone's page, laid out 480 wide.
+        font_size: 22.0,
         font_weight: FontWeight::W700,
         text_align: TextAlign::Center,
         vertical_align: VerticalAlign::Center,
@@ -237,19 +245,103 @@ pub struct Tab {
     pub blocks: Vec<Block>,
 }
 
+/// A flow column at the stage's corner holding `children` one under the other, as
+/// the title sits on a slide. Being a flow root, it makes the slide, or the layer, reflow
+/// on a phone held upright (decision 0004), where absolutely placed blocks would be tiny.
+fn page(children: Vec<Block>) -> Block {
+    let kind = BlockKind::Container {
+        layout: ContainerLayout::Column,
+        cols: 12,
+        gutter: 16.0,
+        padding: 0.0,
+        children,
+        gap: Some(GAP),
+        row_gap: None,
+        column_gap: None,
+        padding_sides: Some(Sides { top: TITLE_Y, right: MARGIN, bottom: 0.0, left: MARGIN }),
+        align: Some(FlowAlign::Center),
+        justify: None,
+        wrap: false,
+        columns: None,
+        clip_content: false,
+    };
+    Block::new(Position { x: 0.0, y: 0.0 }, Size { width: STAGE_W, height: STAGE_H }, kind)
+}
+
+/// The row of tab buttons: a wrapping `tablist`, with the space under it that content needs.
+fn tab_row(buttons: Vec<Block>, label: &str) -> Block {
+    let kind = BlockKind::Container {
+        layout: ContainerLayout::Row,
+        cols: 12,
+        gutter: 16.0,
+        padding: 0.0,
+        children: buttons,
+        gap: Some(GAP),
+        row_gap: None,
+        column_gap: None,
+        padding_sides: Some(Sides { top: 0.0, right: 0.0, bottom: GAP, left: 0.0 }),
+        align: None,
+        justify: None,
+        wrap: true,
+        columns: None,
+        clip_content: false,
+    };
+    let mut b = Block::new(Position { x: 0.0, y: 0.0 }, Size { width: CONTENT_W, height: TAB_H + GAP }, kind);
+    b.base.a11y = Some(BlockA11y { role: Some("tablist".into()), aria_label: Some(clip(label, 255)), ..Default::default() });
+    b
+}
+
+/// A tab label as its button shows it: cut to 28 characters with an ellipsis.
+fn tab_label(label: &str) -> String {
+    let label = label.trim();
+    if label.chars().count() <= TAB_LABEL_MAX {
+        label.to_owned()
+    } else {
+        format!("{}\u{2026}", clip(label, TAB_LABEL_MAX - 1).trim_end())
+    }
+}
+
+/// Buttons per row: as many as leave the longest label two lines, with the rows of equal length.
+fn tabs_per_row(labels: &[String]) -> usize {
+    let n = labels.len().max(1);
+    // A label is bigger than 10 px a letter at 22 px: room for two lines of 12.
+    let longest = labels.iter().map(|l| tab_label(l).chars().count() + 2).max().unwrap_or(0);
+    let need = longest.div_ceil(2) as f64 * 12.0 + 16.0;
+    let fit = (((CONTENT_W + GAP) / (need + GAP)) as usize).clamp(1, n);
+    n.div_ceil(n.div_ceil(fit))
+}
+
+/// The y where a tab's content starts under the rows of buttons that `labels` need.
+pub fn tab_content_y(labels: &[String]) -> f64 {
+    let rows = labels.len().max(1).div_ceil(tabs_per_row(labels));
+    TAB_CONTENT_Y + (rows - 1) as f64 * (TAB_H + GAP)
+}
+
+/// A tab's button: role `tab`, `aria-selected` when it is the tab shown, the whole label as its name.
+fn tab_button(locale: &str, label: &str, selected: bool, place: (Position, Size)) -> Block {
+    let shown = format!("{}{}", if selected { TAB_MARK_ACTIVE } else { TAB_MARK_IDLE }, tab_label(label));
+    let mut b = button(locale, &shown, &tab_name(locale, label, selected), None, place);
+    b.base.a11y = Some(BlockA11y { role: Some("tab".into()), selected: Some(selected), aria_label: Some(clip(label, 255)), ..Default::default() });
+    // Reflowed on a phone a button is as tall as its label unless told: a tab keeps a finger's height.
+    b.base.flow = Some(FlowItem { min_height: Some(TAB_H), ..Default::default() });
+    b
+}
+
 /// A slide with a row of buttons, one per tab, and a layer per tab that a
 /// click on its button shows (hiding the others); the first is shown at the
-/// start. Each layer repeats the whole row of buttons with its own highlighted.
-/// `None` when a label does not fit its button.
-pub fn tabs_slide(locale: &str, name: &str, title: &str, tabs: Vec<Tab>) -> Option<Value> {
-    let n = tabs.len() as f64;
-    let w = ((CONTENT_W - (n - 1.0) * GAP) / n).floor();
-    if tabs.iter().any(|t| t.label.chars().count() > 2 * ((w - 16.0) / 10.0) as usize) {
-        return None;
-    }
-    let mut blocks = vec![title_block(locale, title)];
-    let place = |i: usize| at(MARGIN + i as f64 * (w + GAP), BODY_Y, w, TAB_H);
+/// start. Each layer repeats the title and the whole row of buttons with its own
+/// highlighted, and hides the slide's own, so it can reflow on a phone.
+/// A long label is cut on its button (the whole of it is the button's name).
+pub fn tabs_slide(locale: &str, name: &str, title: &str, tabs: Vec<Tab>) -> Value {
     let labels: Vec<String> = tabs.iter().map(|t| t.label.clone()).collect();
+    let per_row = tabs_per_row(&labels) as f64;
+    let w = ((CONTENT_W - (per_row - 1.0) * GAP) / per_row).floor();
+    let heading = || {
+        let mut t = title_block(locale, title);
+        t.base.size.height = BODY_Y - TITLE_Y - GAP;
+        t
+    };
+    let place = Size { width: w, height: TAB_H };
     let layer_ids: Vec<String> = labels.iter().map(|_| new_id("layer")).collect();
     let (mut layers, mut triggers) = (Vec::new(), Vec::new());
     let mut click = |target: &Block, layer_id: &str, label: &str| {
@@ -260,26 +352,99 @@ pub fn tabs_slide(locale: &str, name: &str, title: &str, tabs: Vec<Tab>) -> Opti
             "actions": [{ "type": "showLayer", "layerId": layer_id }],
         }));
     };
-    for (i, label) in labels.iter().enumerate() {
-        let btn = button(locale, label, &tab_name(locale, label, false), None, place(i));
-        click(&btn, &layer_ids[i], label);
-        blocks.push(btn);
-    }
-    // A layer covers the slide and takes the clicks, so it carries the whole row
+    let buttons = |active: Option<usize>, click: &mut dyn FnMut(&Block, &str, &str)| -> Vec<Block> {
+        labels
+            .iter()
+            .enumerate()
+            .map(|(j, label)| {
+                let btn = tab_button(locale, label, active == Some(j), (Position { x: 0.0, y: 0.0 }, place));
+                if active != Some(j) {
+                    click(&btn, &layer_ids[j], label);
+                }
+                btn
+            })
+            .collect()
+    };
+    let first = tab_row(buttons(None, &mut click), title);
+    let base = page(vec![heading(), first]);
+    // A layer covers the slide and takes the clicks, so it carries the whole page
     // itself (its own button highlighted); triggers live on the slide.
     for (i, tab) in tabs.into_iter().enumerate() {
-        let mut shown = Vec::new();
-        for (j, label) in labels.iter().enumerate() {
-            let btn = button(locale, label, &tab_name(locale, label, j == i), None, place(j));
-            if j != i {
-                click(&btn, &layer_ids[j], label);
-            }
-            shown.push(btn);
-        }
+        let mut shown = vec![heading(), tab_row(buttons(Some(i), &mut click), title)];
         shown.extend(tab.blocks);
-        layers.push(json!({ "id": layer_ids[i], "name": slide_name(&tab.label), "blocks": shown, "visible": i == 0, "hideOtherLayers": true }));
+        layers.push(json!({ "id": layer_ids[i], "name": slide_name(&tab.label), "blocks": [page(shown)], "visible": i == 0, "hideOtherLayers": true, "hideBaseObjects": true }));
     }
-    let mut slide = content_slide(name, &blocks, None);
+    let mut slide = content_slide(name, &[base], None);
+    slide["layers"] = json!(layers);
+    slide["triggers"] = json!(triggers);
+    slide
+}
+
+/// A point on a picture: where it is (percent of the picture), its name and what its layer shows.
+pub struct Point {
+    pub x: f64,
+    pub y: f64,
+    pub label: String,
+    pub blocks: Vec<Block>,
+}
+
+/// Round numbered markers' diameter, a finger's size at least.
+const MARKER_D: f64 = 48.0;
+/// A point's content starts at [`BODY_Y`] and must end here, above its Close button.
+pub const POINT_CONTENT_END: f64 = BODY_END - TAB_H - GAP;
+
+/// Name prefix of a marker button; the importer paints these round (see `Look::style`).
+pub fn marker_prefix(locale: &str) -> &'static str {
+    tr(locale, "Punto ", "Point ")
+}
+
+/// Name of a layer's Close button.
+pub fn close_prefix(locale: &str) -> &'static str {
+    tr(locale, "Chiudi", "Close")
+}
+
+/// Whether a button's `name` is a tab's.
+pub fn is_tab_name(locale: &str, name: &str) -> bool {
+    name.starts_with(idle_tab_prefix(locale)) || name.starts_with(tr(locale, "Scheda attiva: ", "Active tab: "))
+}
+
+/// A slide with a picture and a round numbered marker on each point (at its percent of the
+/// picture), and a layer per point that its marker shows: the slide's title, the point's
+/// blocks and a Close button. `aspect` is the picture's width over height.
+/// `None` when the picture's source is not safe.
+pub fn labeled_graphic_slide(locale: &str, name: &str, title: &str, (src, aspect): (&str, f64), points: Vec<Point>) -> Option<Value> {
+    let h = (BODY_END - BODY_Y).min(CONTENT_W / aspect);
+    let w = (h * aspect).round();
+    let picture = image_block(locale, src, "", BODY_Y, w, h)?;
+    let left = picture.base.position.x;
+    let mut base = vec![title_block(locale, title), picture];
+    let heading = || {
+        let mut t = title_block(locale, title);
+        t.base.size.height = BODY_Y - TITLE_Y - GAP;
+        t
+    };
+    let (mut layers, mut triggers) = (Vec::new(), Vec::new());
+    let mut on_click = |target: &Block, action: Value, label: String| {
+        triggers.push(json!({ "id": new_id("trigger"), "name": clip(&label, 255), "event": { "type": "click", "targetId": target.id() }, "actions": [action] }));
+    };
+    for (i, p) in points.into_iter().enumerate() {
+        let (x, y) = (left + p.x / 100.0 * w - MARKER_D / 2.0, BODY_Y + p.y / 100.0 * h - MARKER_D / 2.0);
+        let place = at(x.clamp(0.0, STAGE_W - MARKER_D).round(), y.clamp(0.0, STAGE_H - MARKER_D).round(), MARKER_D, MARKER_D);
+        let label = if p.label.is_empty() { format!("{}{}", marker_prefix(locale), i + 1) } else { p.label };
+        let mut marker = button(locale, &(i + 1).to_string(), &clip(&format!("{}{}: {label}", marker_prefix(locale), i + 1), 255), None, place);
+        marker.base.a11y = Some(BlockA11y { aria_label: Some(clip(&label, 255)), ..Default::default() });
+        let layer_id = new_id("layer");
+        on_click(&marker, json!({ "type": "showLayer", "layerId": layer_id }), format!("{}{label}", tr(locale, "Mostra punto: ", "Show point: ")));
+        let mut close = button(locale, close_prefix(locale), close_prefix(locale), None, at(0.0, 0.0, 200.0, TAB_H));
+        close.base.flow = Some(FlowItem { min_height: Some(TAB_H), ..Default::default() });
+        on_click(&close, json!({ "type": "hideLayer", "layerId": layer_id }), format!("{}{label}", tr(locale, "Chiudi punto: ", "Close point: ")));
+        let mut shown = vec![heading()];
+        shown.extend(p.blocks);
+        shown.push(close);
+        layers.push(json!({ "id": layer_id, "name": slide_name(&label), "blocks": [page(shown)], "visible": false, "hideOtherLayers": true, "hideBaseObjects": true }));
+        base.push(marker);
+    }
+    let mut slide = content_slide(name, &base, None);
     slide["layers"] = json!(layers);
     slide["triggers"] = json!(triggers);
     Some(slide)

@@ -4,7 +4,7 @@ use crate::i18n::tr;
 use dioxus::prelude::*;
 use scormcraft_core::schema::{LocalizedString, ProgressStyle, RegionName, Widget};
 use scormcraft_core::MediaSrc;
-use scormcraft_player::Input;
+use scormcraft_player::{Input, Refusal};
 use scormcraft_render::css::{Assets, BaseUrl};
 
 use crate::app::Ctl;
@@ -246,13 +246,33 @@ fn PanelButton(panel: Panel) -> Element {
 #[component]
 fn NavButton(next: bool, label: Option<LocalizedString>) -> Element {
     let ctl = use_context::<Ctl>();
+    let mut shell = use_context::<Shell>();
     let text = label_of(&ctl, &label, if next { tr("Next") } else { tr("Back") });
+    // The last slide has no next one: Exit is the way on, and it is hard to miss.
+    if next && ctl.engine.read().is_last_slide() {
+        return rsx! {
+            button { r#type: "button", class: "scormcraft-button scormcraft-next scormcraft-finish", onclick: move |_| shell.exit.set(Exit::Asking),
+                Icon { path: icons::EXIT, size: 18 }
+                span { class: "scormcraft-label", {tr("Exit course")} }
+            }
+        };
+    }
     if next {
+        // Still clickable, to be told why, but a screen reader hears it is not available.
+        let refusal = ctl.engine.read().next_refusal();
+        let blocked = refusal.is_some();
+        let can_skip = ctl.engine.read().is_preview() && refusal.is_some_and(|r| r != Refusal::AtEnd);
         rsx! {
-            button { r#type: "button", class: "scormcraft-button scormcraft-next", "aria-label": if label.is_some() { None } else { Some(tr("Next slide")) },
+            button { r#type: "button", class: "scormcraft-button scormcraft-next", "aria-disabled": blocked.then_some("true"), "aria-label": if label.is_some() { None } else { Some(tr("Next slide")) },
                 onclick: move |_| ctl.send(Input::Next),
                 span { class: "scormcraft-label", "{text}" }
                 Icon { path: icons::NEXT, size: 18, stroke: 2.2 }
+            }
+            if can_skip {
+                button { r#type: "button", class: "scormcraft-button secondary scormcraft-skip", title: tr("Only for you, who check the course: learners can't skip."),
+                    onclick: move |_| ctl.send(Input::PreviewSkip),
+                    span { class: "scormcraft-label", {tr("Skip (preview only)")} }
+                }
             }
         }
     } else {

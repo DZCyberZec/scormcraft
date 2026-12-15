@@ -858,3 +858,32 @@ fn ordinary_components_are_drawn() {
     let (html, _) = render(component_course(&[3], 4, false));
     assert_eq!(html.matches("leaf").count(), 12);
 }
+
+/// What the Rise importer makes of tabs: a flow root with a `tablist` row of `tab` buttons.
+fn tabs_course() -> Course {
+    let at = json!({ "x": 0, "y": 0 });
+    let tab = |n: u32, selected: bool| {
+        json!({ "id": id(n), "type": "button", "label": { "en": "Tab" }, "position": at, "size": { "width": 270, "height": 56 },
+                "a11y": { "role": "tab", "selected": selected }, "flow": { "minHeight": 56 } })
+    };
+    let row = json!({ "id": id(11), "type": "container", "layout": "row", "wrap": true, "gap": 16, "position": at,
+                      "size": { "width": 1120, "height": 72 }, "a11y": { "role": "tablist" }, "children": [tab(12, true), tab(13, false)] });
+    let root = json!({ "id": id(10), "type": "container", "layout": "column", "position": at, "size": { "width": 1280, "height": 720 }, "children": [row] });
+    serde_json::from_value(json!({
+        "id": id(1),
+        "metadata": { "title": { "en": "Tabs" } },
+        "scenes": [{ "id": id(2), "name": "S", "slides": [{ "id": id(3), "name": "One", "type": "content", "blocks": [root] }] }]
+    }))
+    .unwrap()
+}
+
+#[test]
+fn tabs_are_announced_and_stay_a_finger_tall_on_a_phone() {
+    let html = render_phone(tabs_course());
+    assert!(open_tag(&html, 11).contains(r#"role="tablist""#));
+    let (shown, idle) = (open_tag(&html, 12), open_tag(&html, 13));
+    assert!(shown.contains(r#"role="tab""#) && shown.contains(r#"aria-selected="true""#), "{shown}");
+    assert!(idle.contains(r#"aria-selected="false""#), "{idle}");
+    // Reflowed, a button is as tall as its label unless told: a tab keeps 56 px (a finger needs 44) and is never wider than the page.
+    assert!(shown.contains("min-height:56px;") && shown.contains("max-width:100%;"), "{shown}");
+}

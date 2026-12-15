@@ -184,7 +184,7 @@ fn AppearanceDialog(on_close: EventHandler<()>) -> Element {
                         let file = format!("{}.scormskin", s.name.trim_end_matches(" (edited)").replace(['/', '\\', ':'], "-"));
                         async move {
                             let ok = crate::page::save_file(&file, "application/json", s.to_file().into_bytes()).await;
-                            message.set(if ok { trf!("Exported {file}.", file = file) } else { tr("Not exported.").into() });
+                            message.set(if ok { trf!("Exported {file}.", file = file) } else { tr("Not exported: the file could not be saved. Try again.").into() });
                         }
                     }, {tr("Export…")} }
                 label { class: "studio-button ghost studio-file",

@@ -184,8 +184,19 @@ fn status(visited: bool, current: bool, reachable: bool, mode: NavigationMode) -
 fn MenuBody() -> Element {
     let ctl = use_context::<Ctl>();
     let mut shell = use_context::<Shell>();
+    // The entries on screen, to bring the current one into view as the learner moves on.
+    let mut items = use_signal(std::collections::BTreeMap::<scormcraft_core::Id, std::rc::Rc<MountedData>>::new);
     let engine = ctl.engine.read();
     let current = engine.current_slide().id().clone();
+    let here = use_memo(move || ctl.engine.read().current_slide().id().clone());
+    use_effect(move || {
+        let here = here();
+        if let Some(item) = items.peek().get(&here).cloned() {
+            spawn(async move {
+                let _ = item.scroll_to(ScrollBehavior::Smooth).await;
+            });
+        }
+    });
     let visited = engine.state().visited.clone();
     let mode = engine.course().navigation.mode;
     let scenes: Vec<_> = engine
@@ -230,8 +241,15 @@ fn MenuBody() -> Element {
                                 "aria-disabled": if st == Status::Locked { "true" } else { "false" },
                                 // Opening the panel puts the learner on the slide they are on.
                                 onmounted: {
-                                    let is_current = st == Status::Current;
+                                    let (is_current, id) = (st == Status::Current, id.clone());
                                     move |e| {
+                                        items.write().insert(id.clone(), e.data());
+                                        if is_current {
+                                            let item = e.data();
+                                            spawn(async move {
+                                                let _ = item.scroll_to(ScrollBehavior::Instant).await;
+                                            });
+                                        }
                                         if is_current && *shell.focus_current.peek() {
                                             shell.focus_current.set(false);
                                             spawn(async move {

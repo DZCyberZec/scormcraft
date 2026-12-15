@@ -1232,7 +1232,7 @@ a.studio-button { text-decoration: none; display: inline-flex; align-items: cent
 .office .ribbon-check { height: 22px; }
 .office .ribbon-setting { display: flex; align-items: center; gap: 6px; height: 22px; font-size: 12px; }
 .office .ribbon-setting > span { min-width: 78px; }
-.office .ribbon-setting .ribbon-select { width: 150px; }
+.office .ribbon-setting .ribbon-select { width: auto; min-width: 260px; max-width: 100%; }
 .office .ribbon-stack .ribbon-number span:first-child { min-width: 78px; }
 .office .ribbon-gallery.wide { gap: 2px; }
 .office .review-button { height: 22px; padding: 0 6px 0 4px; border: 1px solid transparent; border-radius: var(--o-r); background: none; box-shadow: none; font-weight: 400; margin: 0; }

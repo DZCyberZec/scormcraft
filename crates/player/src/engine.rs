@@ -118,6 +118,9 @@ pub enum Input {
     /// wrong. The author chose the route, so the course's navigation rules
     /// don't stop it, as with a trigger's jump.
     Remediate { question_id: Id },
+    /// The author, previewing, skips ahead past any block. Refused unless the
+    /// host called [`Player::set_preview`].
+    PreviewSkip,
     /// The learner turned subtitles on or off.
     SetCaptions { on: bool },
     /// The learner paused the slide's timeline.
@@ -156,6 +159,8 @@ pub enum Refusal {
     NoAttemptsLeft,
     RetryNotAllowed,
     UnknownTarget,
+    /// Skipping is for the author's preview only.
+    NotPreview,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -335,6 +340,7 @@ pub struct Player {
     /// The guard's timers and grace of the slide a lightbox opened over.
     away_guard: Option<(guard::Timers, BTreeSet<Id>, f64)>,
     mobile: bool,
+    preview: bool,
 }
 
 /// A pending trigger event plus the cascade depth it was raised at.
@@ -370,6 +376,7 @@ impl Player {
             video_slides,
             away_guard: None,
             mobile: false,
+            preview: false,
         };
         p.draw_pools();
         p
@@ -424,6 +431,15 @@ impl Player {
     /// Whether the learner's device is a phone or tablet, for `videoGuard: mobile`.
     pub fn set_mobile_device(&mut self, mobile: bool) {
         self.mobile = mobile;
+    }
+
+    /// Mark this player as the author's preview, where `PreviewSkip` works.
+    pub fn set_preview(&mut self, preview: bool) {
+        self.preview = preview;
+    }
+
+    pub fn is_preview(&self) -> bool {
+        self.preview
     }
 
     /// Whether the course's video guard applies on this device.
@@ -619,6 +635,16 @@ impl Player {
                 }
                 None => fx.push(Effect::Refused { reason: Refusal::UnknownTarget }),
             },
+            Input::PreviewSkip => {
+                self.close_lightbox(&mut fx);
+                if !self.preview {
+                    fx.push(Effect::Refused { reason: Refusal::NotPreview });
+                } else if let Some(pos) = next_position(&self.route(), &self.outline, self.state.position) {
+                    self.go(pos, true, 0, &mut fx, &mut queue);
+                } else {
+                    fx.push(Effect::Refused { reason: Refusal::AtEnd });
+                }
+            }
             Input::GoToSlide { slide_id } => {
                 self.close_lightbox(&mut fx);
                 match self.learner_seek(&slide_id) {
@@ -772,6 +798,16 @@ impl Player {
         let next = next_position(&self.route(), &self.outline, self.state.position).ok_or(Refusal::AtEnd)?;
         self.check_scene_unlocked(next)?;
         Ok(next)
+    }
+
+    /// Why the learner's Next would be refused now, or `None` when it would go on.
+    pub fn next_refusal(&self) -> Option<Refusal> {
+        self.learner_next().err()
+    }
+
+    /// Whether no slide follows the current one on the learner's path.
+    pub fn is_last_slide(&self) -> bool {
+        next_position(&self.route(), &self.outline, self.state.position).is_none()
     }
 
     fn learner_prev(&self) -> Result<usize, Refusal> {

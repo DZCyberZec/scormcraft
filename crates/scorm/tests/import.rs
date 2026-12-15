@@ -103,13 +103,18 @@ fn video_id(p: &scormcraft_player::Player) -> scormcraft_core::Id {
 fn a_rise_video_unlocks_next_when_it_ends_in_the_player() {
     use scormcraft_player::{Effect, Input, Player, Refusal};
     let mut p = Player::new(rise_restricted(), 1);
+    p.set_wall_clock(0.0);
     p.handle(Input::Start);
     p.handle(Input::Next); // past the cover
     let refused = |fx: &[Effect]| fx.iter().find_map(|e| if let Effect::Refused { reason } = e { Some(*reason) } else { None });
-    assert_eq!(refused(&p.handle(Input::Next)), Some(Refusal::Locked), "locked until the video ends");
+    // The guard is on for every device, not only a phone: Next waits for the video's length on the clock.
+    assert_eq!(refused(&p.handle(Input::Next)), Some(Refusal::VideoGuard), "held until the video has run its length");
     let id = video_id(&p);
+    p.set_wall_clock(1_000.0);
+    p.handle(Input::MediaSeen { block_id: id.clone(), duration_sec: 10.0 });
+    p.set_wall_clock(12_000.0);
     p.handle(Input::MediaEnded { block_id: id });
-    assert_eq!(refused(&p.handle(Input::Next)), None, "ended video unlocks Next");
+    assert_eq!(refused(&p.handle(Input::Next)), None, "ended video, after its length, unlocks Next");
 }
 
 #[test]

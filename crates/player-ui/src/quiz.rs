@@ -157,6 +157,7 @@ fn QuestionView(question: Question) -> Element {
             toast.set(Some(crate::app::Toast {
                 text: tr("Please answer before submitting.").into(),
                 style: scormcraft_core::schema::FeedbackStyle::Info,
+                refusal: false,
             }));
         }
     };

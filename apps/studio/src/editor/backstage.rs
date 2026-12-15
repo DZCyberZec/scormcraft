@@ -199,7 +199,7 @@ fn InfoPage() -> Element {
 const FORMATS: [(&str, &str, &str); 4] = [
     ("scorm12", "SCORM 1.2", mark("The most widely supported. Choose this if you are not sure.")),
     ("scorm2004", mark("SCORM 2004 (4th edition)"), mark("For an LMS that asks for SCORM 2004.")),
-    ("xapi", "xAPI (Tin Can)", mark("For an LMS or Learning Record Store that uses xAPI. Records each slide the learner reaches, completion, and pass or fail with the score.")),
+    ("xapi", "xAPI (Tin Can)", mark("xAPI (Tin Can): it needs an address to send the results to (an LRS). Ask your IT department.")),
     ("web", mark("Website (HTML)"), mark("Unzip onto any web host to share the course with a link. No LMS, so nothing is tracked.")),
 ];
 
@@ -229,6 +229,7 @@ fn ExportPage() -> Element {
             p { {tr("Make a package your LMS can play and track, or a website to put on any web host. Either holds this course, so SCORMCraft can import it again.")} }
             fieldset { class: "backstage-formats",
                 legend { {tr("Format")} }
+                p { class: "backstage-note", {tr("Not sure which to pick? Choose SCORM 1.2: it works almost everywhere.")} }
                 for (value, label, hint) in FORMATS {
                     label { key: "{value}",
                         input { r#type: "radio", name: "export-format", value, checked: format() == value, onchange: move |_| format.set(value) }
@@ -284,7 +285,7 @@ async fn run_export(doc: Doc, format: &str) -> (bool, String) {
                 (false, false) => (false, tr("The browser would not start the download.").into()),
             }
         }
-        Err(e) => (false, trf!("Not exported: {error}", error = e.describe())),
+        Err(e) => (false, trf!("Not exported: {error}\nTry again or check the Info page.", error = e.describe())),
     }
 }
 

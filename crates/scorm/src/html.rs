@@ -17,7 +17,7 @@ use serde_json::Value;
 use crate::archive::Package;
 use crate::build::Ctx;
 use crate::model::{self, MediaKind};
-use scormcraft_core::schema::Block;
+use scormcraft_core::schema::{Block, BlockKind, Position, ScrollDirection, Size};
 use crate::xml;
 
 /// Result of trying to convert one page.
@@ -50,6 +50,7 @@ const BLOCK_H: f64 = 44.0;
 /// Calls and file names that mark a script as plain SCORM plumbing.
 const SCORM_MARKERS: [&str; 10] = ["lmsinitialize", "lmsfinish", "lmscommit", "lmsgetvalue", "lmssetvalue", "api_1484_11", "apiwrapper", "scormfunctions", "pipwerks", "scorm"];
 
+#[derive(Clone)]
 pub(crate) enum Piece {
     /// `center`: every paragraph of it was centred in the source.
     Text { html: String, height: f64, center: bool },
@@ -461,22 +462,41 @@ fn piece_block(locale: &str, piece: Piece, y: f64, h: f64) -> Option<Block> {
     }
 }
 
-/// Lay pieces out in one column from `y`, on a single slide or layer; `None` if they do not fit.
-/// A picture or video that would run off the stage is shrunk to what is left (down to 120 px).
-pub(crate) fn place(locale: &str, pieces: Vec<Piece>, mut y: f64) -> Option<Vec<Block>> {
+/// Lay pieces out in one column from `y` down to `end`, on a single slide or layer; `None` if they do not fit.
+/// A picture or video that would run off is shrunk to what is left (down to 120 px).
+pub(crate) fn place(locale: &str, pieces: Vec<Piece>, mut y: f64, end: f64) -> Option<Vec<Block>> {
     let mut blocks = Vec::new();
     for piece in pieces {
         let mut h = piece_h(&piece);
         if matches!(piece, Piece::Image { .. } | Piece::Media { kind: MediaKind::Video, .. }) {
-            h = h.min(model::BODY_END - y).max(120.0).min(piece_h(&piece));
+            h = h.min(end - y).max(120.0).min(piece_h(&piece));
         }
-        if y + h > model::BODY_END {
+        if y + h > end {
             return None;
         }
         blocks.extend(piece_block(locale, piece, y, h));
         y += h + GAP;
     }
     Some(blocks)
+}
+
+/// The tallest column a scrolling panel takes; past it the text is too much to read in a layer.
+const MAX_SCROLL_H: f64 = 2400.0;
+
+/// [`place`], but a column too tall for the room goes into a vertical scroll panel that fills it,
+/// unless it is huge (then `None`, and the caller keeps the text as plain sections).
+pub(crate) fn place_or_scroll(locale: &str, pieces: Vec<Piece>, y: f64, end: f64) -> Option<Vec<Block>> {
+    if let Some(blocks) = place(locale, pieces.clone(), y, end) {
+        return Some(blocks);
+    }
+    // Inside the panel the x of a block counts from the panel's own left edge.
+    let inner = place(locale, pieces, 0.0, MAX_SCROLL_H)?.into_iter().map(|mut b| {
+        b.base.position.x -= model::MARGIN;
+        b
+    });
+    let kind = BlockKind::ScrollPanel { inner_blocks: inner.collect(), scroll_direction: ScrollDirection::Vertical, show_scrollbar: true };
+    let size = Size { width: model::CONTENT_W, height: end - y };
+    Some(vec![Block::new(Position { x: model::MARGIN, y }, size, kind)])
 }
 
 pub(crate) fn layout(locale: &str, title: &str, pieces: Vec<Piece>) -> Vec<Value> {

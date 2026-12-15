@@ -60,6 +60,9 @@ pub struct BlockA11y {
     pub role: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub aria_label: Option<String>,
+    /// `aria-selected`, for a block whose `role` is `tab`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub selected: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub aria_described_by: Option<Id>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

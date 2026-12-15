@@ -34,7 +34,7 @@ pub fn Preview() -> Element {
                 button { r#type: "button", class: "studio-button small", onclick: move |_| doc.previewing.set(false), {tr("End Show")} }
             }
             div { class: "slideshow-body",
-                scormcraft_player_ui::Player { course: Arc::new(course), base, start_at }
+                scormcraft_player_ui::Player { course: Arc::new(course), base, start_at, preview: true }
             }
         }
     }

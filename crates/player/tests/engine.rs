@@ -294,6 +294,30 @@ fn cue_point_pauses_and_timeline_end_auto_advances() {
 }
 
 #[test]
+fn preview_skip_passes_a_lock_only_in_preview() {
+    let locked = || {
+        course(
+            vec![
+                slide(10, json!({ "triggers": [{ "id": id(70), "event": { "type": "slideStart" }, "actions": [{ "type": "lockNavigation" }] }] })),
+                slide(11, json!({})),
+            ],
+            json!({}),
+        )
+    };
+    let mut p = Player::new(locked(), 1);
+    p.handle(Input::Start);
+    assert_eq!(refused(&p.handle(Input::PreviewSkip)), Some(Refusal::NotPreview));
+    assert_eq!(p.state().position, 0);
+    let mut p = Player::new(locked(), 1);
+    p.set_preview(true);
+    p.handle(Input::Start);
+    assert_eq!(refused(&p.handle(Input::Next)), Some(Refusal::Locked));
+    assert_eq!(entered(&p.handle(Input::PreviewSkip)), [iid(11)]);
+    assert!(p.state().visited.contains(&iid(11)));
+    assert_eq!(refused(&p.handle(Input::PreviewSkip)), Some(Refusal::AtEnd));
+}
+
+#[test]
 fn nav_lock_blocks_next_until_unlocked_and_resets_per_slide() {
     let c = course(
         vec![
@@ -311,8 +335,14 @@ fn nav_lock_blocks_next_until_unlocked_and_resets_per_slide() {
     let mut p = Player::new(c, 1);
     p.handle(Input::Start);
     assert_eq!(refused(&p.handle(Input::Next)), Some(Refusal::Locked));
+    assert_eq!(p.next_refusal(), Some(Refusal::Locked));
+    assert!(!p.is_last_slide());
     p.handle(Input::Click { block_id: iid(20) });
+    assert_eq!(p.next_refusal(), None);
     assert_eq!(entered(&p.handle(Input::Next)), [iid(11)]);
+    // The last slide has no way on: the player offers Exit there.
+    assert!(p.is_last_slide());
+    assert_eq!(p.next_refusal(), Some(Refusal::AtEnd));
 }
 
 #[test]

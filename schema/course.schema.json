@@ -1507,6 +1507,13 @@
             "null"
           ]
         },
+        "selected": {
+          "description": "`aria-selected`, for a block whose `role` is `tab`.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
         "skipNavigation": {
           "default": false,
           "type": "boolean"

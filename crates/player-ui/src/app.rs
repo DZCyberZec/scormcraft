@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use dioxus::prelude::*;
 use scormcraft_core::schema::{
-    Course, FeedbackStyle, LocalizedString, PhonePanels, RegionName, SlideCompletionRule, SlideTransition, StageSize, SwipeDirection, TransitionType,
+    BlockKind, Course, FeedbackStyle, LocalizedString, PhonePanels, RegionName, SlideCompletionRule, SlideTransition, StageSize, SwipeDirection, TransitionType,
 };
 use scormcraft_core::{Id, LocaleKey};
 use scormcraft_player::{Answer, Effect, Input, Player as Engine, Refusal};
@@ -36,7 +36,12 @@ const TICK_MS: u32 = 50;
 pub struct Toast {
     pub text: String,
     pub style: FeedbackStyle,
+    /// Says why Next was refused: it goes away once Next would work.
+    pub refusal: bool,
 }
+
+/// How long a toast stays, in ms.
+const TOAST_MS: u32 = 5000;
 
 /// The last answer checked, for the feedback dialog.
 #[derive(Debug, Clone, PartialEq)]
@@ -85,11 +90,12 @@ impl Ctl {
             Input::Submit { id, answer } => Some((id.clone(), answer.clone())),
             _ => None,
         };
-        let effects = {
+        let (effects, was_waiting) = {
             let mut engine = self.engine.write();
             // The video guard's timers run on the wall clock.
             engine.set_wall_clock(scormcraft_platform::epoch_ms());
-            engine.handle(input)
+            let waiting = engine.video_guard_wait().is_some();
+            (engine.handle(input), waiting)
         };
         // The wait is over: the dialog has nothing left to say.
         if *self.guard_open.peek() && self.engine.peek().video_guard_wait().is_none() {
@@ -110,8 +116,19 @@ impl Ctl {
             }
         }
         let changed = effects.iter().any(|e| matches!(e, Effect::SlideEntered { .. } | Effect::Status { .. } | Effect::Graded { .. }));
+        let entered = effects.iter().any(|e| matches!(e, Effect::SlideEntered { .. }));
+        let unlocked = effects.iter().any(|e| matches!(e, Effect::NavLockChanged { forward: false, .. }));
         for e in effects {
             self.apply(e);
+        }
+        // A toast about why Next was refused has nothing left to say once it works.
+        if self.toast.peek().as_ref().is_some_and(|t| t.refusal) && self.engine.peek().next_refusal().is_none() {
+            self.toast.set(None);
+        }
+        // A video that held the learner is over: say they can go on.
+        let video_done = was_waiting && self.engine.peek().video_guard_wait().is_none();
+        if (unlocked || video_done) && !entered && self.engine.peek().current_slide().all_blocks().iter().any(|b| matches!(b.kind, BlockKind::Video { .. })) {
+            self.info(tr("Video finished. You can go on."));
         }
         self.narrate();
         if changed {
@@ -298,7 +315,7 @@ impl Ctl {
             Effect::OpenUrl { url, new_tab } => open_url(&url, new_tab),
             Effect::Feedback { message, style } => {
                 let text = self.text(&message);
-                self.toast.set(Some(Toast { text, style }));
+                self.toast.set(Some(Toast { text, style, refusal: false }));
             }
             Effect::Graded { id, grade, attempts, attempts_left } => {
                 self.last_grade.set(Some(Graded { id, grade, attempts, left: attempts_left }));
@@ -312,7 +329,7 @@ impl Ctl {
                     Some(SlideCompletionRule::MediaComplete { .. })
                 );
                 if let Some(text) = refusal_text(reason, video) {
-                    self.info(text);
+                    self.toast.set(Some(Toast { text: text.into(), style: FeedbackStyle::Info, refusal: true }));
                 }
             }
             Effect::Status { completed, passed, score } => {
@@ -330,7 +347,7 @@ impl Ctl {
 
     /// Show an informational toast.
     fn info(mut self, text: &str) {
-        self.toast.set(Some(Toast { text: text.into(), style: FeedbackStyle::Info }));
+        self.toast.set(Some(Toast { text: text.into(), style: FeedbackStyle::Info, refusal: false }));
     }
 }
 
@@ -556,6 +573,8 @@ pub fn Player(
     /// An xAPI launch, from [`crate::xapi_start`]. Wins over `lms`.
     #[props(default)] xapi: Option<crate::XapiStart>,
     #[props(default)] showing: Option<Signal<Option<Id>>>,
+    /// The author's slide show: adds a button that skips past blocked slides.
+    #[props(default)] preview: bool,
 ) -> Element {
     // The player's own words follow the course's language.
     crate::i18n::set(crate::i18n::lang_for(course.metadata.language.as_str()));
@@ -589,6 +608,7 @@ pub fn Player(
             None => Engine::new(course.clone(), seed),
         };
         engine.set_mobile_device(mobile_device());
+        engine.set_preview(preview);
         engine
     });
     let view = use_signal(View::default);
@@ -941,6 +961,9 @@ fn Viewport(stage: StageSize, slide_id: Id, transition: Option<SlideTransition>,
     let slide = engine.course().slides().find(|s| s.id() == &slide_id);
     let results = slide.is_some_and(|s| matches!(s.kind, scormcraft_core::schema::SlideKind::Results { .. }));
     let reflows = slide.is_some_and(scormcraft_render::flow::reflows);
+    // A question asked on the slide at its authored size has radio buttons a phone
+    // shrinks to a few pixels: held upright, the question panel asks it instead.
+    let placed = slide.is_some_and(|s| matches!(&s.kind, scormcraft_core::schema::SlideKind::Quiz { question } if question.base.placement.is_some()));
     // Questions placed on the slide are asked there, not in the panel.
     let panel = has_quiz && engine.slide_questions().iter().any(|q| q.base.placement.is_none());
     drop(engine);
@@ -965,7 +988,7 @@ fn Viewport(stage: StageSize, slide_id: Id, transition: Option<SlideTransition>,
     // The space the slide is given, in px.
     let mut area = use_signal(|| (0.0f64, 0.0f64));
     let (w, h) = area();
-    if phone && reflows && h > w && w >= MIN_PHONE_SIDE {
+    if phone && (reflows || placed) && h > w && w >= MIN_PHONE_SIDE {
         let scale = w / PHONE_WIDTH;
         // A page with a panel after it is only as tall as its content, so the
         // panel isn't a screen away.
@@ -984,7 +1007,7 @@ fn Viewport(stage: StageSize, slide_id: Id, transition: Option<SlideTransition>,
                 },
                 // In a list so a new key mounts a new page: a lone keyed child
                 // would keep the old one, and its old size.
-                for key in [format!("{slide_id}-{}-{}", min_height.round(), (scale * 1000.0).round())] {
+                for key in [format!("{slide_id}-{}-{}", min_height.round(), (scale * 1000.0).round())].into_iter().filter(|_| !placed) {
                     PhonePage { key: "{key}", slide_id: slide_id.clone(), transition: transition.clone(), scale, min_height }
                 }
                 if has_quiz {
@@ -1087,6 +1110,26 @@ fn SubtitleOverlay() -> Element {
 #[component]
 fn ToastView() -> Element {
     let mut ctl = use_context::<Ctl>();
+    let shell = use_context::<Shell>();
+    // Each new toast goes away on its own, unless a newer one has come since.
+    let mut epoch = use_signal(|| 0u32);
+    use_effect(move || {
+        if ctl.toast.read().is_none() {
+            return;
+        }
+        let mine = epoch.peek().wrapping_add(1);
+        epoch.set(mine);
+        spawn(async move {
+            scormcraft_platform::sleep(TOAST_MS).await;
+            if *epoch.peek() == mine {
+                ctl.toast.set(None);
+            }
+        });
+    });
+    // Not over a dialog: it is not what the learner is reading.
+    if shell.modal() || *ctl.feedback_open.read() || *ctl.guard_open.read() {
+        return rsx! {};
+    }
     let Some(t) = ctl.toast.read().clone() else { return rsx! {} };
     let kind = match t.style {
         FeedbackStyle::Success => "success",

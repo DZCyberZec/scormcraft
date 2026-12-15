@@ -601,6 +601,7 @@ pub fn BlockView(
             style: "{style}",
             "aria-hidden": if a11y.decorative { "true" } else { "false" },
             "aria-label": label,
+            "aria-selected": a11y.selected.map(|s| s.to_string()),
             "inert": inert.then_some("true"),
             tabindex: keyboard.then_some("0"),
             role,
