@@ -57,17 +57,17 @@ Solo tastiera (collaudo scenario C, dopo le correzioni): da pagina vuota a lezio
 
 | | v1 | v2 |
 |---|---|---|
-| Totale (`node --test prove/`) | **34** | **171** (commit `afc1e25`; 174 nell'albero di lavoro con correzioni non ancora in un commit) |
+| Totale (`node --test prove/`) | **34** | **182** (commit `6e6ec4f`) |
 | Cosa copre | Solo lo stato di `demo/stato.js` e i dati: selezione, sessione, attesa, modifica del testo, risposta corretta del quiz, aggiunta di paragrafo/titolo, sposta/duplica/rimuovi, cronologia (limite 100), notifiche, 80 pagine, un test che i moduli non usino API di Node | Nucleo senza interfaccia e interfaccia in parte |
-| Dettaglio v2 | | `nucleo.test.mjs` 80 (registro dei tipi, corso/capitoli/lezioni, blocchi, voci, input ostili, trasformazioni, cronologia, selezione, tema, modelli, dati demo, carico), `testo-ricco-impostazioni.test.mjs` 52 (testo ricco, interazioni, effetto reale di ogni impostazione del tema), `robustezza.test.mjs` 15 (18 nell'albero di lavoro; importazione ostile, finestra di raggruppamento, limite della cronologia, contratto tema-CSS e pannello-renderer), `salvataggio.test.mjs` 14 (logica del salvataggio), `libreria.test.mjs` 10 (ricerca) |
+| Dettaglio v2 | | `nucleo.test.mjs` 80 (registro dei tipi, corso/capitoli/lezioni, blocchi, voci, input ostili, trasformazioni, cronologia, selezione, tema, modelli, dati demo, carico), `testo-ricco-impostazioni.test.mjs` 52 (testo ricco, interazioni, effetto reale di ogni impostazione del tema), `robustezza.test.mjs` 18 (importazione ostile, finestra di raggruppamento e durata massima, limite della cronologia, contratto tema-CSS e pannello-renderer), `salvataggio.test.mjs` 22 (logica del salvataggio, copia tenuta da parte, rilevazione dell'altra scheda), `libreria.test.mjs` 10 (ricerca) |
 
-Cosa i test NON coprono, in v1 e in v2: l'interfaccia grafica. Per v2 l'interfaccia è provata da script separati (`prove/collaudo/`, `prove/accessibilita/`, 79 script con eventi reali: 47 in `collaudo/`, 32 in `accessibilita/`), che non fanno parte di `node --test` e vanno lanciati a mano. 171 contro 34 misura quanto codice di logica è coperto, non la qualità dell'esperienza.
+Cosa i test NON coprono, in v1 e in v2: l'interfaccia grafica. Per v2 l'interfaccia è provata da script separati (`prove/collaudo/`, `prove/accessibilita/`, 82 file con eventi reali, compresi gli script di supporto: 50 in `collaudo/`, 32 in `accessibilita/`), che non fanno parte di `node --test` e vanno lanciati a mano. 182 contro 34 misura quanto codice di logica è coperto, non la qualità dell'esperienza.
 
 ## Difetti e limiti di v2
 Elenco completo in `CRITICITA.md`. In sintesi:
-- **Dati.** Dalla revisione finale: con due schede aperte l'ultima che scrive cancella il lavoro dell'altra; un salvataggio che non si ripristina viene sovrascritto alla prima modifica. Il salvataggio è nel browser, non su un server.
-- **Annulla.** Scrivere a lungo senza una pausa di 1,5 secondi e poi premere Ctrl+Z annulla tutto il testo scritto di fila.
-- **Impostazioni deboli.** "Stile dei pulsanti" si vede quasi solo in anteprima, su pochi pulsanti. Il video non si riproduce e le immagini non si caricano.
+- **Dati.** La revisione finale aveva trovato due perdite di lavoro nel salvataggio locale (due schede aperte; un salvataggio che non si ripristina). Sono **corrette** (commit `6e6ec4f`) e riprovate nel browser. Restano: la copia tenuta da parte è una sola e si sovrascrive; il salvataggio è nel browser, non su un server.
+- **Annulla.** Un Ctrl+Z dopo una digitazione continua toglie ora al massimo gli ultimi 4 secondi (prima tutto il testo di fila). "Apri copia" e "Ricomincia" azzerano i passi di annulla, e i messaggi lo dicono.
+- **Impostazioni deboli.** "Stile dei pulsanti" si vede solo su "Riprova" del quiz in anteprima e sui pulsanti del campione (il pannello lo dichiara). Il video non si riproduce e le immagini non si caricano.
 - **Accessibilità.** Nessuna prova con lettore di schermo, Safari, Firefox. Il campo del menu "/" ha ruolo ARIA non corretto; il titolo della lezione non è un h1 in modifica.
 - **Dimensioni piccole.** A zoom 200% la pagina vuota non mostra "Parti da zero" senza scorrere; la barra del blocco copre il "+" sopra il blocco.
 - **Modelli.** Su pagina non vuota si raggiungono solo con "/" e poi "modello".

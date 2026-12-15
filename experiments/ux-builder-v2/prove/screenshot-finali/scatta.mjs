@@ -1,6 +1,8 @@
 // Screenshot finali del prototipo. Chrome headless via CDP (libreria ../collaudo/cdp.mjs, sola lettura), eventi REALI di mouse e tastiera.
 // Preparazione dichiarata: i blocchi si inseriscono con clic veri sulla libreria e il titolo e il primo paragrafo si scrivono con testo vero;
 // i testi di schede, fisarmonica, flashcard e quiz, i 100 titoli dell'indice e il salvataggio del corso da 100 lezioni usano __builder (bu.*) solo per PREPARARE la scena.
+// Scena 15 (salvataggio non ripristinabile): la memoria locale viene alterata da codice (busta con "v":2, cioe di un formato piu recente di quello che l editor legge) prima di ricaricare. Scena 16 (due schede): la seconda scheda e una vera scheda dello stesso Chrome
+// che modifica il corso tramite __builder; l'avviso nella prima scheda arriva dall'evento `storage` vero.
 // Uso (server con Cache-Control: no-store gia acceso su 4195, dalla cartella ux-builder-v2):
 //   CDP_PORT=9371 CDP_PROFILO="$TMPDIR/profilo-sf" node prove/screenshot-finali/scatta.mjs [1440x900] [1366x768]
 import { writeFileSync } from 'node:fs';
@@ -9,6 +11,7 @@ process.env.CDP_PORT ??= '9371';
 process.env.CDP_PROFILO ??= '/private/tmp/claude-501/s/594878210744/scratchpad/profilo-sf';
 const URL_APP = process.env.BASE_URL ?? 'http://127.0.0.1:4195/app/index.html';
 const { avvia, attesa, inserisci, selezionaTutto } = await import('../collaudo/cdp.mjs');
+const CHIAVE = 'scormcraft-ux-v2:corso:v1';
 const OUT = fileURLToPath(new URL('.', import.meta.url));
 const misure = process.argv.slice(2).length ? process.argv.slice(2) : ['1440x900', '1366x768'];
 
@@ -19,6 +22,22 @@ const blocchi = () => b.js(`JSON.stringify(__builder.stato().blocchi)`).then(JSO
 const idDi = async (tipo) => (await blocchi()).find((x) => x.tipo === tipo)?.id;
 const clicBlocco = async (i) => { const c = await b.js(`(()=>{const u=document.querySelectorAll('.elenco-blocchi > .unita')[${i}];u.scrollIntoView({block:'center'});const r=u.querySelector('.blocco').getBoundingClientRect();return [Math.round(r.x+r.width-24),Math.round(r.y+8)]})()`); await attesa(250); const c2 = await b.js(`(()=>{const u=document.querySelectorAll('.elenco-blocchi > .unita')[${i}];const r=u.querySelector('.blocco').getBoundingClientRect();return [Math.round(r.x+r.width-24),Math.round(r.y+8)]})()`); await b.clic(c2[0], c2[1], 1, false); await attesa(300); };
 const scorriInCima = () => b.js(`document.querySelector('.tavolo-scroll').scrollTop=0`);
+
+// Seconda scheda dello STESSO Chrome (stessa memoria locale): per avere l'evento `storage` vero nella prima.
+async function secondaScheda(url) {
+  const { result } = await b.cmd('Target.createTarget', { url });
+  const lista = await (await fetch(`http://127.0.0.1:${process.env.CDP_PORT}/json`)).json();
+  const pag = lista.find((t) => t.id === result.targetId);
+  const ws = new WebSocket(pag.webSocketDebuggerUrl); await new Promise((r) => ws.addEventListener('open', r));
+  let id = 0; const att = new Map();
+  ws.addEventListener('message', (m) => { const d = JSON.parse(m.data); if (d.id && att.has(d.id)) { att.get(d.id)(d); att.delete(d.id); } });
+  const cmd = (method, params = {}) => new Promise((r) => { const i = ++id; att.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+  await cmd('Runtime.enable'); await cmd('Emulation.setFocusEmulationEnabled', { enabled: true });
+  return {
+    js: async (expr) => { const r = await cmd('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description ?? 'errore js'); return r.result.result.value; },
+    chiudi: async () => { try { ws.close(); } catch {} await b.cmd('Target.closeTarget', { targetId: result.targetId }); },
+  };
+}
 
 for (const mis of misure) {
   const [W, H] = mis.split('x').map(Number);
@@ -125,6 +144,24 @@ for (const mis of misure) {
   await b.js(`(async()=>{const {generaCorso}=await import('/core/demo-dati.js');const c=generaCorso(100,{blocchiPerLezione:3,lezioniPerCapitolo:10});__builder.bu.importa({versione:2,corso:c,tema:__builder.bu.leggi().tema});})()`); await attesa(800);
   await b.js(`(()=>{const s=document.querySelector('.indice [role="tree"]')||document.querySelector('.indice-scroll')||document.querySelector('.indice');const e=[...document.querySelectorAll('.indice *')].find(x=>x.scrollHeight>x.clientHeight+50&&getComputedStyle(x).overflowY!=='visible');if(e)e.scrollTop=e.scrollHeight*0.42})()`); await attesa(500);
   await foto('09-indice-100-lezioni', mis);
+
+  // 15 salvataggio non ripristinabile: corso vero salvato, poi la busta in memoria viene portata a v:2 ("versione piu recente"); la ricarica tiene una copia e lo dice
+  await b.vai(URL_APP, 1300);
+  await b.clicSel('.porta.principale'); await attesa(500);
+  await b.clicSel('dialog[open] .tessera[data-tipo="titolo"]'); await attesa(300);
+  await b.scrivi('Lavorare bene al videoterminale'); await attesa(1200);
+  await b.js(`(()=>{const k=${JSON.stringify(CHIAVE)};const o=JSON.parse(localStorage.getItem(k));o.v=2;localStorage.setItem(k,JSON.stringify(o))})()`);
+  await b.cmd('Page.navigate', { url: URL_APP }); await attesa(1300);
+  await foto('15-salvataggio-quarantena', mis);
+  // 16 due schede: B (scheda vera) modifica e salva; A mostra l'avviso e smette di salvare
+  await b.vai(URL_APP, 1300);
+  await b.clicSel('.porta.principale'); await attesa(500);
+  await b.clicSel('dialog[open] .tessera[data-tipo="titolo"]'); await attesa(300);
+  await b.scrivi('Lavorare bene al videoterminale'); await attesa(1200);
+  const B = await secondaScheda(URL_APP); await attesa(1200);
+  await B.js(`__builder.bu.inserisciBlocco('paragrafo')`); await attesa(1200);
+  await B.chiudi(); await b.cmd('Page.bringToFront'); await attesa(700);
+  await foto('16-due-schede-avviso', mis);
 }
 console.log('errori pagina:', JSON.stringify(b.log.filter((l) => /ECCEZIONE|error/.test(l))));
 b.chiudi(); process.exit(0);

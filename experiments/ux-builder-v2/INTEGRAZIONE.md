@@ -89,7 +89,7 @@ Vedi la sezione "Prove da fare con l'app reale prima dell'integrazione". Serve p
 - **Cosa:** barra di formattazione sulla selezione, Ctrl/Cmd+B/I/K, incolla pulito, scrittura diretta nei blocchi di testo; salvataggio via `sanitize`.
 - **File reali:** `apps/studio/src/editor/canvas/inline_text.rs`, `crates/render/src/html.rs`, `apps/studio/Cargo.toml`.
 - **Dipendenze:** passi A e C. **Rischio:** alto (IME, Safari, Mac).
-- **Test:** quelli del passo A, più un corso con 100 paragrafi formattati; annulla a fine digitazione e a ogni pausa; confronto HTML salvato.
+- **Test:** quelli del passo A, più un corso con 100 paragrafi formattati; annulla a fine digitazione e a ogni pausa (il prototipo ha dovuto aggiungere un limite di 4 secondi per gruppo: con la sola pausa di 1,5 s un Ctrl+Z annullava tutto il testo scritto di fila); incolla con a capo finale; confronto HTML salvato.
 - **Come disattivarlo:** con l'opzione spenta, resta la modifica all'uscita dal campo (come oggi).
 - **Effort (ipotesi):** 8-12 giorni (oltre la prova del passo A).
 
@@ -112,7 +112,7 @@ Vedi la sezione "Prove da fare con l'app reale prima dell'integrazione". Serve p
 **Totale (ipotesi):** passi 0, A, C, D, F, G, H circa 50-80 giorni con un solo sviluppatore. Il passo B è opzionale (3-5). Il passo E si aggiunge solo se serve (8-15). **Fermate consigliate:** dopo A (testo ricco), dopo C (con persone vere), dopo D (strada per le interazioni).
 
 ## Cosa NON trasferire
-La cartella `experiments/ux-builder-v2` non si unisce al prodotto. Restano nello spike: `app/` e `core/` (JavaScript di prova), `direzioni/`, `prove/`, i dati demo e il formato `.json` di v2. Si trasferiscono le **decisioni** (gerarchia, misure, comportamenti: ritorno del fuoco, un passo di annulla per i modelli, avvisi immediati) e i **criteri di prova** (i 171 test e gli scenari di `docs/COLLAUDO.md`).
+La cartella `experiments/ux-builder-v2` non si unisce al prodotto. Restano nello spike: `app/` e `core/` (JavaScript di prova), `direzioni/`, `prove/`, i dati demo e il formato `.json` di v2. Si trasferiscono le **decisioni** (gerarchia, misure, comportamenti: ritorno del fuoco, un passo di annulla per i modelli, avvisi immediati) e i **criteri di prova** (i 182 test e gli scenari di `docs/COLLAUDO.md`).
 
 ## Prove da fare con l'app reale prima dell'integrazione
 Lo spike ha provato solo il prototipo in Chrome. Con l'app vera (almeno `ee9b47c`):
@@ -120,7 +120,7 @@ Lo spike ha provato solo il prototipo in Chrome. Con l'app vera (almeno `ee9b47c
 2. **Lezione lunga a flusso:** costruire a mano in Studio una slide a flusso con 30 blocchi e 3 livelli: come si vede in editor, in anteprima e nel player su telefono (`reflows`). Decide la strada del passo D.
 3. **Interazioni Rise:** corsi Rise reali con schede, fisarmonica, flashcard, immagine con punti: cosa diventa ogni blocco; etichette da 28 caratteri e gruppi 2-8.
 4. **Quiz:** una domanda a risposta singola nel pannello domanda; punteggio nel pacchetto esportato.
-5. **Salvataggio e riapertura** con più schede aperte (`SaveState::Conflict`), per capire se i difetti del salvataggio del prototipo esistono anche nel prodotto.
+5. **Salvataggio e riapertura** con più schede aperte (`SaveState::Conflict`), per capire se nel prodotto esistono i difetti che il prototipo ha avuto (un salvataggio non ripristinabile cancellato alla prima modifica; l'ultima scheda che scrive cancella il lavoro dell'altra). Nel prototipo sono stati corretti nel commit `6e6ec4f` con una copia tenuta da parte e l'ascolto dell'evento `storage`: sono soluzioni da confrontare con `SaveState`, non da copiare.
 6. **Testo ricco:** `inline_text.rs` con IME, incolla, Safari, app per Mac.
 7. **Limiti del prodotto:** titolo da 300 caratteri, testo da 6000: come reagisce l'interfaccia a `MAX_NAME`/`MAX_BLOCK_CONTENT`.
 8. **Ripresa e completamento SCORM 1.2** su un LMS di test autorizzato (mai quello di un cliente).
