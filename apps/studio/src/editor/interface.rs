@@ -23,7 +23,7 @@ use crate::trf;
 const KEY: &str = "scormcraft.interface";
 
 /// The choice, readable from any window (pop-outs have their own dioxus app).
-static NOW: AtomicBool = AtomicBool::new(true);
+static NOW: AtomicBool = AtomicBool::new(false);
 /// The choice as the main window follows it; [`use_sync`] mirrors it into
 /// `Ui::interface`, which the pop-out windows share and redraw on.
 static SIMPLE: GlobalSignal<bool> = Signal::global(|| NOW.load(Ordering::Relaxed));
@@ -57,18 +57,24 @@ pub fn set(simple: bool) {
     crate::page::storage_set(KEY, if simple { "simple" } else { "advanced" });
 }
 
-/// Read the kept choice as the studio starts; Simple when there is none.
+/// Whether a kept choice means Simple. Without one the studio is as it always
+/// was (Advanced), so nobody's tools go missing after an update.
+fn is_simple(kept: Option<&str>) -> bool {
+    kept == Some("simple")
+}
+
+/// Read the kept choice as the studio starts; Advanced when there is none.
 pub async fn load() {
-    if crate::page::storage_get(KEY).await.as_deref() == Some("advanced") {
-        apply(false);
+    if is_simple(crate::page::storage_get(KEY).await.as_deref()) {
+        apply(true);
     }
 }
 
-/// In the browser, read the choice before the first draw so Advanced doesn't flash Simple.
+/// In the browser, read the choice before the first draw so Simple doesn't flash Advanced.
 #[cfg(all(target_arch = "wasm32", not(feature = "desktop")))]
 pub fn preload() {
     let kept = web_sys::window().and_then(|w| w.local_storage().ok().flatten()).and_then(|s| s.get_item(KEY).ok().flatten());
-    NOW.store(kept.as_deref() != Some("advanced"), Ordering::Relaxed);
+    NOW.store(is_simple(kept.as_deref()), Ordering::Relaxed);
 }
 
 /// In the editor: mirror the choice into `ui`, and close what Simple hides
@@ -209,6 +215,12 @@ mod tests {
     use super::*;
 
     const ALL: [TabId; 9] = [TabId::Home, TabId::Insert, TabId::Slides, TabId::Format, TabId::Design, TabId::Transitions, TabId::Animations, TabId::View, TabId::Help];
+
+    #[test]
+    fn simple_is_only_on_once_chosen() {
+        assert!(!is_simple(None) && !is_simple(Some("advanced")) && !is_simple(Some("?")));
+        assert!(is_simple(Some("simple")));
+    }
 
     #[test]
     fn advanced_shows_everything() {
