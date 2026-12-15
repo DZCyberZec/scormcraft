@@ -26,8 +26,11 @@ use crate::html::{self, Piece};
 use crate::manifest::{Manifest, ScormVersion};
 use crate::model::{self, Choice, MediaKind, Stem};
 
-/// The most characters of HTML one text block takes; html.rs drops more.
-const MAX_CHUNK: usize = 4000;
+/// The most characters one split paragraph holds: what fits the slide's body area.
+const MAX_PARA_CHARS: usize = html::MAX_TEXT_LINES * html::CHARS_PER_LINE;
+
+/// The most bytes of `runtime-data.js` read (it holds the course JSON as base64).
+const MAX_RUNTIME_BYTES: u64 = 16 * 1024 * 1024;
 
 /// Titles longer than this stay in the body of the slide.
 const MAX_TITLE_CHARS: usize = 80;
@@ -37,7 +40,7 @@ pub(crate) fn detect(pkg: &Package, notes: &mut Vec<String>) -> Option<(String, 
     let rx = Regex::new(r#"(?s)^\s*__jsonp\(\s*"[^"]*"\s*,\s*"([^"]*)""#).expect("static regex");
     for p in pkg.paths().filter(|p| p.rsplit('/').next().is_some_and(|n| n.eq_ignore_ascii_case("runtime-data.js"))) {
         let Some(bytes) = pkg.get(p) else { continue };
-        if bytes.len() as u64 > build::MAX_CONVERT_BYTES {
+        if bytes.len() as u64 > MAX_RUNTIME_BYTES {
             notes.push(format!("{p} is too large to read and was skipped."));
             continue;
         }
@@ -77,18 +80,22 @@ fn plain(html: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// Sentences of `text`, escaped, grouped into `<p>` blocks of under [`MAX_CHUNK`].
+/// Sentences of `text`, escaped, grouped into `<p>` blocks of at most [`MAX_PARA_CHARS`] characters.
 fn paragraphs(text: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut cur = String::new();
+    let mut n = 0;
     for sentence in text.split_inclusive(['.', '!', '?']) {
         let chars: Vec<char> = sentence.chars().collect();
         for part in chars.chunks(600) {
-            let part = model::escape(&part.iter().collect::<String>());
-            if cur.len() + part.len() > MAX_CHUNK - 40 && !cur.is_empty() {
+            let esc = model::escape(&part.iter().collect::<String>());
+            // The second test keeps the escaped HTML under what a text block takes.
+            if (n + part.len() > MAX_PARA_CHARS || cur.len() + esc.len() > 4000) && !cur.is_empty() {
                 out.push(format!("<p>{}</p>", std::mem::take(&mut cur)));
+                n = 0;
             }
-            cur.push_str(&part);
+            cur.push_str(&esc);
+            n += part.len();
         }
     }
     if !cur.trim().is_empty() {
@@ -116,7 +123,7 @@ pub(crate) fn build(pkg: &Package, path: &str, data: &Value, manifest: Option<Ma
         manifest: &manifest,
         locale: manifest.language.as_deref().map_or_else(|| "en".into(), model::locale_or_en),
         assets: AssetSink::default(),
-        notes: Vec::new(),
+        notes: manifest.notes.clone(),
         pools: Vec::new(),
         has_quiz: false,
         parsed: Vec::new(),
@@ -200,10 +207,15 @@ impl Look {
         let hex = |c: &str| Some(c.trim()).filter(|c| c.len() == 7 && c.starts_with('#') && c[1..].chars().all(|d| d.is_ascii_hexdigit())).map(str::to_ascii_lowercase);
         let color = hex(s(theme, "colorAccent")).or_else(|| hex(s(course, "color"))).unwrap_or_else(|| "#0066cc".into());
         let mut fonts = serde_json::Map::new();
+        let dir = from.rsplit_once('/').map_or(String::new(), |(d, _)| format!("{d}/"));
         let mut face = |cx: &mut Ctx, name: &str| -> String {
+            if name.is_empty() || name.chars().count() > 255 {
+                return "Inter".to_owned();
+            }
             let mut got = false;
             for f in arr(data, "fonts").iter().filter(|f| s(f, "name") == name) {
-                let Some(url) = Package::resolve_ref(from, &format!("lib/fonts/{}", s(f, "key"))).and_then(|p| cx.assets.intern(cx.pkg, &p)) else { continue };
+                let font_file = |p: &String| p.starts_with(&format!("{dir}lib/fonts/")) && p.rsplit_once('.').is_some_and(|(_, e)| ["woff", "woff2", "ttf", "otf"].iter().any(|x| e.eq_ignore_ascii_case(x)));
+                let Some(url) = Package::resolve_ref(from, &format!("lib/fonts/{}", s(f, "key"))).filter(font_file).and_then(|p| cx.assets.intern(cx.pkg, &p)) else { continue };
                 let weight = s(f, "weight").parse::<u16>().ok().filter(|w| (100..=900).contains(w) && w % 100 == 0).unwrap_or(400);
                 let italic = s(f, "style") == "italic";
                 let key: String = format!("{name}-{weight}{}", if italic { "-italic" } else { "" }).chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '-' }).take(80).collect();
@@ -211,7 +223,7 @@ impl Look {
                 fonts.insert(key, entry);
                 got = true;
             }
-            if !got && !name.is_empty() {
+            if !got {
                 cx.notes.push(format!("Font {name} not available in the package, used Inter."));
             }
             if got { name.to_owned() } else { "Inter".to_owned() }
@@ -219,16 +231,17 @@ impl Look {
         let heading = face(cx, s(course, "headingTypeface"));
         let body = if s(course, "bodyTypeface") == s(course, "headingTypeface") { heading.clone() } else { face(cx, s(course, "bodyTypeface")) };
         let mut lesson = Lesson { cx, from, title: String::new(), slides: Vec::new(), cur: Vec::new(), cur_title: None, unmapped: BTreeMap::new(), n: 0, block_no: 0 };
+        let hide_cover = theme["hideCoverPage"].as_bool().unwrap_or(false);
         let cover_img = &course["coverImage"]["media"]["image"];
-        let cover = cover_img.is_object().then(|| lesson.asset(image_key(cover_img), "Cover image", Kind::Image)).flatten();
+        let cover = (!hide_cover && cover_img.is_object()).then(|| lesson.asset(image_key(cover_img), "Cover image", Kind::Image)).flatten();
         let logo_img = &course["media"]["image"];
-        let logo = logo_img.is_object().then(|| lesson.asset(image_key(logo_img), "Logo", Kind::Image)).flatten().map(|src| {
+        let logo = (!hide_cover && logo_img.is_object()).then(|| lesson.asset(image_key(logo_img), "Logo", Kind::Image)).flatten().map(|src| {
             let (w, h) = (logo_img["width"].as_f64().unwrap_or(140.0), logo_img["height"].as_f64().unwrap_or(105.0));
             let scale = (140.0 / w.max(1.0)).min(90.0 / h.max(1.0));
             (src, (w * scale).round().max(1.0), (h * scale).round().max(1.0))
         });
         let alpha = theme["coverImageAlpha"].as_f64().or_else(|| course["coverImage"]["alpha"].as_f64()).unwrap_or(50.0).clamp(0.0, 100.0);
-        Look { color, rounded: s(theme, "blockCorners") != "SQUARE", hide_cover: theme["hideCoverPage"].as_bool().unwrap_or(false), alpha, heading, body, fonts, cover, logo }
+        Look { color, rounded: s(theme, "blockCorners") != "SQUARE", hide_cover, alpha, heading, body, fonts, cover, logo }
     }
 
     /// Theme, fonts, cover slide and title/media styling on the built course.
@@ -285,6 +298,10 @@ impl Look {
         let mut slide = model::content_slide(title, &blocks, None);
         slide["backgroundStack"] = serde_json::json!({ "layers": layers, "mode": "replace" });
         if let Some(first) = course["scenes"][0]["slides"].as_array_mut() {
+            if first.len() >= scormcraft_core::limits::MAX_ITEMS {
+                first.pop();
+                cx.notes.push(format!("The first scene's last slide was left out to make room for the cover slide (at most {} slides a scene).", scormcraft_core::limits::MAX_ITEMS));
+            }
             first.insert(0, slide);
         }
         if self.cover.is_none() {
@@ -329,15 +346,13 @@ impl Lesson<'_, '_> {
     }
 
     fn text(&mut self, html: &str) -> bool {
-        let notes = self.cx.notes.len();
-        let mut pieces = html::fragment(self.cx, self.from, html);
-        let plain_text = plain(html);
-        if pieces.is_empty() && plain_text.len() > MAX_CHUNK / 2 && self.cx.notes[notes..].iter().any(|n| n.contains("too long")) {
-            // shortcut: a text too long for one block loses its inline formatting.
-            self.cx.notes.truncate(notes);
-            let parts = paragraphs(&plain_text);
+        let (mut pieces, too_long) = html::fragment(self.cx, self.from, html);
+        if too_long {
+            // shortcut: a text too long for one block is rebuilt from its plain text (links and inline formatting are lost); its pictures stay.
+            let parts = paragraphs(&plain(html));
             self.note_split(parts.len());
-            pieces = parts.iter().flat_map(|p| html::fragment(self.cx, self.from, p)).collect();
+            pieces.retain(|p| !matches!(p, Piece::Text { .. }));
+            pieces.extend(parts.iter().flat_map(|p| html::fragment(self.cx, self.from, p).0));
         }
         let got = !pieces.is_empty();
         self.cur.extend(pieces);
@@ -424,18 +439,23 @@ impl Lesson<'_, '_> {
         }
         let got = if ty == "list" {
             let tag = if variant.contains("number") { "ol" } else { "ul" };
-            let lis: Vec<String> = items.iter().map(|it| plain(s(it, "paragraph"))).filter(|t| !t.is_empty()).map(|t| format!("<li>{}</li>", model::escape(&model::clip(&t, 600)))).collect();
-            let mut groups: Vec<String> = Vec::new();
-            for li in &lis {
+            // Each group holds as many lines as one text block fits.
+            let mut groups: Vec<(String, usize)> = Vec::new();
+            for t in items.iter().map(|it| plain(s(it, "paragraph"))).filter(|t| !t.is_empty()) {
+                let t = model::clip(&t, 600);
+                let (li, lines) = (format!("<li>{}</li>", model::escape(&t)), t.chars().count().div_ceil(html::CHARS_PER_LINE));
                 match groups.last_mut() {
-                    Some(g) if g.len() + li.len() < MAX_CHUNK => g.push_str(li),
-                    _ => groups.push(li.clone()),
+                    Some((g, l)) if *l + lines <= html::MAX_TEXT_LINES => {
+                        g.push_str(&li);
+                        *l += lines;
+                    }
+                    _ => groups.push((li, lines)),
                 }
             }
             if groups.len() > 1 {
                 self.note_split(groups.len());
             }
-            groups.iter().fold(false, |got, g| self.text(&format!("<{tag}>{g}</{tag}>")) | got)
+            groups.iter().fold(false, |got, (g, _)| self.text(&format!("<{tag}>{g}</{tag}>")) | got)
         } else {
             let promote = ty == "text" && matches!(variant, "heading" | "subheading" | "heading paragraph");
             items.iter().enumerate().fold(false, |got, (i, it)| self.item(it, promote && i == 0) | got)
@@ -459,7 +479,7 @@ impl Lesson<'_, '_> {
         let correct = choices.iter().filter(|c| c.correct).count();
         if matches!(s(it, "type"), "MULTIPLE_CHOICE" | "MULTIPLE_RESPONSE") && (2..=50).contains(&choices.len()) && choices.iter().all(|c| !c.text.is_empty()) && correct >= 1 && !prompt.is_empty() {
             let locale = self.cx.locale.clone();
-            let q = model::multiple_choice(&Stem { locale: &locale, prompt: &prompt, correct_feedback: None, incorrect_feedback: None }, choices, correct > 1);
+            let q = model::multiple_choice(&Stem { locale: &locale, prompt: &prompt, correct_feedback: None, incorrect_feedback: None }, choices, correct > 1 || s(it, "type") == "MULTIPLE_RESPONSE");
             let name = if self.cur.is_empty() { self.cur_title.take() } else { None };
             self.flush();
             self.slides.push(model::quiz_slide(&name.unwrap_or_else(|| model::clip(&prompt, 80)), &q));
@@ -590,6 +610,54 @@ mod tests {
         assert!(json.contains("item number 299") && json.contains("Una frase"), "dropped");
         assert!(got.notes.iter().any(|n| n.contains("\"L\", block 1") && n.contains("split")), "{:?}", got.notes);
         assert!(got.notes.iter().any(|n| n.contains("block 2") && n.contains("split")), "{:?}", got.notes);
+    }
+
+    /// Every block of every slide ends inside the slide's body area.
+    fn assert_fits(got: &crate::Imported) {
+        for s in got.course.slides() {
+            for b in s.base.blocks.iter().filter(|b| matches!(b.kind, BlockKind::Text { .. })) {
+                assert!(b.base.position.y + b.base.size.height <= model::BODY_END + 0.5 || b.base.position.y < model::BODY_Y, "{} + {}", b.base.position.y, b.base.size.height);
+            }
+        }
+    }
+
+    #[test]
+    fn split_texts_and_lists_fit_the_slide() {
+        let items: Vec<Value> = (0..40).map(|i| json!({ "paragraph": format!("<p>{i} {}</p>", "long item ".repeat(30)) })).collect();
+        let long = "Una frase abbastanza lunga. ".repeat(400);
+        let with_link = format!("<p>{long} <a href=\"https://x.test/\">link</a></p>");
+        let got = import_of(&one_lesson(vec![block("list", "bullet", json!(items)), block("text", "paragraph", json!([{ "paragraph": with_link }]))]), &[]);
+        assert_fits(&got);
+        assert!(!got.notes.iter().any(|n| n.contains("left out")), "{:?}", got.notes);
+        assert!(serde_json::to_string(&got.course).unwrap().contains("39 long item"));
+    }
+
+    #[test]
+    fn a_full_first_scene_still_gets_its_cover() {
+        let blocks: Vec<Value> = (0..600).flat_map(|i| [block("text", "paragraph", json!([{ "paragraph": format!("<p>s{i}</p>") }])), block("divider", "continue", json!([{}]))]).collect();
+        let mut data = one_lesson(blocks);
+        data["course"]["fonts"] = json!([]);
+        data["course"]["headingTypeface"] = json!("x".repeat(300));
+        let got = import_of(&data, &[]);
+        assert_eq!(got.course.scenes[0].slides.len(), 500);
+        assert!(got.notes.iter().any(|n| n.contains("make room for the cover")), "{:?}", got.notes);
+    }
+
+    #[test]
+    fn one_correct_answer_of_a_multiple_response_stays_multiple() {
+        let q = block("knowledgeCheck", "mr", json!([{ "type": "MULTIPLE_RESPONSE", "title": "Which?", "answers": [{ "title": "A", "correct": true }, { "title": "B", "correct": false }] }]));
+        let got = import_of(&one_lesson(vec![q]), &[]);
+        assert!(serde_json::to_string(&got.course).unwrap().contains("\"allowMultiple\":true"));
+    }
+
+    #[test]
+    fn fonts_stay_in_the_fonts_folder_and_a_hidden_cover_is_not_read() {
+        let data = json!({ "fonts": [{ "name": "Evil", "key": "../../assets/secret.png" }, { "name": "Evil", "key": "x.js" }], "course": { "title": "C", "headingTypeface": "Evil", "bodyTypeface": "Evil",
+            "theme": { "hideCoverPage": true }, "coverImage": { "media": { "image": { "crushedKey": "cover.jpg" } } },
+            "lessons": [{ "type": "blocks", "title": "L", "items": [block("text", "paragraph", json!([{ "paragraph": "<p>x</p>" }]))] }] } });
+        let got = import_of(&data, &[("scormcontent/assets/secret.png", b"s"), ("scormcontent/lib/fonts/x.js", b"j")]);
+        assert!(got.assets.is_empty(), "{}", got.assets.len());
+        assert!(!got.notes.iter().any(|n| n.contains("Cover image")), "{:?}", got.notes);
     }
 
     #[test]

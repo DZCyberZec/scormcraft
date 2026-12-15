@@ -73,19 +73,22 @@ pub fn import_limited(bytes: &[u8], max_expanded: u64) -> Result<Imported, Impor
         lossless::Embedded::Absent => {}
     }
     // Rise 360 draws its pages with scripts, so its course data is read directly.
-    // If that conversion yields nothing, the ordinary manifest path still runs.
-    let rise_built = rise::detect(&pkg, &mut notes).and_then(|(path, data)| {
+    // If that conversion yields nothing or an invalid course, the ordinary manifest path still runs.
+    if let Some((path, data)) = rise::detect(&pkg, &mut notes) {
         let manifest = manifest::read(&pkg).ok();
-        let version = manifest.as_ref().map(|m| m.version);
-        rise::build(&pkg, &path, &data, manifest).ok().map(|b| (b, version))
-    });
-    let (built, scorm_version) = match rise_built {
-        Some(r) => r,
-        None => {
-            let manifest = manifest::read(&pkg)?;
-            (build::build(&pkg, &manifest)?, Some(manifest.version))
+        let scorm_version = manifest.as_ref().map(|m| m.version);
+        if let Ok(built) = rise::build(&pkg, &path, &data, manifest) {
+            match Course::from_value(built.course) {
+                Ok(course) => {
+                    notes.extend(built.notes);
+                    return Ok(Imported { course, assets: built.assets, notes, kind: ImportKind::Converted, scorm_version });
+                }
+                Err(error) => notes.push(format!("The Rise course data failed validation ({error}); the package's own pages were converted instead.")),
+            }
         }
-    };
+    }
+    let manifest = manifest::read(&pkg)?;
+    let (built, scorm_version) = (build::build(&pkg, &manifest)?, Some(manifest.version));
     notes.extend(built.notes);
     match Course::from_value(built.course) {
         Ok(course) => Ok(Imported { course, assets: built.assets, notes, kind: ImportKind::Converted, scorm_version }),

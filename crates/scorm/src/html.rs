@@ -27,10 +27,12 @@ pub(crate) enum Outcome {
 }
 
 /// Characters per line of body text at the stage width, roughly.
-const CHARS_PER_LINE: usize = 95;
+pub(crate) const CHARS_PER_LINE: usize = 95;
 const LINE_H: f64 = 33.0;
 /// A text block is closed once it would grow past this height.
 const MAX_TEXT_H: f64 = 440.0;
+/// Lines of body text that fit one block (and so, with [`CHARS_PER_LINE`], the size of a text chunk).
+pub(crate) const MAX_TEXT_LINES: usize = ((MAX_TEXT_H - GAP) / LINE_H) as usize;
 /// Hard cap on one text block's HTML (the format allows 5000 characters).
 const MAX_TEXT_HTML: usize = 4900;
 
@@ -394,10 +396,11 @@ impl Walk<'_, '_> {
 
 /// Text pieces for a loose HTML fragment (a Rise text block), cleaned to the
 /// same allow-list as a page; `from` is the file its references are relative to. Nesting that deep is left out, with a note.
-pub(crate) fn fragment(cx: &mut Ctx, from: &str, src: &str) -> Vec<Piece> {
+/// The flag is set when a block of text was too long to keep (it is not in the pieces); the caller says so or splits it.
+pub(crate) fn fragment(cx: &mut Ctx, from: &str, src: &str) -> (Vec<Piece>, bool) {
     if scormcraft_core::html_nests_too_deeply(src) {
         cx.notes.push("A text block nests its elements too deeply and was left out.".into());
-        return Vec::new();
+        return (Vec::new(), false);
     }
     let doc = Html::parse_fragment(src);
     let mut w = Walk { cx, path: from, title: "", html: String::new(), chars: 0, blocks: 0, open: 0, nest: 0, pieces: Vec::new(), notes: Vec::new(), too_long: false };
@@ -405,10 +408,7 @@ pub(crate) fn fragment(cx: &mut Ctx, from: &str, src: &str) -> Vec<Piece> {
     w.flush();
     let Walk { pieces, notes, too_long, cx, .. } = w;
     cx.notes.extend(notes);
-    if too_long {
-        cx.notes.push("A block of text was too long to lay out and was left out.".into());
-    }
-    pieces
+    (pieces, too_long)
 }
 
 fn is_safe_link(href: &str) -> bool {
