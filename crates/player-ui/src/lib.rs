@@ -7,6 +7,7 @@ mod app;
 mod chrome;
 mod dialog;
 mod focus;
+mod guard;
 mod icons;
 mod lms;
 mod look;

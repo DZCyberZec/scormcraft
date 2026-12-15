@@ -190,9 +190,15 @@ pub async fn delete_course(tenant: &Id, id: &Id) -> ApiResult<()> {
     finish(req("DELETE", format!("{}/{id}", courses(tenant)))).await
 }
 
-/// Import a course file: a SCORM zip, or a SCORMCraft course.
-pub async fn import_course(tenant: &Id, bytes: Vec<u8>) -> ApiResult<ImportResponse> {
-    finish(req("POST", format!("{API_PREFIX}/tenants/{tenant}/import")).header("content-type", "application/octet-stream").body(bytes)).await
+/// Import a course file: a SCORM zip, or a SCORMCraft course. `language` is a
+/// language tag the author chose; `None` keeps the file's own, falling back to
+/// the studio's language when the file declares none.
+pub async fn import_course(tenant: &Id, bytes: Vec<u8>, language: Option<&str>) -> ApiResult<ImportResponse> {
+    let query = match language {
+        Some(tag) => format!("language={tag}"),
+        None => format!("default_language={}", crate::i18n::lang().tag()),
+    };
+    finish(req("POST", format!("{API_PREFIX}/tenants/{tenant}/import?{query}")).header("content-type", "application/octet-stream").body(bytes)).await
 }
 
 /// The course's last saved revision as an LMS package: its file name and

@@ -154,12 +154,12 @@ async fn rename_course(tenant: &Id, id: &Id, title: &str) -> Result<(), String> 
 const SHOWN_NOTES: usize = 6;
 
 /// Import a course file; the message says what happened either way.
-async fn import_file(tenant: &Id, file: dioxus::html::FileData) -> (bool, String) {
+async fn import_file(tenant: &Id, file: dioxus::html::FileData, language: Option<&str>) -> (bool, String) {
     let bytes = match file.read_bytes().await {
         Ok(b) => b.to_vec(),
         Err(err) => return (false, trf!("Couldn't read {file}: {err}", file = file.name(), err = err)),
     };
-    match api::import_course(tenant, bytes).await {
+    match api::import_course(tenant, bytes, language).await {
         Ok(r) => (true, import_summary(&file.name(), &r)),
         Err(e) => (false, trf!("Couldn't import {file}: {reason}", file = file.name(), reason = e.describe())),
     }
@@ -244,6 +244,8 @@ pub fn LibraryPage() -> Element {
     let mut query = use_signal(String::new);
     let mut sort = use_signal(|| Sort::Recent);
     let mut more_open = use_signal(|| false);
+    // "" is automatic: the file's own language.
+    let mut import_lang = use_signal(String::new);
 
     let tid = tenant.id.clone();
     let create = move |_| {
@@ -262,7 +264,7 @@ pub fn LibraryPage() -> Element {
     let open_example = move |_| {
         let tid = tid.clone();
         async move {
-            match api::import_course(&tid, EXAMPLE_COURSE.to_vec()).await {
+            match api::import_course(&tid, EXAMPLE_COURSE.to_vec(), None).await {
                 Ok(r) => {
                     nav.push(Route::Editor { id: r.course.id.to_string() });
                 }
@@ -276,7 +278,7 @@ pub fn LibraryPage() -> Element {
         let tid = tid.clone();
         async move {
             let Some(file) = e.files().into_iter().next() else { return };
-            let (imported, note) = import_file(&tid, file).await;
+            let (imported, note) = import_file(&tid, file, Some(import_lang()).filter(|l| !l.is_empty()).as_deref()).await;
             message.set(Some(note));
             if imported {
                 courses.restart();
@@ -313,6 +315,17 @@ pub fn LibraryPage() -> Element {
                 label { class: "studio-button ghost studio-file",
                     {tr("Import course")}
                     input { r#type: "file", accept: "{accept}", title: "{import_title}", onchange: import.clone() }
+                }
+                label { class: "studio-sort",
+                    span { {tr("Course language")} }
+                    select {
+                        "aria-label": tr("Language of the imported course"),
+                        onchange: move |e| import_lang.set(e.value()),
+                        option { value: "", selected: import_lang().is_empty(), {tr("Automatic (from the file)")} }
+                        for l in crate::i18n::Lang::ALL {
+                            option { key: "{l.tag()}", value: l.tag(), lang: l.tag(), selected: import_lang() == l.tag(), {l.name()} }
+                        }
+                    }
                 }
                 div { class: "tool-pop",
                     button {

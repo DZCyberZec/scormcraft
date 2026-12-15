@@ -17,6 +17,7 @@ use serde_json::Value;
 use crate::archive::Package;
 use crate::build::Ctx;
 use crate::model::{self, MediaKind};
+use scormcraft_core::schema::Block;
 use crate::xml;
 
 /// Result of trying to convert one page.
@@ -27,10 +28,12 @@ pub(crate) enum Outcome {
 }
 
 /// Characters per line of body text at the stage width, roughly.
-const CHARS_PER_LINE: usize = 95;
-const LINE_H: f64 = 33.0;
+pub(crate) const CHARS_PER_LINE: usize = 95;
+pub(crate) const LINE_H: f64 = 33.0;
 /// A text block is closed once it would grow past this height.
 const MAX_TEXT_H: f64 = 440.0;
+/// Lines of body text that fit one block (and so, with [`CHARS_PER_LINE`], the size of a text chunk).
+pub(crate) const MAX_TEXT_LINES: usize = ((MAX_TEXT_H - GAP) / LINE_H) as usize;
 /// Hard cap on one text block's HTML (the format allows 5000 characters).
 const MAX_TEXT_HTML: usize = 4900;
 
@@ -40,7 +43,7 @@ const VIDEO_W: f64 = 720.0;
 const VIDEO_H: f64 = 405.0;
 const AUDIO_W: f64 = 560.0;
 const AUDIO_H: f64 = 64.0;
-const GAP: f64 = 16.0;
+pub(crate) const GAP: f64 = 16.0;
 
 /// Calls and file names that mark a script as plain SCORM plumbing.
 const SCORM_MARKERS: [&str; 10] = [
@@ -56,7 +59,7 @@ const SCORM_MARKERS: [&str; 10] = [
     "scorm",
 ];
 
-enum Piece {
+pub(crate) enum Piece {
     Text { html: String, height: f64 },
     Image { src: String, alt: String },
     Media { kind: MediaKind, src: String },
@@ -399,6 +402,23 @@ impl Walk<'_, '_> {
     }
 }
 
+/// Text pieces for a loose HTML fragment (a Rise text block), cleaned to the
+/// same allow-list as a page; `from` is the file its references are relative to. Nesting that deep is left out, with a note.
+/// The flag is set when a block of text was too long to keep (it is not in the pieces); the caller says so or splits it.
+pub(crate) fn fragment(cx: &mut Ctx, from: &str, src: &str) -> (Vec<Piece>, bool) {
+    if scormcraft_core::html_nests_too_deeply(src) {
+        cx.notes.push("A text block nests its elements too deeply and was left out.".into());
+        return (Vec::new(), false);
+    }
+    let doc = Html::parse_fragment(src);
+    let mut w = Walk { cx, path: from, title: "", html: String::new(), chars: 0, blocks: 0, open: 0, nest: 0, pieces: Vec::new(), notes: Vec::new(), too_long: false };
+    w.walk(doc.root_element());
+    w.flush();
+    let Walk { pieces, notes, too_long, cx, .. } = w;
+    cx.notes.extend(notes);
+    (pieces, too_long)
+}
+
 fn is_safe_link(href: &str) -> bool {
     let lower = href.to_ascii_lowercase();
     lower.starts_with("https://") || lower.starts_with("http://") || lower.starts_with("mailto:")
@@ -409,7 +429,46 @@ fn strip_strong(s: &str) -> String {
     s.replace("<strong>", "").replace("</strong>", "")
 }
 
-fn layout(locale: &str, title: &str, pieces: Vec<Piece>) -> Vec<Value> {
+fn piece_h(p: &Piece) -> f64 {
+    match p {
+        Piece::Text { height, .. } => *height,
+        Piece::Image { .. } => IMAGE_H,
+        Piece::Media { kind: MediaKind::Video, .. } => VIDEO_H,
+        Piece::Media { kind: MediaKind::Audio, .. } => AUDIO_H,
+    }
+}
+
+/// The block of one piece at `y`, `h` tall (media keep their own width).
+fn piece_block(locale: &str, piece: Piece, y: f64, h: f64) -> Option<Block> {
+    match piece {
+        Piece::Text { html, .. } => Some(model::body_block(locale, &html, y, h)),
+        Piece::Image { src, alt } => model::image_block(locale, &src, &alt, y, IMAGE_W * h / IMAGE_H, h),
+        Piece::Media { kind, src } => {
+            let (w, mh) = if matches!(kind, MediaKind::Video) { (VIDEO_W * h / VIDEO_H, h) } else { (AUDIO_W, AUDIO_H) };
+            model::media_block(kind, &src, y, w, mh)
+        }
+    }
+}
+
+/// Lay pieces out in one column from `y`, on a single slide or layer; `None` if they do not fit.
+/// A picture or video that would run off the stage is shrunk to what is left (down to 120 px).
+pub(crate) fn place(locale: &str, pieces: Vec<Piece>, mut y: f64) -> Option<Vec<Block>> {
+    let mut blocks = Vec::new();
+    for piece in pieces {
+        let mut h = piece_h(&piece);
+        if matches!(piece, Piece::Image { .. } | Piece::Media { kind: MediaKind::Video, .. }) {
+            h = h.min(model::BODY_END - y).max(120.0).min(piece_h(&piece));
+        }
+        if y + h > model::BODY_END {
+            return None;
+        }
+        blocks.extend(piece_block(locale, piece, y, h));
+        y += h + GAP;
+    }
+    Some(blocks)
+}
+
+pub(crate) fn layout(locale: &str, title: &str, pieces: Vec<Piece>) -> Vec<Value> {
     let mut slides = Vec::new();
     let mut blocks = Vec::new();
     let mut y = model::BODY_Y;
@@ -423,27 +482,21 @@ fn layout(locale: &str, title: &str, pieces: Vec<Piece>) -> Vec<Value> {
         }
     };
     blocks.push(model::title_block(locale, &heading(1)));
-    for piece in pieces {
-        let h = match &piece {
-            Piece::Text { height, .. } => *height,
-            Piece::Image { .. } => IMAGE_H,
-            Piece::Media { kind: MediaKind::Video, .. } => VIDEO_H,
-            Piece::Media { kind: MediaKind::Audio, .. } => AUDIO_H,
+    let heights: Vec<f64> = pieces.iter().map(piece_h).collect();
+    for (i, piece) in pieces.into_iter().enumerate() {
+        let h = heights[i];
+        // A bold item title stays with what follows it, never alone at a slide's foot.
+        let need = match (&piece, heights.get(i + 1)) {
+            (Piece::Text { html, .. }, Some(next)) if html.starts_with("<p><strong>") => h + GAP + *next,
+            _ => h,
         };
-        if y + h > model::BODY_END && y > model::BODY_Y {
+        if y + need > model::BODY_END && y > model::BODY_Y {
             slides.push(model::content_slide(&heading(part), &blocks, None));
             part += 1;
             blocks = vec![model::title_block(locale, &heading(part))];
             y = model::BODY_Y;
         }
-        let block = match piece {
-            Piece::Text { html, .. } => Some(model::body_block(locale, &html, y, h)),
-            Piece::Image { src, alt } => model::image_block(locale, &src, &alt, y, IMAGE_W, IMAGE_H),
-            Piece::Media { kind, src } => {
-                let (w, mh) = if matches!(kind, MediaKind::Video) { (VIDEO_W, VIDEO_H) } else { (AUDIO_W, AUDIO_H) };
-                model::media_block(kind, &src, y, w, mh)
-            }
-        };
+        let block = piece_block(locale, piece, y, h);
         if let Some(b) = block {
             blocks.push(b);
             y += h + GAP;

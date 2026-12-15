@@ -2,7 +2,7 @@
 //! question if it is a quiz slide, and the course settings.
 
 use dioxus::prelude::*;
-use scormcraft_core::schema::{AcceptedAnswer, AnswerChoice, Background, DragItem, DropZone, MatchPair, Localized, NavigationMode, Question, QuestionKind, Remediation, ScoringMode, Slide, SlideKind};
+use scormcraft_core::schema::{AcceptedAnswer, AnswerChoice, Background, DragItem, DropZone, MatchPair, Localized, NavigationMode, VideoGuard, Question, QuestionKind, Remediation, ScoringMode, Slide, SlideKind};
 use scormcraft_core::{Color, Id};
 use scormcraft_edit::Op;
 
@@ -430,6 +430,12 @@ const NAVIGATION_MODES: [(NavigationMode, &str, &str); 3] = [
     (NavigationMode::Locked, "locked", mark("Locked: revisit only")),
 ];
 
+const VIDEO_GUARDS: [(VideoGuard, &str, &str); 3] = [
+    (VideoGuard::Off, "off", mark("Video guard: off")),
+    (VideoGuard::Mobile, "mobile", mark("Video guard: phones and tablets only")),
+    (VideoGuard::Always, "always", mark("Video guard: always")),
+];
+
 /// Passing score bound, as `scormcraft-core` validates it.
 const MAX_PASSING_SCORE: f64 = 100.0;
 
@@ -456,6 +462,8 @@ pub(crate) fn CourseSettings() -> Element {
     let title = meta.title.get(&locale).unwrap_or_default().to_owned();
     let done = move |_| doc.seal();
     let mode = navigation.mode;
+    let guard = navigation.video_guard;
+    let navigation_guard = navigation.clone();
     let passing = scoring.passing_score;
     let graded = scoring.mode == ScoringMode::Graded;
     let scoring_mode = scoring.clone();
@@ -485,6 +493,21 @@ pub(crate) fn CourseSettings() -> Element {
                     }
                 }
             }
+            label { class: "studio-field wide",
+                span { {tr("Video guard")} }
+                select {
+                    "aria-describedby": "studio-video-guard-help",
+                    onchange: move |e: FormEvent| {
+                        let mut n = navigation_guard.clone();
+                        n.video_guard = VIDEO_GUARDS.iter().find(|g| g.1 == e.value()).map_or(VideoGuard::Off, |g| g.0);
+                        doc.edit(Op::SetNavigation { navigation: n }, None);
+                    },
+                    for (g, v, l) in VIDEO_GUARDS {
+                        option { key: "{v}", value: v, selected: guard == g, {tr(l)} }
+                    }
+                }
+            }
+            p { id: "studio-video-guard-help", class: "studio-muted", {tr("The learner cannot go on until the whole video length has passed, even when speeding the video up to 2x.")} }
             label { class: "studio-field wide",
                 span { {tr("Questions are")} }
                 select {

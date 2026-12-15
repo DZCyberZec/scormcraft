@@ -1457,3 +1457,307 @@ fn an_enormous_slide_with_a_state_listener_stops_the_chain_early() {
     assert!(started.elapsed().as_secs_f64() < 1.0, "took {:?}", started.elapsed());
     assert!(fx.iter().any(|e| matches!(e, Effect::TriggerLimit { .. })));
 }
+
+// ---------------------------------------------------------------------------
+// Video guard
+// ---------------------------------------------------------------------------
+
+fn guard_video(n: u32) -> Value {
+    json!({ "id": id(n), "type": "video", "src": "media/v.mp4", "position": { "x": 0, "y": 0 }, "size": { "width": 10, "height": 10 } })
+}
+
+/// Two slides, the first with `videos`; the guard set to `mode`.
+fn guarded(mode: &str, videos: &[u32]) -> Player {
+    let blocks: Vec<Value> = videos.iter().map(|n| guard_video(*n)).collect();
+    let c = course(vec![slide(10, json!({ "blocks": blocks })), slide(11, json!({}))], json!({ "navigation": { "videoGuard": mode } }));
+    let mut p = Player::new(c, 1);
+    p.set_wall_clock(1_000.0);
+    p.handle(Input::Start);
+    p
+}
+
+fn at(p: &mut Player, ms: f64, input: Input) -> Vec<Effect> {
+    p.set_wall_clock(ms);
+    p.handle(input)
+}
+
+#[test]
+fn the_video_guard_is_off_unless_the_course_asks() {
+    let mut p = guarded("off", &[30]);
+    p.handle(Input::MediaSeen { block_id: iid(30), duration_sec: 240.0 });
+    assert_eq!(p.video_guard_wait(), None);
+    assert_eq!(entered(&p.handle(Input::Next)), [iid(11)]);
+}
+
+#[test]
+fn next_waits_for_the_videos_whole_length_on_the_clock() {
+    let mut p = guarded("always", &[30]);
+    // The video appears at t=1 s with 240 s to run; at 2x it would end at 121 s.
+    p.handle(Input::MediaSeen { block_id: iid(30), duration_sec: 240.0 });
+    // A later report doesn't restart the timer.
+    at(&mut p, 50_000.0, Input::MediaSeen { block_id: iid(30), duration_sec: 240.0 });
+    assert_eq!(refused(&at(&mut p, 146_000.0, Input::Next)), Some(Refusal::VideoGuard));
+    let wait = p.video_guard_wait().unwrap();
+    assert_eq!((wait.remaining_ms, wait.index, wait.total), (95_000.0, 1, 1));
+    // Prev and the menu's slides behind stay free; the video ending early doesn't help.
+    at(&mut p, 150_000.0, Input::MediaEnded { block_id: iid(30) });
+    assert_eq!(refused(&at(&mut p, 150_000.0, Input::Next)), Some(Refusal::VideoGuard));
+    assert_eq!(refused(&at(&mut p, 150_000.0, Input::GoToSlide { slide_id: iid(11) })), Some(Refusal::VideoGuard));
+    assert_eq!(entered(&at(&mut p, 241_000.0, Input::Next)), [iid(11)]);
+    assert_eq!(p.video_guard_wait(), None);
+}
+
+#[test]
+fn the_mobile_guard_applies_only_on_a_mobile_device() {
+    let mut p = guarded("mobile", &[30]);
+    p.handle(Input::MediaSeen { block_id: iid(30), duration_sec: 60.0 });
+    assert_eq!(p.video_guard_wait(), None);
+    let mut p = guarded("mobile", &[30]);
+    p.set_mobile_device(true);
+    p.handle(Input::MediaSeen { block_id: iid(30), duration_sec: 60.0 });
+    assert_eq!(refused(&p.handle(Input::Next)), Some(Refusal::VideoGuard));
+}
+
+#[test]
+fn with_several_videos_the_wait_is_until_the_last_timer_ends() {
+    let mut p = guarded("always", &[30, 31]);
+    p.handle(Input::MediaSeen { block_id: iid(30), duration_sec: 10.0 });
+    p.handle(Input::MediaSeen { block_id: iid(31), duration_sec: 60.0 });
+    let w = p.video_guard_wait().unwrap();
+    assert_eq!((w.index, w.total, w.remaining_ms), (2, 2, 60_000.0), "when the learner can really go on");
+    at(&mut p, 20_000.0, Input::Tick { ms: 0.0 });
+    let w = p.video_guard_wait().unwrap();
+    assert_eq!((w.index, w.total, w.remaining_ms), (2, 2, 41_000.0));
+    assert_eq!(entered(&at(&mut p, 61_000.0, Input::Next)), [iid(11)]);
+}
+
+#[test]
+fn a_video_whose_length_never_arrives_holds_until_the_page_says_it_is_broken() {
+    // Reported on screen, length unknown: held far past the grace.
+    let mut p = guarded("always", &[30]);
+    p.handle(Input::MediaSeen { block_id: iid(30), duration_sec: 0.0 });
+    assert_eq!(refused(&at(&mut p, 5_000.0, Input::Next)), Some(Refusal::VideoGuard));
+    assert_eq!(refused(&at(&mut p, 9_999_999.0, Input::Next)), Some(Refusal::VideoGuard));
+    assert!(p.video_guard_wait().unwrap().loading);
+    at(&mut p, 10_000_000.0, Input::MediaBroken { block_id: iid(30) });
+    assert_eq!(entered(&at(&mut p, 10_000_000.0, Input::Next)), [iid(11)]);
+    // Never reported at all (a video the page doesn't show): only the grace holds.
+    let mut p = guarded("always", &[30]);
+    assert_eq!(refused(&p.handle(Input::Next)), Some(Refusal::VideoGuard));
+    assert_eq!(entered(&at(&mut p, 5_000.0, Input::Next)), [iid(11)]);
+}
+
+#[test]
+fn completed_and_media_complete_wait_for_the_timer() {
+    let video = guard_video(30);
+    let trig = json!([{ "id": id(41), "event": { "type": "mediaComplete", "objectId": id(30) }, "actions": [{ "type": "setVariable", "variableId": id(50), "value": true }] }]);
+    let vars = json!({ "variables": [{ "id": id(50), "name": "done", "type": "boolean", "defaultValue": false }],
+                       "navigation": { "videoGuard": "always" }, "completion": { "courseRules": [{ "type": "slidesVisited", "minimum": 1 }] } });
+    let mut p = Player::new(course(vec![slide(10, json!({ "blocks": [video], "triggers": trig }))], vars), 1);
+    p.set_wall_clock(0.0);
+    let fx = p.handle(Input::Start);
+    assert!(!fx.iter().any(|e| matches!(e, Effect::Status { .. })), "not before the video reports its length");
+    p.handle(Input::MediaSeen { block_id: iid(30), duration_sec: 30.0 });
+    // The video ends after 10 s (a skip to the end): held, and not complete.
+    let fx = at(&mut p, 10_000.0, Input::MediaEnded { block_id: iid(30) });
+    assert!(!fx.iter().any(|e| matches!(e, Effect::Status { .. })));
+    assert!(!p.state().completed && p.state().media_done.is_empty());
+    // Time passes (the host's ticks): the end is let through, and so is the status.
+    let fx = at(&mut p, 31_000.0, Input::Tick { ms: 50.0 });
+    assert!(p.state().media_done.contains(&iid(30)));
+    assert!(fx.iter().any(|e| matches!(e, Effect::Status { completed: true, .. })));
+}
+
+/// A gate (lock Next on slide start, unlock on the video's end) under the guard, the video ended early.
+fn gate_player() -> Player {
+    let gate = json!([
+        { "id": id(40), "event": { "type": "slideStart" }, "conditions": [{ "variableId": id(50), "operator": "==", "value": false }],
+          "actions": [{ "type": "lockNavigation", "direction": "next" }] },
+        { "id": id(41), "event": { "type": "mediaComplete", "objectId": id(30) },
+          "actions": [{ "type": "unlockNavigation", "direction": "next" }, { "type": "setVariable", "variableId": id(50), "value": true }] }
+    ]);
+    let vars = json!({ "variables": [{ "id": id(50), "name": "done-1", "type": "boolean", "defaultValue": false }], "navigation": { "videoGuard": "always" } });
+    let mut p = Player::new(course(vec![slide(10, json!({ "blocks": [guard_video(30)], "triggers": gate })), slide(11, json!({}))], vars), 1);
+    p.set_wall_clock(0.0);
+    p.handle(Input::Start);
+    p.handle(Input::MediaSeen { block_id: iid(30), duration_sec: 235.0 });
+    p
+}
+
+fn gate_guarded() -> Player {
+    let mut p = gate_player();
+    at(&mut p, 10_000.0, Input::MediaEnded { block_id: iid(30) });
+    assert_eq!(refused(&at(&mut p, 11_000.0, Input::Next)), Some(Refusal::VideoGuard));
+    p
+}
+
+#[test]
+fn a_trigger_gate_opens_on_next_once_the_early_end_is_let_through() {
+    let mut p = gate_guarded();
+    assert_eq!(entered(&at(&mut p, 240_000.0, Input::Next)), [iid(11)]);
+}
+
+#[test]
+fn a_trigger_gate_opens_on_a_tick_once_the_early_end_is_let_through() {
+    let mut p = gate_guarded();
+    at(&mut p, 240_000.0, Input::Tick { ms: 50.0 });
+    assert_eq!(entered(&at(&mut p, 240_050.0, Input::Next)), [iid(11)]);
+}
+
+#[test]
+fn a_trigger_gate_opens_when_the_video_ends_after_the_timer_ran_out() {
+    let mut p = gate_player();
+    at(&mut p, 236_000.0, Input::MediaEnded { block_id: iid(30) });
+    assert_eq!(entered(&at(&mut p, 237_000.0, Input::Next)), [iid(11)]);
+}
+
+/// Slides 10, 11 and 12 with the guard on; `videos` of slide 11 (and slide 10's own `extra`).
+fn guard_course(slide10: Value, video_on_11: bool, extra: Value) -> Arc<Course> {
+    let blocks: Vec<Value> = if video_on_11 { vec![guard_video(30)] } else { vec![] };
+    let mut x = json!({ "navigation": { "videoGuard": "always" }, "completion": { "courseRules": [{ "type": "slidesVisited", "minimum": 2 }] } });
+    x.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+    course(vec![slide(10, slide10), slide(11, json!({ "blocks": blocks })), slide(12, json!({}))], x)
+}
+
+fn status_sent(fx: &[Effect]) -> bool {
+    fx.iter().any(|e| matches!(e, Effect::Status { .. }))
+}
+
+#[test]
+fn completed_waits_for_a_slide_left_behind_with_its_video_unfinished() {
+    let mut p = Player::new(guard_course(json!({}), true, json!({})), 1);
+    p.set_wall_clock(0.0);
+    p.handle(Input::Start);
+    at(&mut p, 1_000.0, Input::Next);
+    p.handle(Input::MediaSeen { block_id: iid(30), duration_sec: 240.0 });
+    // Back to a slide with no video: the course must not complete from there.
+    at(&mut p, 2_000.0, Input::Prev);
+    let fx = at(&mut p, 3_000.0, Input::Tick { ms: 10.0 });
+    assert!(!status_sent(&fx) && !p.state().completed);
+    // Back on the video slide, a full wait later, it completes.
+    at(&mut p, 4_000.0, Input::Next);
+    p.handle(Input::MediaSeen { block_id: iid(30), duration_sec: 240.0 });
+    assert!(!status_sent(&at(&mut p, 200_000.0, Input::Tick { ms: 10.0 })));
+    assert!(status_sent(&at(&mut p, 245_000.0, Input::Tick { ms: 10.0 })));
+    assert!(p.state().completed);
+}
+
+#[test]
+fn a_slide_waited_out_does_not_wait_again_on_a_revisit_or_after_a_reload() {
+    let c = guard_course(json!({}), true, json!({}));
+    let mut p = Player::new(c.clone(), 1);
+    p.set_wall_clock(0.0);
+    p.handle(Input::Start);
+    at(&mut p, 1_000.0, Input::Next);
+    p.handle(Input::MediaSeen { block_id: iid(30), duration_sec: 30.0 });
+    assert_eq!(entered(&at(&mut p, 32_000.0, Input::Next)), [iid(12)]);
+    assert!(p.state().guard_cleared.contains(&iid(11)));
+    // Back to it: the video is there but nothing holds Next.
+    assert_eq!(entered(&at(&mut p, 33_000.0, Input::Prev)), [iid(11)]);
+    assert_eq!(p.video_guard_wait(), None);
+    assert!(!p.video_untimed(&iid(30)));
+    assert_eq!(entered(&at(&mut p, 33_000.0, Input::Next)), [iid(12)]);
+    // And the same after a reload from the saved state.
+    let saved: PlayerState = serde_json::from_str(&serde_json::to_string(p.state()).unwrap()).unwrap();
+    let mut p = Player::resume(c, saved);
+    p.set_wall_clock(9_000_000.0);
+    assert_eq!(entered(&p.handle(Input::Prev)), [iid(11)]);
+    assert_eq!(entered(&p.handle(Input::Next)), [iid(12)]);
+}
+
+#[test]
+fn a_resumed_slide_holds_at_once_and_only_for_the_grace_when_the_page_shows_no_video() {
+    let c = guard_course(json!({}), true, json!({}));
+    let mut p = Player::new(c.clone(), 1);
+    p.set_wall_clock(0.0);
+    p.handle(Input::Start);
+    at(&mut p, 1_000.0, Input::Next);
+    let saved: PlayerState = serde_json::from_str(&serde_json::to_string(p.state()).unwrap()).unwrap();
+    assert!(saved.started && saved.guard_cleared.is_empty());
+    // The page opens long after the first run's clock; Next straight away is refused.
+    let mut p = Player::resume(c, saved);
+    assert_eq!(refused(&at(&mut p, 5_000_000.0, Input::Next)), Some(Refusal::VideoGuard));
+    assert_eq!(entered(&at(&mut p, 5_003_001.0, Input::Next)), [iid(12)]);
+}
+
+#[test]
+fn a_lightbox_keeps_the_timers_of_the_slide_under_it() {
+    let open = json!({ "blocks": [button(20)], "triggers": [{ "id": id(40), "event": { "type": "click", "targetId": id(20) },
+                       "actions": [{ "type": "openLightbox", "slideId": id(12) }] }] });
+    let c = course(
+        vec![slide(10, json!({ "blocks": [guard_video(30), button(20)], "triggers": open["triggers"] })), slide(11, json!({})), slide(12, json!({}))],
+        json!({ "navigation": { "videoGuard": "always", "mode": "free" }, "completion": { "courseRules": [{ "type": "slidesVisited", "minimum": 1 }] } }),
+    );
+    let mut p = Player::new(c, 1);
+    p.set_wall_clock(0.0);
+    p.handle(Input::Start);
+    p.handle(Input::MediaSeen { block_id: iid(30), duration_sec: 240.0 });
+    let opened = at(&mut p, 10_000.0, Input::Click { block_id: iid(20) });
+    assert!(p.state().lightbox.is_some());
+    // The lightbox slide has no video; the course still doesn't complete from it.
+    assert!(!status_sent(&opened) && !status_sent(&at(&mut p, 20_000.0, Input::Tick { ms: 10.0 })));
+    assert!(!p.state().completed);
+    at(&mut p, 100_000.0, Input::CloseLightbox);
+    let w = p.video_guard_wait().expect("the timer carries on, it doesn't start over");
+    assert_eq!(w.remaining_ms, 140_000.0);
+    assert_eq!(refused(&at(&mut p, 100_000.0, Input::Next)), Some(Refusal::VideoGuard));
+    assert_eq!(entered(&at(&mut p, 241_000.0, Input::Next)), [iid(11)]);
+    assert!(p.state().completed);
+}
+
+#[test]
+fn a_trigger_cannot_jump_forward_past_a_running_video() {
+    let c = course(
+        vec![
+            slide(10, json!({ "blocks": [guard_video(30), button_doing(20, json!({ "type": "goToSlide", "target": id(12) })), button_doing(21, json!({ "type": "nextSlide" }))] })),
+            slide(11, json!({})),
+            slide(12, json!({})),
+        ],
+        json!({ "navigation": { "videoGuard": "always" } }),
+    );
+    let mut p = Player::new(c, 1);
+    p.set_wall_clock(0.0);
+    p.handle(Input::Start);
+    p.handle(Input::MediaSeen { block_id: iid(30), duration_sec: 60.0 });
+    for button in [20, 21] {
+        let fx = at(&mut p, 5_000.0, Input::Click { block_id: iid(button) });
+        assert_eq!(refused(&fx), Some(Refusal::VideoGuard), "button {button}");
+        assert!(entered(&fx).is_empty());
+    }
+    assert_eq!(entered(&at(&mut p, 61_000.0, Input::Click { block_id: iid(21) })), [iid(11)]);
+}
+
+#[test]
+fn an_auto_advancing_slide_waits_for_its_video_and_says_so_once() {
+    let c = course(
+        vec![slide(10, json!({ "blocks": [guard_video(30)], "advanceBehavior": "auto", "timeline": { "duration": 1000 } })), slide(11, json!({}))],
+        json!({ "navigation": { "videoGuard": "always" } }),
+    );
+    let mut p = Player::new(c, 1);
+    p.set_wall_clock(0.0);
+    p.handle(Input::Start);
+    p.handle(Input::MediaSeen { block_id: iid(30), duration_sec: 60.0 });
+    let fx = at(&mut p, 2_000.0, Input::Tick { ms: 1_500.0 });
+    assert_eq!(refused(&fx), Some(Refusal::VideoGuard));
+    assert!(entered(&fx).is_empty());
+    let fx = at(&mut p, 3_000.0, Input::Tick { ms: 1_000.0 });
+    assert!(refused(&fx).is_none() && entered(&fx).is_empty(), "told once");
+    assert_eq!(entered(&at(&mut p, 61_000.0, Input::Tick { ms: 100.0 })), [iid(11)]);
+}
+
+#[test]
+fn the_guard_setting_is_written_only_when_on_and_the_saved_set_only_when_used() {
+    let c = course(vec![slide(10, json!({}))], json!({}));
+    assert!(serde_json::to_value(&*c).unwrap()["navigation"].get("videoGuard").is_none(), "off is not written");
+    let c = course(vec![slide(10, json!({}))], json!({ "navigation": { "videoGuard": "mobile" } }));
+    let back: Course = serde_json::from_value(serde_json::to_value(&*c).unwrap()).unwrap();
+    assert_eq!(serde_json::to_value(&back).unwrap()["navigation"]["videoGuard"], "mobile");
+    assert_eq!(back.navigation.video_guard, scormcraft_core::schema::VideoGuard::Mobile);
+    // A save from before the guard has no set and decodes; an empty one isn't written.
+    let old: PlayerState = serde_json::from_value(json!({ "started": true, "position": 1 })).unwrap();
+    assert!(old.guard_cleared.is_empty());
+    assert!(serde_json::to_value(&old).unwrap().get("guardCleared").is_none());
+    let mut used = old.clone();
+    used.guard_cleared.insert(iid(11));
+    assert_eq!(serde_json::to_value(&used).unwrap()["guardCleared"], json!([id(11)]));
+}

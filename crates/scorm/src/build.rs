@@ -19,7 +19,7 @@ use crate::preserve;
 use crate::qti;
 
 /// The most scenes a course may hold.
-const MAX_SCENES: usize = 100;
+pub(crate) const MAX_SCENES: usize = 100;
 
 /// The most slides an import converts. Past this the remaining items are left
 /// out, so a manifest with thousands of items costs no more than one with
@@ -131,7 +131,7 @@ fn flush_loose(scenes: &mut Vec<Value>, loose: &mut Vec<Value>, course_title: &s
     }
 }
 
-fn push_scene(notes: &mut Vec<String>, scenes: &mut Vec<Value>, name: &str, slides: Vec<Value>) {
+pub(crate) fn push_scene(notes: &mut Vec<String>, scenes: &mut Vec<Value>, name: &str, slides: Vec<Value>) {
     if slides.is_empty() {
         return;
     }

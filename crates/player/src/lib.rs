@@ -7,6 +7,7 @@
 
 pub mod engine;
 pub mod grade;
+pub mod guard;
 mod interact;
 pub mod lms;
 pub mod xapi;
