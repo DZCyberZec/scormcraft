@@ -78,9 +78,9 @@ export function apriPannelloTema(ctx) {
   // ---------- colori: preset a tessere ----------
   const tessere = Object.entries(PRESET).map(([pid, p]) => ({ pid, el: h('button', { type: 'button', classe: 'preset', 'aria-pressed': 'false',
     onClick: () => { esegui(() => bu.applicaPreset(pid)); dillo(`Colori «${p.nome}» applicati.`); } },
-    h('span', { classe: 'preset-campione', 'aria-hidden': 'true', stile: `background:${p.colori.sfondo};color:${p.colori.testo};border-color:${p.colori.primario}` },
-      h('i', { stile: `background:${p.colori.primario}` }), h('i', { stile: `background:${p.colori.accento}` }), 'Aa'),
-    h('strong', null, p.nome), h('span', { classe: 'preset-attivo' }, 'In uso')) }));
+    h('span', { classe: 'preset-campione', 'aria-hidden': 'true', style: `background:${p.colori.sfondo};color:${p.colori.testo};border-color:${p.colori.primario}` },
+      h('i', { style: `background:${p.colori.primario}` }), h('i', { style: `background:${p.colori.accento}` }), 'Aa'),
+    h('strong', null, p.nome), h('span', { classe: 'preset-attivo', 'aria-hidden': 'true' }, 'In uso')) }));
   const personalizzato = h('p', { classe: 'aiuto' }, 'I colori sono personalizzati.');
 
   // ---------- contrasto (calcolato dal nucleo) ----------

@@ -62,7 +62,7 @@ export function collega(ctx) {
     document.body.append(drag.fantasma);
     drag.blocco.classList.add('in-trascinamento');
     document.body.classList.add('trascinando');
-    drag.maniglia.setPointerCapture(e.pointerId);
+    try { drag.maniglia.setPointerCapture(e.pointerId); } catch { /* puntatore gia terminato: si trascina comunque dagli eventi del foglio */ }
     document.addEventListener('keydown', esc, true);
     drag.raf = requestAnimationFrame(ciclo);
   }

@@ -67,6 +67,7 @@ export function montaNavigazione(ctx, contenitore) {
 
   const azioneAnnulla = { azione: { etichetta: 'Annulla', fai: () => ctx.annulla() } };
   const vuoto = (s) => (s.trim() ? s : 'Senza titolo');
+  const corto = (s, n = 36) => { const v = vuoto(s); return v.length > n ? `${v.slice(0, n)}…` : v; }; // i messaggi non devono diventare lunghi come un titolo da 5000 caratteri
   const titoloRiga = (r) => (r.t === 'corso' ? r.corso.titolo : r.t === 'cap' ? r.c.titolo : r.t === 'lez' ? r.l.titolo : '');
   const datiDi = (chiave) => righe[indice.get(chiave)];
 
@@ -108,9 +109,9 @@ export function montaNavigazione(ctx, contenitore) {
     let voce;
     if (r.t === 'cap') {
       rif.num = h('span', { classe: 'riga-num', 'aria-hidden': 'true' }); rif.conta = h('span', { classe: 'riga-conta', 'aria-hidden': 'true' });
-      voce = h('span', { classe: 'riga-voce' }, icona('chev-right', 's riga-chev'), rif.num, testo, rif.conta);
-    } else if (r.t === 'nuova') voce = h('span', { classe: 'riga-voce aggiungi' }, icona('plus', 's'), testo);
-    else voce = h('span', { classe: `riga-voce${r.t === 'lez' ? ' lezione-voce' : ''}` }, icona(r.t === 'corso' ? 'book' : 'file', 's'), testo);
+      voce = h('span', { classe: 'nav-voce' }, icona('chev-right', 's riga-chev'), rif.num, testo, rif.conta);
+    } else if (r.t === 'nuova') voce = h('span', { classe: 'nav-voce aggiungi' }, icona('plus', 's'), testo);
+    else voce = h('span', { classe: `nav-voce${r.t === 'lez' ? ' lezione-voce' : ''}` }, icona(r.t === 'corso' ? 'book' : 'file', 's'), testo);
     const el = h('div', { classe: `riga riga-${r.t}`, role: 'treeitem', tabindex: '-1', 'aria-level': String(r.livello), dati: { chiave: r.chiave } },
       (r.t === 'lez' || r.t === 'cap') && h('span', { classe: 'riga-grip', 'aria-hidden': 'true', title: 'Trascina per spostare' }), voce, input);
     if (r.t !== 'nuova') {
@@ -234,7 +235,7 @@ export function montaNavigazione(ctx, contenitore) {
   function nuovaLezione(capitoloId) {
     chiusi.delete(capitoloId);
     const r = ctx.esito(bu.aggiungiLezione(capitoloId));
-    if (r.ok) { ricalcola(); scorriA(`l:${r.id}`); disegna(); ctx.focalizzaTitolo(); }
+    if (r.ok) { ricalcola(); scorriA(`l:${r.id}`); disegna(); ctx.focalizzaTitolo(); getSelection().selectAllChildren(document.activeElement); } // il nome provvisorio si sovrascrive scrivendo
   }
   function nuovoCapitolo() {
     if (filtro) { cerca.value = ''; filtro = ''; }
@@ -259,7 +260,7 @@ export function montaNavigazione(ctx, contenitore) {
   function elimina(chiave) {
     const r = datiDi(chiave);
     if (!r || (r.t !== 'lez' && r.t !== 'cap')) return;
-    const nome = vuoto(titoloRiga(r)), nLez = r.t === 'cap' ? r.c.lezioni.length : 0;
+    const nome = corto(titoloRiga(r)), nLez = r.t === 'cap' ? r.c.lezioni.length : 0;
     const x = ctx.esito(r.t === 'lez' ? bu.eliminaLezione(r.l.id) : bu.eliminaCapitolo(r.c.id));
     if (!x.ok) return;
     ctx.annuncia(r.t === 'lez' ? `Lezione «${nome}» eliminata.` : `Capitolo «${nome}» eliminato${nLez ? ` con ${nLez} ${nLez === 1 ? 'lezione' : 'lezioni'}` : ''}.`, azioneAnnulla);
@@ -279,7 +280,7 @@ export function montaNavigazione(ctx, contenitore) {
   }
   function annunciaLezione(x) {
     const c = vista.contenuti.capitoli.find((k) => k.id === x.capitoloId);
-    ctx.annuncia(`Lezione spostata in «${vuoto(c?.titolo ?? '')}», posizione ${x.indice + 1} di ${c?.lezioni.length}.`, azioneAnnulla);
+    ctx.annuncia(`Lezione spostata in «${corto(c?.titolo ?? '')}», posizione ${x.indice + 1} di ${c?.lezioni.length}.`, azioneAnnulla);
   }
 
   // ---------- menu "Azioni" di una riga (fuori dall'albero: non viene tagliato dallo scorrimento) ----------
@@ -430,7 +431,7 @@ export function montaNavigazione(ctx, contenitore) {
     document.body.append(drag.fantasma);
     document.body.classList.add('trascinando-indice');
     nodi.get(dr.chiave)?.classList.add('in-trascinamento');
-    albero.setPointerCapture(e.pointerId);
+    try { albero.setPointerCapture(e.pointerId); } catch { /* puntatore gia terminato */ }
     document.addEventListener('keydown', escDrag, true);
     drag.raf = requestAnimationFrame(ciclo);
   }
@@ -483,9 +484,10 @@ export function montaNavigazione(ctx, contenitore) {
     pulsanteIndice()?.setAttribute('aria-pressed', String(aperto)); // la scelta di una lezione chiude il cassetto senza passare dal pulsante
     if (aperto === eraAperto) return;
     eraAperto = aperto;
-    if (aperto && stretto.matches) requestAnimationFrame(() => focalizza(indice.has(focoChiave) ? focoChiave : righe[0].chiave));
+    if (aperto && stretto.matches) setTimeout(() => focalizza(indice.has(focoChiave) ? focoChiave : righe[0].chiave), 30); // dopo che il cassetto e visibile (rAF e sospeso nelle schede in secondo piano)
     else if (!aperto && contenitore.contains(document.activeElement) || (!aperto && document.activeElement === document.body)) {
-      requestAnimationFrame(() => (chiusoConEsc ? pulsanteIndice()?.focus() : ctx.focalizzaTitolo()));
+      const conEsc = chiusoConEsc;
+      setTimeout(() => (conEsc ? pulsanteIndice()?.focus() : ctx.focalizzaTitolo()), 0);
       chiusoConEsc = false;
     }
   }).observe(app, { attributes: true, attributeFilter: ['class'] });

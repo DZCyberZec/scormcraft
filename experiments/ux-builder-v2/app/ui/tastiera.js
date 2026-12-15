@@ -83,6 +83,8 @@ export function collega(ctx) {
   const lezione = () => trovaLezione(bu.leggi().contenuti, bu.leggi().selezione.lezioneId)?.lezione;
   const focalizzaCornice = (id) => bloccoEl(id)?.focus();
   document.getElementById('contenuto')?.setAttribute('tabindex', '-1'); // il link "Vai al contenuto" porta davvero il fuoco nel tavolo
+  // Primo accesso a una pagina vuota: il fuoco parte da "Parti da zero" (da soli Tab ne servivano 13 per arrivarci).
+  if (document.activeElement === document.body && !lezione()?.blocchi.length) document.querySelector('.porta.principale')?.focus();
 
   const ascolta = (e) => {
     if (e.defaultPrevented || e.isComposing) return;
@@ -104,7 +106,7 @@ export function collega(ctx) {
     const id = selezionato();
 
     if (e.altKey && !mod && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); return spostaBloccoAnnunciando(ctx, id, e.key === 'ArrowUp' ? 'su' : 'giu'); }
-    if (mod && !e.altKey && !e.shiftKey && k === 'd') { e.preventDefault(); const r = ctx.esito(bu.duplicaBlocco(id)); if (r.ok) ctx.annuncia('Blocco duplicato.', { azione: { etichetta: 'Annulla', fai: () => ctx.annulla() } }); return; }
+    if (mod && !e.altKey && !e.shiftKey && k === 'd') { e.preventDefault(); const r = ctx.esito(bu.duplicaBlocco(id)); if (r.ok) { ctx.annuncia('Blocco duplicato.', { azione: { etichetta: 'Annulla', fai: () => ctx.annulla() } }); const copia = selezionato(); if (copia) (eCampo(t) ? ctx.focalizzaBlocco(copia) : focalizzaCornice(copia)); } return; }
 
     // Esc: dal campo alla cornice del blocco; poi nessun blocco selezionato
     if (e.key === 'Escape' && !mod && !e.altKey) {

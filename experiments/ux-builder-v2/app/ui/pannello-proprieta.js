@@ -1,7 +1,8 @@
 // Pannello proprieta a destra: contestuale, richiudibile. I controlli nascono SOLO da campiPannello(tipo) del nucleo
 // (scelta -> segmenti o menu, interruttore, numero, testo); ognuno chiama bu.modificaCampo, quindi lo stato cambia davvero e
 // foglio e anteprima si ridisegnano da soli. Senza blocco scelto mostra le proprieta della lezione (il titolo).
-// Si apre: pulsante "Proprieta" (barra alta o binario), doppio clic sul blocco (fuori dal testo), Invio sul blocco.
+// Si apre: pulsante "Proprieta" (barra alta o binario), doppio clic sul blocco (fuori dal testo), Invio sul blocco senza testo
+// (nei blocchi con testo Invio entra a scrivere, vedi tastiera.js).
 // Esc lo chiude e rende il fuoco al blocco. Sotto i 1100 px e sovrapposto (vedi pannelli.css) e non si apre mai da solo.
 // Contratto: montaPannello(ctx, contenitore) -> { aggiorna(vista) }; contenitore e <aside class="pannello">.
 // Esporta anche `scelte` e `interruttore` (usati dal pannello del tema).
@@ -11,14 +12,14 @@ import { TIPI, campiPannello } from '../../core/tipi-blocco.js';
 import { trovaBlocco, trovaLezione } from '../../core/contenuti.js';
 
 // ---------- testi per chi scrive (il nucleo da etichetta e valori; qui solo parole semplici) ----------
-// chiave `tipo.campo`: aiuto = che cosa cambia; valori = nome di ogni scelta; etichetta = correzione degli accenti del nucleo.
+// chiave `tipo.campo`: aiuto = che cosa cambia; anteprima = il foglio mostra tutto aperto, l'effetto si vede solo in anteprima; valori = nome di ogni scelta; etichetta = correzione degli accenti del nucleo.
 const T = {
   'titolo.livello': { aiuto: 'Quanto è grande il titolo nella lezione.', valori: { 1: 'Grande', 2: 'Medio', 3: 'Piccolo' } },
-  'immagine.src': { aiuto: 'Indirizzo web della foto o dell\'illustrazione.' },
+  'immagine.src': { etichetta: 'Indirizzo dell\'immagine', aiuto: 'Indirizzo web della foto o dell\'illustrazione.' },
   'immagine.alt': { aiuto: 'Lo leggono i lettori di schermo: descrivi in una frase che cosa mostra l\'immagine.', mancante: 'Manca la descrizione: chi non vede l\'immagine non saprà cosa mostra.' },
   'immagine.didascalia': { aiuto: 'Testo sotto l\'immagine. Lascialo vuoto se non serve.' },
   'immagine.proporzione': { aiuto: 'La forma dell\'immagine. «Come il tema» segue la scelta fatta per tutto il corso.', valori: { tema: 'Come il tema', '16:9': 'Panoramica (16:9)', '4:3': 'Classica (4:3)', '1:1': 'Quadrata (1:1)', originale: 'Originale' } },
-  'immagine-testo.src': { aiuto: 'Indirizzo web della foto o dell\'illustrazione.' },
+  'immagine-testo.src': { etichetta: 'Indirizzo dell\'immagine', aiuto: 'Indirizzo web della foto o dell\'illustrazione.' },
   'immagine-testo.alt': { aiuto: 'Lo leggono i lettori di schermo: descrivi in una frase che cosa mostra l\'immagine.', mancante: 'Manca la descrizione: chi non vede l\'immagine non saprà cosa mostra.' },
   'immagine-testo.posizione': { aiuto: 'Da che parte sta l\'immagine rispetto al testo.', valori: { sinistra: 'A sinistra', destra: 'A destra' } },
   'video.url': { aiuto: 'Indirizzo web del video.', mancante: 'Manca l\'indirizzo del video.' },
@@ -26,15 +27,15 @@ const T = {
   'video.didascalia': { aiuto: 'Testo sotto il video. Lascialo vuoto se non serve.' },
   'avviso.variante': { aiuto: 'Cambia colore e icona del riquadro.', valori: { info: 'Informazione', suggerimento: 'Suggerimento', attenzione: 'Attenzione', importante: 'Importante' } },
   'elenco.stile': { aiuto: 'Punti oppure numeri davanti a ogni voce.', valori: { puntato: 'Puntato', numerato: 'Numerato' } },
-  'schede.orientamento': { aiuto: 'Dove stanno i titoli delle schede. «Automatico» li mette in colonna sugli schermi stretti.', valori: { automatico: 'Automatico', orizzontale: 'In riga', verticale: 'In colonna' } },
-  'fisarmonica.apriPrima': { aiuto: 'La prima voce è già aperta quando si apre la pagina.' },
+  'schede.orientamento': { anteprima: true, aiuto: 'Dove stanno i titoli delle schede. «Automatico» li mette in colonna sugli schermi stretti.', valori: { automatico: 'Automatico', orizzontale: 'In riga', verticale: 'In colonna' } },
+  'fisarmonica.apriPrima': { anteprima: true, aiuto: 'La prima voce è già aperta quando si apre la pagina.' },
   'fisarmonica.numera': { aiuto: 'Mostra 1, 2, 3… davanti al titolo di ogni voce.' },
-  'fisarmonica.apertureMultiple': { etichetta: 'Consenti più voci aperte', aiuto: 'Aprire una voce non chiude le altre.' },
-  'flashcard.mescola': { aiuto: 'Le carte compaiono in ordine diverso a ogni apertura.' },
-  'quiz.mescola': { aiuto: 'Le risposte compaiono in ordine diverso a ogni apertura.' },
-  'quiz.punti': { aiuto: 'Punti per la risposta giusta, da 0 a 100. Con 0 il quiz non dà punti.' },
-  'quiz.messaggioGiusto': { etichetta: 'Messaggio se la risposta è giusta', aiuto: 'Si mostra dopo una risposta giusta. Vuoto: nessun messaggio.' },
-  'quiz.messaggioSbagliato': { etichetta: 'Messaggio se la risposta è sbagliata', aiuto: 'Si mostra dopo una risposta sbagliata. Vuoto: nessun messaggio.' },
+  'fisarmonica.apertureMultiple': { anteprima: true, etichetta: 'Consenti più voci aperte', aiuto: 'Aprire una voce non chiude le altre.' },
+  'flashcard.mescola': { anteprima: true, aiuto: 'Le carte compaiono in ordine diverso a ogni apertura.' },
+  'quiz.mescola': { anteprima: true, aiuto: 'Le risposte compaiono in ordine diverso a ogni apertura.' },
+  'quiz.punti': { anteprima: true, aiuto: 'Punti per la risposta giusta, da 0 a 100. Con 0 il quiz non dà punti.' },
+  'quiz.messaggioGiusto': { anteprima: true, etichetta: 'Messaggio se la risposta è giusta', aiuto: 'Si mostra dopo una risposta giusta. Vuoto: nessun messaggio.' },
+  'quiz.messaggioSbagliato': { anteprima: true, etichetta: 'Messaggio se la risposta è sbagliata', aiuto: 'Si mostra dopo una risposta sbagliata. Vuoto: nessun messaggio.' },
   'separatore.stile': { aiuto: 'Una linea, uno spazio vuoto o tre puntini tra le sezioni.', valori: { linea: 'Linea', spazio: 'Spazio', puntini: 'Puntini' } },
 };
 
@@ -76,7 +77,7 @@ function creaCampo(ctx, tipo, id, spec) {
   const info = T[`${tipo}.${spec.nome}`] ?? {};
   const etichetta = info.etichetta ?? spec.etichetta;
   const dom = `pp-${spec.nome}`, aiutoId = `${dom}-aiuto`;
-  const aiuto = h('p', { classe: 'aiuto', id: aiutoId }, info.aiuto ?? '');
+  const aiuto = h('p', { classe: 'aiuto', id: aiutoId }, info.aiuto ?? '', info.anteprima && ' Nel foglio non si vede: provalo nell\'anteprima.');
   const scrivi = (valore) => ctx.esito(bu.modificaCampo(id, spec.nome, valore));
   let visto;
 
@@ -117,14 +118,14 @@ function creaCampo(ctx, tipo, id, spec) {
 
   // testo
   const mancante = avvisoCampo(info.mancante ?? 'Da completare.');
-  const campo = h('input', { type: 'text', id: dom, classe: 'campo-input', autocomplete: 'off', spellcheck: spec.media ? 'false' : 'true', 'aria-describedby': `${aiutoId}${spec.richiesto ? ` ${dom}-manca` : ''}` });
+  const campo = h('input', { type: 'text', id: dom, classe: 'campo-input', autocomplete: 'off', spellcheck: spec.media ? 'false' : 'true', placeholder: spec.nome === 'src' || spec.nome === 'url' ? 'https://…' : null, 'aria-describedby': `${aiutoId}${spec.richiesto ? ` ${dom}-manca` : ''}` });
   mancante.id = `${dom}-manca`;
   campo.addEventListener('input', () => { mancante.hidden = !spec.richiesto || campo.value.trim() !== ''; if (mancante.hidden) campo.removeAttribute('aria-invalid'); else campo.setAttribute('aria-invalid', 'true'); scrivi(campo.value); });
   campo.addEventListener('blur', () => bu.chiudiGruppo());
   return {
     el: h('div', { classe: 'campo-pannello' }, nome, campo, aiuto, mancante),
     aggiorna(v) {
-      if (v !== visto) { visto = v; campo.value = v; }
+      if (v !== visto) { visto = v; campo.value = v.startsWith('data:') ? '' : v; } // l'immagine di esempio e un lungo codice: non lo si mostra
       const vuoto = spec.richiesto && v.trim() === '';
       mancante.hidden = !vuoto;
       if (vuoto) campo.setAttribute('aria-invalid', 'true'); else campo.removeAttribute('aria-invalid');
@@ -158,7 +159,7 @@ export function montaPannello(ctx, contenitore) {
 
   // Invio sul blocco (non dentro un campo) e doppio clic fuori dal testo aprono il pannello.
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && e.target.matches?.('.blocco')) { e.preventDefault(); apriEFocalizza(); }
+    if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && e.target.matches?.('.blocco') && !e.target.querySelector('[contenteditable]')) { e.preventDefault(); apriEFocalizza(); }
   });
   document.addEventListener('dblclick', (e) => {
     const blocco = e.target.closest?.('.blocco[data-blocco-id]');
