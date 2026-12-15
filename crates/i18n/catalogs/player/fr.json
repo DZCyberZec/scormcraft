@@ -43,6 +43,7 @@
   "Playback speed {speed}": "Vitesse de lecture {speed}",
   "Player controls": "Commandes du lecteur",
   "Please answer before submitting.": "Veuillez répondre avant d'envoyer.",
+  "Please wait": "Veuillez patienter",
   "Previous slide": "Diapositive précédente",
   "Questions": "Questions",
   "Replay slide": "Rejouer la diapositive",
@@ -64,11 +65,13 @@
   "That part of the course isn't available yet.": "Cette partie du cours n'est pas encore disponible.",
   "That's right.": "C'est exact.",
   "This slide": "Cette diapositive",
+  "To continue the course, wait until the video has finished completely.": "Pour poursuivre le cours, attendez que la vidéo soit entièrement terminée.",
   "Transcript": "Transcription",
   "True": "Vrai",
   "Try again": "Réessayer",
   "Unmute": "Activer le son",
   "Video": "Vidéo",
+  "Video {n} of {total}": "Vidéo {n} sur {total}",
   "Volume": "Volume",
   "Volume level": "Niveau du volume",
   "You can close this window now.": "Vous pouvez maintenant fermer cette fenêtre.",
@@ -80,5 +83,6 @@
   "{count} tries left": "Il reste {count} essais",
   "{n} of {total}": "{n} sur {total}",
   "{percent}% complete": "{percent} % terminé",
+  "{time} remaining": "Temps restant : {time}",
   "…": "…"
 }

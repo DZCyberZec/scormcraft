@@ -43,6 +43,7 @@
   "Playback speed {speed}": "播放速度 {speed}",
   "Player controls": "播放器控件",
   "Please answer before submitting.": "请先作答再提交。",
+  "Please wait": "请稍候",
   "Previous slide": "上一张幻灯片",
   "Questions": "题目",
   "Replay slide": "重播幻灯片",
@@ -64,11 +65,13 @@
   "That part of the course isn't available yet.": "该部分暂不可用。",
   "That's right.": "回答正确。",
   "This slide": "本张幻灯片",
+  "To continue the course, wait until the video has finished completely.": "要继续课程，请等待视频完全播放结束。",
   "Transcript": "文字记录",
   "True": "对",
   "Try again": "重试",
   "Unmute": "取消静音",
   "Video": "视频",
+  "Video {n} of {total}": "视频 {n} / {total}",
   "Volume": "音量",
   "Volume level": "音量大小",
   "You can close this window now.": "您现在可以关闭此窗口。",
@@ -80,5 +83,6 @@
   "{count} tries left": "还剩 {count} 次机会",
   "{n} of {total}": "{n} / {total}",
   "{percent}% complete": "已完成 {percent}%",
+  "{time} remaining": "剩余 {time}",
   "…": "…"
 }

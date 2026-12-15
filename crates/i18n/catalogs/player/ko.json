@@ -43,6 +43,7 @@
   "Playback speed {speed}": "재생 속도 {speed}",
   "Player controls": "플레이어 컨트롤",
   "Please answer before submitting.": "제출하기 전에 답을 선택하세요.",
+  "Please wait": "잠시 기다려 주세요",
   "Previous slide": "이전 슬라이드",
   "Questions": "문제",
   "Replay slide": "슬라이드 다시 재생",
@@ -64,11 +65,13 @@
   "That part of the course isn't available yet.": "이 부분은 아직 이용할 수 없습니다.",
   "That's right.": "맞습니다.",
   "This slide": "이 슬라이드",
+  "To continue the course, wait until the video has finished completely.": "강의를 계속하려면 동영상이 완전히 끝날 때까지 기다려 주세요.",
   "Transcript": "스크립트",
   "True": "참",
   "Try again": "다시 시도",
   "Unmute": "음소거 해제",
   "Video": "동영상",
+  "Video {n} of {total}": "동영상 {n} / {total}",
   "Volume": "볼륨",
   "Volume level": "볼륨 수준",
   "You can close this window now.": "이제 이 창을 닫으셔도 됩니다.",
@@ -80,5 +83,6 @@
   "{count} tries left": "{count}회 남음",
   "{n} of {total}": "{n} / {total}",
   "{percent}% complete": "{percent}% 완료",
+  "{time} remaining": "남은 시간 {time}",
   "…": "…"
 }

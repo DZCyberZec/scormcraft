@@ -43,6 +43,7 @@
   "Playback speed {speed}": "ความเร็วในการเล่น {speed}",
   "Player controls": "ตัวควบคุมเครื่องเล่น",
   "Please answer before submitting.": "โปรดตอบก่อนส่ง",
+  "Please wait": "โปรดรอสักครู่",
   "Previous slide": "สไลด์ก่อนหน้า",
   "Questions": "คำถาม",
   "Replay slide": "เล่นสไลด์ซ้ำ",
@@ -64,11 +65,13 @@
   "That part of the course isn't available yet.": "ส่วนนี้ของหลักสูตรยังไม่เปิดให้ใช้งาน",
   "That's right.": "ถูกต้อง",
   "This slide": "สไลด์นี้",
+  "To continue the course, wait until the video has finished completely.": "หากต้องการเรียนต่อ โปรดรอให้วิดีโอจบอย่างสมบูรณ์",
   "Transcript": "ข้อความถอดเสียง",
   "True": "จริง",
   "Try again": "ลองอีกครั้ง",
   "Unmute": "เปิดเสียง",
   "Video": "วิดีโอ",
+  "Video {n} of {total}": "วิดีโอ {n} จาก {total}",
   "Volume": "ระดับเสียง",
   "Volume level": "ระดับเสียง",
   "You can close this window now.": "คุณปิดหน้าต่างนี้ได้เลย",
@@ -80,5 +83,6 @@
   "{count} tries left": "เหลืออีก {count} ครั้ง",
   "{n} of {total}": "{n} จาก {total}",
   "{percent}% complete": "เสร็จแล้ว {percent}%",
+  "{time} remaining": "เหลืออีก {time}",
   "…": "…"
 }

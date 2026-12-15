@@ -43,6 +43,7 @@
   "Playback speed {speed}": "Prędkość odtwarzania {speed}",
   "Player controls": "Sterowanie odtwarzaczem",
   "Please answer before submitting.": "Odpowiedz przed wysłaniem.",
+  "Please wait": "Proszę czekać",
   "Previous slide": "Poprzedni slajd",
   "Questions": "Pytania",
   "Replay slide": "Odtwórz slajd ponownie",
@@ -64,11 +65,13 @@
   "That part of the course isn't available yet.": "Ta część kursu nie jest jeszcze dostępna.",
   "That's right.": "Zgadza się.",
   "This slide": "Ten slajd",
+  "To continue the course, wait until the video has finished completely.": "Aby kontynuować kurs, poczekaj, aż wideo zakończy się całkowicie.",
   "Transcript": "Transkrypcja",
   "True": "Prawda",
   "Try again": "Spróbuj ponownie",
   "Unmute": "Wyłącz wyciszenie",
   "Video": "Wideo",
+  "Video {n} of {total}": "Wideo {n} z {total}",
   "Volume": "Głośność",
   "Volume level": "Poziom głośności",
   "You can close this window now.": "Możesz teraz zamknąć to okno.",
@@ -80,5 +83,6 @@
   "{count} tries left": "Pozostałe próby: {count}",
   "{n} of {total}": "{n} z {total}",
   "{percent}% complete": "Ukończono {percent}%",
+  "{time} remaining": "Pozostało {time}",
   "…": "…"
 }
