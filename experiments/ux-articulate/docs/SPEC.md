@@ -33,7 +33,7 @@ Sfondo #F3F5F8, superfici bianche, testo #172033, secondario #526078, azione #1D
 4. Immagine con 3 punti numerati ancorati all'immagine realmente visualizzata; area attiva 48 px; elenco equivalente sotto; dettaglio vicino al punto su desktop e sotto l'immagine su mobile; Esc chiude e restituisce il focus.
 
 ## Contratto minimo (stato.js)
-Una sola sorgente dati per editor e anteprima; ID stabili per pagina, blocco, voce; separare contenuti, preferenze di visualizzazione, stato di sessione. Funzioni testabili: `selezionaBlocco`, `modificaTesto`, `modificaRisposta`, `cambiaDispositivo`, `annulla` (+ `ripristina`). Il contenuto modificato appare nell'anteprima senza ricreare i dati iniziali.
+Una sola sorgente dati per editor e anteprima; ID stabili per pagina, blocco, voce; separare contenuti, preferenze di visualizzazione, stato di sessione. Funzioni testabili: `selezionaBlocco`, `modificaTesto`, `modificaRisposta` (nel codice si chiama `modificaRispostaQuiz`), `cambiaDispositivo`, `annulla` (+ `ripristina`). Il contenuto modificato appare nell'anteprima senza ricreare i dati iniziali.
 
 ## Griglia di scelta A/B (1366×768, 0-5 per criterio, somma voto×peso/5)
 Facilità per chi arriva da Rise 30 · Qualità visiva e leggibilità 20 · Continuità con Storyline 15 · Resa del corsista su telefono 15 · Accessibilità 10 · Costo di integrazione 10 (alto = più riuso/meno rischio). A parità vince la più semplice da integrare. Schermate statiche = stime/ipotesi, non risultati di test utente.

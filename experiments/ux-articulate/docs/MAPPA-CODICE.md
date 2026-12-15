@@ -20,7 +20,8 @@ Verifica statica: i simboli esistono; il significato di ogni riga è dedotto da 
 | Interazioni | crates/scorm/src/rise.rs:876, :882 | `tabs()`, `(2..=8).contains(len)` | Importa schede/fisarmonica di Rise (gruppi 2-8) — NON in model.rs |
 | Interazioni | crates/scorm/src/model.rs:157, :285, :308, :318, :350, :412, :422, :430 | `TAB_LABEL_MAX=28`, `tab_row`, `tab_label`, `tabs_per_row`, `tabs_slide`, `marker_prefix`, `is_tab_name`, `labeled_graphic_slide` | Slide a schede con un livello per voce; ripete titolo e pulsanti nei livelli; punti sull'immagine |
 | Rendering | crates/render/src/components.rs:33, :454, :487 | `Reflow`, `layer_boxes`, `BlockView` | Render blocchi e livelli |
-| Rendering | crates/render/src/icons.rs; crates/core/src/schema/a11y.rs:65 | registro icone SVG, `BlockA11y.selected` | NUOVI: icone sui pulsanti, `aria-selected` |
+| Rendering | crates/core/src/schema/a11y.rs:65 | `BlockA11y.selected` | NUOVO: `aria-selected` |
+| Rendering | crates/render/src/icons.rs | registro icone SVG | NUOVO: icone sui pulsanti. File aggiunto dopo lo SHA di partenza 7fb80cd, commit 4bd952c (non c'era a 7fb80cd) |
 | Rendering | crates/player-ui/src/player.css | stili del player | (selettori non verificati) |
 
 ## Discrepanze con docs/SPEC.md

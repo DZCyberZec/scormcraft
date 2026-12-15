@@ -53,6 +53,8 @@ fieldset { border: 0; min-width: 0; }
 [aria-disabled="true"] { cursor: not-allowed; }
 .ib[aria-disabled="true"], .bt[aria-disabled="true"], .ghost[aria-disabled="true"] { color: var(--ink2); opacity: .6; }
 .nd { display: block; font-size: 13px; font-weight: 500; color: var(--ink2); }
+.bt[data-nd] { flex-wrap: wrap; row-gap: 0; white-space: normal; opacity: 1; border-style: dashed; } /* la dicitura è visibile: niente opacità sul testo */
+.bt[data-nd] .nd { flex-basis: 100%; text-align: center; }
 
 /* ---------- Intestazione ---------- */
 .testata { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; min-height: 56px; padding: 6px 16px; background: var(--sup); border-bottom: 1px solid var(--linea); }
@@ -68,9 +70,11 @@ fieldset { border: 0; min-width: 0; }
 .coppia { display: flex; gap: 2px; }
 .segmento { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--ctrl); border-radius: 10px; background: var(--sfondo); }
 .segmento button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; padding: 0 12px; border: 0; border-radius: 7px; background: none; font-size: 14px; font-weight: 500; color: var(--ink2); }
-.segmento button[aria-pressed="true"] { background: var(--sup); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(23, 32, 51, .25); }
+/* opzione attiva: fondo blu pieno con testo/icona bianchi (6,7:1) e distinto dal fondo del segmento (6,0:1) */
+.segmento button[aria-pressed="true"] { background: var(--act); color: #fff; font-weight: 600; }
 .segmento small { font-size: 13px; font-weight: 500; color: var(--ink2); margin-left: 4px; }
-.nota-avanzata { position: absolute; top: 100%; right: 16px; z-index: 30; max-width: 360px; margin-top: 8px; padding: 8px 12px; border-radius: 8px; background: var(--ink); color: #fff; font-size: 14px; }
+.segmento button[aria-pressed="true"] small { color: #fff; }
+.nota-avanzata { flex: 1 0 100%; margin: 0; padding: 8px 12px; border-radius: 8px; background: var(--ink); color: #fff; font-size: 14px; } /* nel flusso della testata: non copre il pannello Proprietà */
 
 /* ---------- Indice ---------- */
 .indice { overflow: auto; padding: 16px 12px; background: var(--sup); border-right: 1px solid var(--linea); }
@@ -117,7 +121,7 @@ fieldset { border: 0; min-width: 0; }
 .blocco:focus { outline: none; }
 .blocco[data-selezionato] { outline: 2px solid var(--act); outline-offset: 6px; }
 .blocco:focus-visible { outline: 3px solid var(--act); outline-offset: 6px; }
-.spazio { height: 52px; }
+.spazio { height: 60px; } /* la barra del blocco (alta circa 46 px) sta tutta nello spazio sopra il blocco */
 .ce { cursor: text; border-radius: 4px; white-space: pre-wrap; overflow-wrap: anywhere; outline-offset: 4px; }
 .ce:hover { background: rgba(29, 78, 216, .06); }
 .ce:empty::before { content: attr(data-vuoto); color: var(--ink2); }
@@ -135,7 +139,7 @@ fieldset { border: 0; min-width: 0; }
 .barra .bt { padding: 0 8px; }
 
 /* Pulsante tra i blocchi */
-.inserisci { position: relative; display: flex; align-items: center; justify-content: center; min-height: 52px; }
+.inserisci { position: relative; display: flex; align-items: center; justify-content: center; min-height: 60px; }
 .aggiungi { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 12px 0 8px; border: 1px solid var(--act); border-radius: 999px; background: var(--sup); color: var(--act); font-size: 14px; font-weight: 600; opacity: 0; }
 .aggiungi .ico { width: 18px; height: 18px; }
 .inserisci:hover .aggiungi, .inserisci:focus-within .aggiungi, .inserisci[data-aperto] .aggiungi, .blocco[data-selezionato] + .inserisci .aggiungi { opacity: 1; }
@@ -243,9 +247,9 @@ fieldset { border: 0; min-width: 0; }
 .opzioni legend { padding: 0; margin-bottom: 4px; font-size: 13px; font-weight: 600; color: var(--ink2); }
 .opz { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; min-height: 44px; font-size: 15px; }
 .opz input { width: 20px; height: 20px; margin: 0; accent-color: var(--act); }
-.tipi { display: grid; gap: 8px; }
+.tipi { display: grid; gap: 8px; list-style: none; padding: 0; }
 .tipo-pag { display: block; width: 100%; padding: 8px 12px; border: 1px solid var(--ctrl); border-radius: 8px; background: var(--sup); text-align: left; }
-.tipo-pag[aria-checked="true"] { border-color: var(--act); border-width: 2px; padding: 7px 11px; background: var(--act-bg); }
+.tipo-pag[data-attivo] { border-color: var(--act); border-width: 2px; padding: 7px 11px; background: var(--act-bg); }
 .tipo-pag strong { display: block; font-size: 15px; }
 .tipo-pag span { display: block; font-size: 13px; color: var(--ink2); }
 .pillola { display: inline-block; margin-top: 8px; padding: 2px 12px; border: 1px solid var(--ctrl); border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--ink2); }
@@ -279,7 +283,7 @@ fieldset { border: 0; min-width: 0; }
 .avvisi { display: grid; gap: 8px; }
 .avvisi li { padding: 8px 12px; border-radius: 8px; background: var(--avviso-bg); color: var(--avviso-ink); font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .avvisi li.ok { background: var(--sfondo); color: var(--ink2); font-weight: 500; }
-.dlg-piede { display: flex; justify-content: flex-end; padding: 16px 24px; border-top: 1px solid var(--linea); }
+.dlg-piede { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; padding: 16px 24px; border-top: 1px solid var(--linea); }
 .toast { position: fixed; left: 50%; bottom: 48px; z-index: 50; transform: translateX(-50%); max-width: min(90vw, 480px); padding: 8px 16px; border-radius: 8px; background: var(--ink); color: #fff; font-size: 14px; opacity: 0; pointer-events: none; }
 .toast[data-visibile] { opacity: 1; }
 
@@ -305,6 +309,8 @@ fieldset { border: 0; min-width: 0; }
   .scorrimento { padding: 16px; }
 }
 @media (max-width: 760px) {
+  .testata { gap: 4px 12px; padding: 4px 12px; } /* a zoom 200% la testata (ora con il testo di Esporta) occupa meno altezza */
+  .sx, .dx { gap: 4px 8px; }
   .pagina { padding: 16px 12px 32px; }
   .barra .bt .et { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .barra .bt { min-width: 40px; }

@@ -8,6 +8,8 @@ export const DISPOSITIVI = ["desktop", "smartphone"];
 export const MODALITA = ["semplice", "avanzata"];
 export const ATTESE = ["disattivata", "smartphone-tablet", "tutti"];
 export const AVVISO_NESSUNA_CORRETTA = "Seleziona almeno una risposta corretta";
+export const MOLTIPLICATORE_DEMO = 30; // "demo veloce" dell'anteprima: 5 minuti (300 s) -> 10 secondi
+const CAMPI_TESTO = ["testo", "etichetta", "titolo", "didascalia", "domanda", "risposta", "dettaglio", "descrizione"];
 
 const CHIAVI_ID_SESSIONE = ["selezioneId", "schedaAttivaId", "voceApertaId", "flashcardGirataId", "puntoApertoId"];
 const NUOVI_BLOCCHI = {
@@ -39,7 +41,7 @@ export function trova(contenuti, id) {
 
 export function creaStato(dati) {
   const contenuti = congela(structuredClone(dati));
-  return {
+  const stato = {
     contenuti,
     preferenze: { dispositivo: "desktop", modalita: "semplice", pannelli: { indice: true, proprieta: true } },
     sessione: {
@@ -51,6 +53,8 @@ export function creaStato(dati) {
     contatoreId: 0,
     ascoltatori: new Set(),
   };
+  riallinea(stato); // porta nella sessione l'attesa già presente nei contenuti
+  return stato;
 }
 
 // --- notifica ---------------------------------------------------------------
@@ -81,9 +85,10 @@ const nuovoId = (stato, base) => `${base}-n${++stato.contatoreId}`;
 
 // Dopo rimozioni o annulla: azzera i riferimenti di sessione a elementi che non esistono più.
 function riallinea(stato) {
-  const s = { ...stato.sessione };
+  const s = { ...stato.sessione, attesa: stato.contenuti.impostazioni?.attesa ?? "disattivata" }; // specchio dell'attesa, che vive nei contenuti (annullabile)
   for (const k of CHIAVI_ID_SESSIONE) if (s[k] && !trova(stato.contenuti, s[k])) s[k] = null;
   if (!stato.contenuti.pagine.some((p) => p.id === s.paginaId)) s.paginaId = stato.contenuti.pagine[0]?.id ?? null;
+  if (s.selezioneId && trova(stato.contenuti, s.selezioneId).pagina.id !== s.paginaId) s.selezioneId = null; // la selezione non resta su un'altra pagina
   stato.sessione = s;
 }
 
@@ -121,19 +126,21 @@ export function impostaSessione(stato, chiave, valore) {
     return rifiuto("Valore di sessione non valido");
   }
   if (stato.sessione[chiave] !== valore) {
-    stato.sessione = { ...stato.sessione, [chiave]: valore };
+    stato.sessione = { ...stato.sessione, [chiave]: valore, ...(chiave === "paginaId" && { selezioneId: null }) }; // cambiare pagina toglie la selezione
     notifica(stato);
   }
   return { ok: true };
 }
 
+// Impostazione dell'intero corso: entra nella cronologia come le altre modifiche (contenuti.impostazioni).
+// `sessione.attesa` ne è lo specchio, aggiornato da riallinea: chi la legge non cambia.
 export function impostaAttesa(stato, valore) {
   if (!ATTESE.includes(valore)) return rifiuto("Valore di attesa non valido");
-  if (stato.sessione.attesa !== valore) {
-    stato.sessione = { ...stato.sessione, attesa: valore };
-    notifica(stato);
-  }
-  return { ok: true };
+  const r = modifica(stato, (c) => {
+    if ((c.impostazioni?.attesa ?? "disattivata") === valore) return { ok: true, invariato: true };
+    c.impostazioni = { ...c.impostazioni, attesa: valore };
+  });
+  return r.ok ? { ok: true } : r;
 }
 
 // --- preferenze di visualizzazione -----------------------------------------------
@@ -167,7 +174,7 @@ export function modificaTesto(stato, idNodo, testo, { campo = "testo" } = {}) {
   if (typeof testo !== "string") return rifiuto("Il testo deve essere una stringa");
   return modifica(stato, (c) => {
     const t = trova(c, idNodo);
-    if (!t || !(campo in t.nodo)) return rifiuto("Elemento o campo non trovato");
+    if (!t || !CAMPI_TESTO.includes(campo) || typeof t.nodo[campo] !== "string") return rifiuto("Elemento o campo non trovato");
     if (t.nodo[campo] === testo) return { ok: true, invariato: true };
     t.nodo[campo] = testo;
   });
@@ -228,6 +235,7 @@ export function aggiungiRiga(stato, dopoId, tipo = "paragrafo") {
     const t = dopoId === null ? null : trova(c, dopoId);
     if (dopoId !== null && (!t || t.blocco.id !== dopoId)) return rifiuto("Blocco non trovato");
     const pagina = t ? t.pagina : c.pagine.find((p) => p.id === stato.sessione.paginaId);
+    if (!pagina) return rifiuto("Pagina non trovata");
     const i = t ? pagina.blocchi.indexOf(t.blocco) + 1 : pagina.blocchi.length;
     pagina.blocchi.splice(i, 0, { id, tipo, ...NUOVI_BLOCCHI[tipo] });
   });

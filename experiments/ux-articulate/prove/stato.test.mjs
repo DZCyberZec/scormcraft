@@ -144,6 +144,27 @@ test("impostaAttesa: tre valori, altri rifiutati", () => {
   assert.equal(s.sessione.attesa, "disattivata");
 });
 
+test("impostaAttesa: entra nella cronologia, si annulla e si ripristina; lo snapshot precedente non cambia", () => {
+  const s = nuovo();
+  const prima = s.contenuti;
+  assert.equal(S.impostaAttesa(s, "tutti").ok, true);
+  assert.equal(s.sessione.attesa, "tutti");
+  assert.equal(S.anteprima(s).attesa, "tutti");
+  assert.equal(prima.impostazioni, undefined); // snapshot immutabile
+  assert.equal(S.puoAnnullare(s), true);
+  assert.equal(S.impostaAttesa(s, "tutti").ok, true); // stesso valore: nessuna voce in più
+  assert.equal(s.cronologia.passato.length, 1);
+  S.impostaAttesa(s, "smartphone-tablet");
+  S.annulla(s);
+  assert.equal(s.sessione.attesa, "tutti");
+  S.annulla(s);
+  assert.equal(s.sessione.attesa, "disattivata");
+  assert.equal(s.contenuti, prima);
+  S.ripristina(s);
+  S.ripristina(s);
+  assert.equal(s.sessione.attesa, "smartphone-tablet");
+});
+
 test("preferenze: modalità e pannelli", () => {
   const s = nuovo();
   assert.equal(S.impostaModalita(s, "avanzata").ok, true);
@@ -459,4 +480,59 @@ test("80 pagine: stato, modifica sull'ultima, selezione, annulla e tempi ragione
   const ms = performance.now() - t0;
   console.log(`  80 pagine: ${ms.toFixed(0)} ms per 100+ modifiche`);
   assert.ok(ms < 5000, `troppo lento: ${ms} ms`);
+});
+
+// --- correzioni della revisione --------------------------------------------------------
+test("cambiare pagina (anche per Annulla) toglie la selezione di un blocco di un'altra pagina", () => {
+  const s = nuovo();
+  S.selezionaBlocco(s, "p4-quiz");
+  assert.equal(S.impostaSessione(s, "paginaId", "p1").ok, true);
+  assert.equal(s.sessione.selezioneId, null);
+  // modifica sulla pagina 4, selezione di un blocco della pagina 1, Annulla: l'editor porta alla pagina 4
+  S.impostaSessione(s, "paginaId", "p4");
+  S.modificaTesto(s, "p4-titolo", "Titolo nuovo");
+  S.selezionaBlocco(s, "p1-titolo");
+  assert.equal(s.sessione.paginaId, "p1");
+  S.annulla(s);
+  S.impostaSessione(s, "paginaId", "p4");
+  assert.equal(s.sessione.selezioneId, null);
+  // sulla stessa pagina la selezione si conserva
+  S.selezionaBlocco(s, "p4-quiz");
+  S.modificaTesto(s, "p4-quiz", "Domanda?", { campo: "domanda" });
+  S.annulla(s);
+  assert.equal(s.sessione.selezioneId, "p4-quiz");
+});
+
+test("modificaTesto: solo campi di testo, solo se il valore attuale è una stringa", () => {
+  const s = nuovo();
+  const prima = s.contenuti, passati = s.cronologia.passato.length;
+  for (const [id, campo] of [["p4-quiz", "id"], ["p4-quiz", "tipo"], ["p4-risp-1", "corretta"], ["p4-video", "durataSec"], ["p4-punto-1", "x"], ["p4-titolo", "constructor"]]) {
+    const r = S.modificaTesto(s, id, "x", { campo });
+    assert.equal(r.ok, false, `${id}.${campo}`);
+    assert.ok(r.avviso);
+  }
+  assert.equal(S.modificaTesto(s, "p4-titolo", 5).ok, false);
+  assert.equal(s.contenuti, prima);
+  assert.equal(s.cronologia.passato.length, passati);
+  assert.equal(S.modificaTesto(s, "p4-scheda-1", "Prima", { campo: "etichetta" }).ok, true);
+  assert.equal(S.modificaTesto(s, "p4-fisa-1", "Voce", { campo: "titolo" }).ok, true);
+});
+
+test("creaStato: l'attesa dei contenuti passa nella sessione", () => {
+  const d = creaDati();
+  assert.equal(S.creaStato(d).sessione.attesa, "disattivata");
+  d.impostazioni = { attesa: "tutti" };
+  const s = S.creaStato(d);
+  assert.equal(s.sessione.attesa, "tutti");
+  assert.equal(S.anteprima(s).attesa, "tutti");
+});
+
+test("aggiungiRiga: senza pagina corrente rifiuta invece di lanciare", () => {
+  const s = nuovo();
+  s.sessione = { ...s.sessione, paginaId: "inesistente" };
+  let r;
+  assert.doesNotThrow(() => { r = S.aggiungiRiga(s, null, "paragrafo"); });
+  assert.equal(r.ok, false);
+  assert.ok(r.avviso);
+  assert.equal(s.cronologia.passato.length, 0);
 });

@@ -16,9 +16,10 @@ const NOMI = { titolo: "Titolo", immagine: "Immagine", paragrafo: "Paragrafo", s
 const ICONE = { schede: "schede", quiz: "quiz", video: "video" };
 const ATTESE_ETICHETTE = { disattivata: "Disattivata", "smartphone-tablet": "Solo smartphone e tablet", tutti: "Tutti i dispositivi" };
 const NON_DISP = "Non disponibile in questa demo";
+const RIPARTE = " · Cambiando formato l'anteprima riparte da capo (attesa e quiz)";
 
 let stato, annullaSub;
-const ui = { vista: "editor", paginaProp: false, editTitolo: null, menu: null, cerca: "", capAperti: new Set(), scroll: 0, paginaSalvata: null, handle: null, token: 0, ignoraFocus: false, focusDopo: null, toast: 0 };
+const ui = { origineAnteprima: null, vista: "editor", paginaProp: false, editTitolo: null, menu: null, cerca: "", capAperti: new Set(), scroll: 0, paginaSalvata: null, handle: null, token: 0, ignoraFocus: false, focusDopo: null, toast: 0 };
 let ultimo = {};
 
 // ---------- helper DOM ----------
@@ -64,7 +65,8 @@ function ce(tag, id, campo, testo, { linea = true, vuoto = "Scrivi qui", etichet
 function salvaCampo(e) {
   const testo = e.textContent;
   if (testo === e._salvato) return;
-  const r = S.modificaTesto(stato, e.dataset.nodo, testo, { campo: e.dataset.campo });
+  const q = e.closest(".blocco")?.dataset.tipo === "quiz" && e.closest(".blocco").dataset.id !== e.dataset.nodo ? e.closest(".blocco").dataset.id : null; // risposta del quiz
+  const r = q ? S.modificaRispostaQuiz(stato, q, e.dataset.nodo, testo) : S.modificaTesto(stato, e.dataset.nodo, testo, { campo: e.dataset.campo });
   if (r.ok) e._salvato = testo; else { avvisa(r.avviso); e.textContent = e._salvato; }
 }
 function focusBlocco(id) {
@@ -97,7 +99,7 @@ const RENDER = {
     const a = attiva(b);
     return involucro(b, "", [
       h("div", { class: "schede", role: "tablist", "aria-label": "Schede" }, b.voci.map((v) =>
-        h("button", { type: "button", class: "scheda", role: "tab", id: "tab-" + v.id, "aria-controls": "pan-" + v.id, "aria-selected": String(v === a),
+        h("button", { type: "button", class: "scheda", role: "tab", id: "tab-" + v.id, "aria-controls": v === a ? "pan-" + v.id : null, "aria-selected": String(v === a),
           tabindex: v === a ? "0" : "-1", "data-az": "scheda", "data-id": v.id, "data-k": "tab:" + v.id, "data-nodo": v.id, "data-campo": "etichetta", "data-t": v.etichetta }, v.etichetta))),
       h("div", { class: "scheda-corpo", role: "tabpanel", id: "pan-" + a.id, "aria-labelledby": "tab-" + a.id },
         ce("p", a.id, "testo", a.testo, { linea: false, etichetta: "Testo della scheda: " + a.etichetta, vuoto: "Scrivi il testo della scheda" })),
@@ -107,7 +109,7 @@ const RENDER = {
     return involucro(b, "", h("div", { class: "fisa" }, b.voci.flatMap((v) => {
       const aperta = stato.sessione.voceApertaId === v.id;
       return [
-        h("h3", {}, h("button", { type: "button", class: "fisa-testa", "aria-expanded": String(aperta), "aria-controls": "fb-" + v.id, "data-az": "fisa", "data-id": v.id, "data-k": "fisa:" + v.id },
+        h("h3", {}, h("button", { type: "button", class: "fisa-testa", "aria-expanded": String(aperta), "aria-controls": aperta ? "fb-" + v.id : null, "data-az": "fisa", "data-id": v.id, "data-k": "fisa:" + v.id },
           h("span", { "data-nodo": v.id, "data-campo": "titolo" }, v.titolo), ico("chevron", "chev"))),
         aperta && h("div", { class: "fisa-corpo", id: "fb-" + v.id }, ce("p", v.id, "testo", v.testo, { linea: false, etichetta: "Testo della voce: " + v.titolo, vuoto: "Scrivi il testo della voce" })),
       ];
@@ -171,7 +173,7 @@ function renderPagina() {
     pag.blocchi.flatMap((b) => [
       (RENDER[b.tipo] ?? ((x) => involucro(x, "", h("p", {}, NOMI[x.tipo] ?? x.tipo))))(b),
       h("div", { class: "inserisci", "data-aperto": eMenu(b.id) ? "" : null },
-        h("button", { type: "button", class: "aggiungi", "data-az": "ins", "data-dopo": b.id, "data-k": "ins:" + b.id, "aria-haspopup": "true", "aria-expanded": String(eMenu(b.id)) }, ico("piu"), "Aggiungi contenuto"),
+        h("button", { type: "button", class: "aggiungi", "data-az": "ins", "data-dopo": b.id, "data-k": "ins:" + b.id, "aria-expanded": String(eMenu(b.id)) }, ico("piu"), "Aggiungi contenuto"),
         eMenu(b.id) && menuAggiungi(b.id)),
     ])));
 }
@@ -208,8 +210,8 @@ function seleziona(id) {
   if (stato.sessione.selezioneId === id) return;
   ui.paginaProp = false; ui.editTitolo = null;
   S.selezionaBlocco(stato, id);
-  S.impostaPannello(stato, "proprieta", true);
-  if (!largo.matches) S.impostaPannello(stato, "indice", false);
+  if (largo.matches) S.impostaPannello(stato, "proprieta", true); // sotto 1100 px (anche zoom 200%) il pannello copre la pagina: si apre solo con "Proprietà"
+  else S.impostaPannello(stato, "indice", false);
 }
 function deseleziona() {
   ui.paginaProp = false; ui.editTitolo = null;
@@ -246,10 +248,10 @@ function renderPannello() {
       h("button", { type: "button", class: "ib", "data-az": "chiudi-prop", "aria-label": "Chiudi le proprietà" }, ico("chiudi"))),
     b && sezioneBlocco(b),
     h("section", {},
-      h("h3", { id: "h-tipo" }, "Tipo di pagina"),
-      h("div", { class: "tipi", role: "radiogroup", "aria-labelledby": "h-tipo" },
-        h("button", { type: "button", class: "tipo-pag", role: "radio", "aria-checked": "true" }, h("strong", {}, "Pagina adattabile"), h("span", {}, "Questa pagina. Come in Rise: i blocchi scorrono uno sotto l'altro.")),
-        h("button", { type: "button", class: "tipo-pag", role: "radio", "aria-checked": "false", "aria-disabled": "true", "data-nd": "1" }, h("strong", {}, "Diapositiva libera"), h("span", {}, "Come in Storyline: ogni elemento ha la sua posizione. Non disponibile in questa demo."))),
+      h("h3", {}, "Tipo di pagina"),
+      h("ul", { class: "tipi" },
+        h("li", { class: "tipo-pag", "data-attivo": "" }, h("strong", {}, "Pagina adattabile (questa pagina)"), h("span", {}, "Come in Rise: i blocchi scorrono uno sotto l'altro.")),
+        h("li", { class: "tipo-pag" }, h("strong", {}, "Diapositiva libera"), h("span", {}, "Come in Storyline: ogni elemento ha la sua posizione. Non disponibile in questa demo."))),
       h("p", { class: "aiuto" }, ico("info"), "Cambiare tipo riorganizza gli elementi: in questa demo non viene simulato.")),
     stato.preferenze.modalita === "avanzata" && h("section", {},
       h("h3", {}, "Impostazioni avanzate (illustrative)"),
@@ -271,7 +273,7 @@ function sezioneBlocco(b) {
         h("div", { class: "riga-azioni" }, h("button", { type: "button", class: "bt prim", "data-az": "applica-titolo", "data-k": "applica" }, "Applica"), h("button", { type: "button", class: "bt sec", "data-az": "annulla-titolo" }, "Annulla")))
         : h("div", { class: "riga-azioni" },
           h("button", { type: "button", class: "bt sec", "data-az": "mod-titolo", "data-k": "mod-titolo", "aria-disabled": a ? null : "true" }, ico("matita"), "Modifica titolo"),
-          sch && h("button", { type: "button", class: "bt ghost pericolo", "aria-disabled": "true", "data-nd": "1" }, ico("cestino"), "Rimuovi scheda", h("span", { class: "vh" }, " non disponibile in questa demo"))),
+          sch && h("button", { type: "button", class: "bt ghost pericolo", "aria-disabled": "true", "data-nd": "1" }, ico("cestino"), "Rimuovi scheda", h("span", { class: "nd" }, "non disponibile in questa demo"))),
       !a && h("p", { class: "aiuto" }, "Apri una voce per modificarne il titolo."),
       sch ? h("p", { class: "aiuto" }, "Selezionare una scheda ne mostra il contenuto. Modifica titolo cambia solo l'etichetta.")
         : h("p", { class: "aiuto" }, "Il testo della voce aperta si scrive direttamente nella pagina."));
@@ -284,7 +286,7 @@ function sezioneBlocco(b) {
       h("p", { class: "avviso", role: "status" }, av ?? ""),
       h("div", { class: "riga-azioni" },
         h("button", { type: "button", class: "bt sec", "data-az": "nessuna-corretta", "data-k": "nessuna", "aria-disabled": c ? null : "true" }, "Togli la risposta corretta"),
-        h("button", { type: "button", class: "bt sec", "aria-disabled": "true", "data-nd": "1" }, ico("piu"), "Aggiungi risposta", h("span", { class: "vh" }, " non disponibile in questa demo"))),
+        h("button", { type: "button", class: "bt sec", "aria-disabled": "true", "data-nd": "1" }, ico("piu"), "Aggiungi risposta", h("span", { class: "nd" }, "non disponibile in questa demo"))),
       h("h3", {}, "Punteggio"), h("p", { class: "aiuto" }, "1 punto per la risposta corretta. Il punteggio non si modifica in questa demo."));
   }
   if (b.tipo === "video") {
@@ -294,7 +296,7 @@ function sezioneBlocco(b) {
       h("fieldset", { class: "opzioni" }, h("legend", {}, "Dispositivi con attesa"),
         S.ATTESE.map((v) => h("label", { class: "opz" }, h("input", { type: "radio", name: "attesa", value: v, checked: s.attesa === v, "data-k": "att:" + v }), ATTESE_ETICHETTE[v]))),
       h("p", { class: "aiuto" }, ico("info"), "Il timer continua in pausa e non attesta la visione. Non cambia le regole di completamento."),
-      h("p", { class: "aiuto esempio" }, `Esempio con durata nota, 5 minuti: il video dura ${durata(b.durataSec)} e l'attesa è di 5 minuti.`));
+      h("p", { class: "aiuto esempio" }, `Esempio: il video dura ${durata(b.durataSec)} (minuti:secondi), quindi l'attesa è di ${durata(b.durataSec)}. Con la demo veloce dell'anteprima diventa ${Math.round(b.durataSec / S.MOLTIPLICATORE_DEMO)} secondi.`));
   }
   return h("section", {}, h("h3", {}, "Contenuto"), h("p", { class: "aiuto" }, "Modifica direttamente nella pagina. In Semplice non compaiono impostazioni tecniche."));
 }
@@ -368,8 +370,9 @@ function aggiorna() {
 }
 
 // ---------- anteprima corsista ----------
-async function apriAnteprima() {
+async function apriAnteprima(da) {
   if (ui.vista === "anteprima") return;
+  ui.origineAnteprima = da ?? $("#btn-anteprima");
   ui.scroll = $("#contenuto").scrollTop; ui.paginaSalvata = stato.sessione.paginaId;
   ui.vista = "anteprima"; ui.menu = null;
   aggiorna();
@@ -381,7 +384,7 @@ async function montaAnteprima() {
   const tk = ++ui.token, disp = stato.preferenze.dispositivo, schermo = $("#ap-schermo");
   $("#ap-cornice").dataset.disp = disp;
   schermo.replaceChildren();
-  $("#ap-info").textContent = disp === "smartphone" ? "Anteprima del corsista · Smartphone 390×844" : "Anteprima del corsista · Desktop";
+  $("#ap-info").textContent = disp === "smartphone" ? "Anteprima del corsista · Smartphone 390×844" + RIPARTE : "Anteprima del corsista · Desktop" + RIPARTE;
   scalaTelefono();
   try {
     const { montaPlayer } = await import("./player.js");
@@ -389,7 +392,7 @@ async function montaAnteprima() {
     ui.handle = montaPlayer(schermo, stato, { paginaId: stato.sessione.paginaId, dispositivo: disp, onEsci: tornaEditor });
   } catch (err) {
     console.error(err);
-    schermo.replaceChildren(h("p", { class: "ap-mancante" }, "L'anteprima del corsista non si è caricata (player.js). Torna all'editor: le modifiche sono al sicuro."));
+    schermo.replaceChildren(h("p", { class: "ap-mancante" }, "L'anteprima del corsista non si è caricata (player.js). Torna all'editor: le modifiche restano in questa sessione."));
   }
 }
 function smonta() { try { ui.handle?.destroy?.(); } catch (e) { console.error(e); } ui.handle = null; ++ui.token; }
@@ -400,7 +403,7 @@ function scalaTelefono() {
   cn.style.transform = k < 1 ? `scale(${k})` : "";
   cn.style.marginBottom = k < 1 ? `${(k - 1) * 844}px` : "";
   cn.style.marginTop = "10px";
-  if (k < 1) info.textContent = `Anteprima del corsista · Smartphone 390×844 (mostrato al ${Math.round(k * 100)}%)`;
+  if (k < 1) info.textContent = `Anteprima del corsista · Smartphone 390×844 (mostrato al ${Math.round(k * 100)}%)` + RIPARTE;
 }
 function tornaEditor() {
   if (ui.vista !== "anteprima") return;
@@ -411,7 +414,7 @@ function tornaEditor() {
   const m = $("#contenuto");
   if (ui.paginaSalvata === stato.sessione.paginaId) m.scrollTop = ui.scroll;
   else $(".blocco[data-selezionato]")?.scrollIntoView({ block: "nearest" });
-  $("#btn-anteprima").focus();
+  (ui.origineAnteprima?.isConnected ? ui.origineAnteprima : $("#btn-anteprima")).focus(); // dove l'hai aperta: Anteprima o Smartphone
 }
 
 // ---------- esportazione simulata ----------
@@ -432,9 +435,10 @@ function apriEsporta() {
   $("#dlg-chiudi").focus();
 }
 $("#dialogo").addEventListener("close", () => { apriDa?.focus(); apriDa = null; });
-$("#dialogo").addEventListener("keydown", (e) => {
+$("#dlg-scala").addEventListener("close", () => $("#btn-scala").focus());
+for (const d of $$("dialog")) d.addEventListener("keydown", (e) => {
   if (e.key !== "Tab") return;
-  const f = $$("input:not([disabled]), button:not([disabled])", $("#dialogo")), a = document.activeElement;
+  const f = $$("input:not([disabled]), button:not([disabled])", d), a = document.activeElement;
   if (e.shiftKey && a === f[0]) { e.preventDefault(); f.at(-1).focus(); }
   else if (!e.shiftKey && a === f.at(-1)) { e.preventDefault(); f[0].focus(); }
 });
@@ -478,7 +482,7 @@ document.addEventListener("keydown", (e) => {
     if ((t.classList?.contains("ce") && t.textContent !== t._salvato) || SOLO_TESTO(t)) return;
     e.preventDefault();
     const ripri = k === "y" || k === "Y" || e.shiftKey;
-    if (ripri ? S.puoRipristinare(stato) : S.puoAnnullare(stato)) { ripri ? S.ripristina(stato) : S.annulla(stato); avvisa(ripri ? "Ripristinato" : "Annullato"); }
+    if (ripri ? S.puoRipristinare(stato) : S.puoAnnullare(stato)) cronologia(ripri);
     return;
   }
   if (t.classList?.contains("ce")) {
@@ -496,8 +500,7 @@ document.addEventListener("keydown", (e) => {
     e.preventDefault();
     const voci = $$(".scheda", t.closest(".schede")), i = voci.indexOf(t);
     const n = k === "Home" ? 0 : k === "End" ? voci.length - 1 : (i + (k === "ArrowRight" || k === "ArrowDown" ? 1 : -1) + voci.length) % voci.length;
-    ui.focusDopo = "tab:" + voci[n].dataset.id;
-    S.impostaSessione(stato, "schedaAttivaId", voci[n].dataset.id);
+    if (stato.sessione.schedaAttivaId !== voci[n].dataset.id) { ui.focusDopo = "tab:" + voci[n].dataset.id; S.impostaSessione(stato, "schedaAttivaId", voci[n].dataset.id); } // senza cambio non c'è aggiorna(): il focus non resta prenotato
     return;
   }
   if (k === "Escape") escape(e);
@@ -528,6 +531,20 @@ document.addEventListener("click", (e) => {
   azione(a, e);
 });
 const sel = () => stato.sessione.selezioneId;
+// Annulla/Ripristina: porta in vista il primo blocco che è cambiato e lo nomina nell'avviso.
+function cronologia(ripri) {
+  if (ui.vista !== "editor") return; // dall'anteprima corsista non si modifica il corso
+  const prima = stato.contenuti, impronta = (b, i) => i + JSON.stringify(b); // anche la posizione: Sposta su/giù cambia solo quella
+  const blocchi = (c) => c.pagine.flatMap((p) => p.blocchi.map((b, i) => [b, impronta(b, i)]));
+  const vecchi = new Map(blocchi(prima).map(([b, f]) => [b.id, f]));
+  (ripri ? S.ripristina : S.annulla)(stato);
+  let tocco = blocchi(stato.contenuti).find(([b, f]) => vecchi.get(b.id) !== f)?.[0];
+  if (!tocco && prima.impostazioni?.attesa !== stato.contenuti.impostazioni?.attesa) tocco = paginaCorrente()?.blocchi.find((b) => b.tipo === "video");
+  const t = tocco && S.trova(stato.contenuti, tocco.id);
+  if (t && t.pagina.id !== stato.sessione.paginaId) S.impostaSessione(stato, "paginaId", t.pagina.id);
+  if (tocco && ui.vista === "editor") $(`.blocco[data-id="${CSS.escape(tocco.id)}"]`)?.scrollIntoView({ block: "center", behavior: menoMoto.matches ? "auto" : "smooth" });
+  avvisa((ripri ? "Ripristinato" : "Annullato") + (tocco ? `: ${NOMI[tocco.tipo] ?? tocco.tipo}` : ""));
+}
 function azione(a, e) {
   const id = a.dataset.id, pag = paginaCorrente();
   switch (a.dataset.az) {
@@ -539,24 +556,26 @@ function azione(a, e) {
       else { S.impostaPannello(stato, "proprieta", false); ui.paginaProp = false; }
       break;
     case "chiudi-prop": ui.paginaProp = false; S.impostaPannello(stato, "proprieta", false); $("#btn-prop")?.focus(); break;
-    case "annulla": S.annulla(stato); avvisa("Annullato"); break;
-    case "ripristina": S.ripristina(stato); avvisa("Ripristinato"); break;
+    case "annulla": cronologia(false); break;
+    case "ripristina": cronologia(true); break;
     case "modo": S.impostaModalita(stato, a.dataset.v); break;
     case "disp":
-      if (a.dataset.v === "smartphone") { S.cambiaDispositivo(stato, "smartphone"); ui.vista === "editor" ? apriAnteprima() : montaAnteprima(); }
+      if (a.dataset.v === "smartphone") { S.cambiaDispositivo(stato, "smartphone"); ui.vista === "editor" ? apriAnteprima(a) : montaAnteprima(); }
       else if (ui.vista === "anteprima") { S.cambiaDispositivo(stato, "desktop"); montaAnteprima(); }
       break;
-    case "anteprima": apriAnteprima(); break;
+    case "anteprima": apriAnteprima(a); break;
     case "torna": tornaEditor(); break;
     case "esporta": apriEsporta(); break;
     case "chiudi-dialogo": $("#dialogo").close(); break;
-    case "scala": avvia(creaDatiScala(80)); avvisa("Caricate 80 pagine di prova"); break;
+    case "scala": $("#dlg-scala").showModal(); $("#dlg-scala-no").focus(); break;
+    case "scala-si": $("#dlg-scala").close(); avvia(creaDatiScala(80)); avvisa("Caricate 80 pagine di prova"); break;
+    case "scala-no": $("#dlg-scala").close(); break;
     case "pagina": e.preventDefault(); vaiAPagina(id); break;
     case "chip": { const b = $(`.blocco[data-id="${CSS.escape(id)}"]`); seleziona(id); b?.scrollIntoView({ block: "center", behavior: menoMoto.matches ? "auto" : "smooth" }); focusBlocco(id); break; }
     case "sposta-su": case "sposta-giu": case "duplica": case "rimuovi": bloccoAzione(a.dataset.az); break;
     case "ins": ui.menu = ui.menu === a.dataset.dopo ? null : a.dataset.dopo; aggiorna(); if (!ui.menu) $(`[data-k="ins:${a.dataset.dopo}"]`)?.focus(); break;
     case "ins-tipo": { ui.menu = null; const r = esito(S.aggiungiRiga(stato, a.dataset.dopo, a.dataset.tipo)); if (r.ok) { const f = $(`.blocco[data-id="${CSS.escape(r.id)}"] .ce`); f?.focus(); getSelection().selectAllChildren(f); } break; }
-    case "scheda": ui.focusDopo = a.dataset.k; S.impostaSessione(stato, "schedaAttivaId", id); break;
+    case "scheda": if (stato.sessione.schedaAttivaId !== id) { ui.focusDopo = a.dataset.k; S.impostaSessione(stato, "schedaAttivaId", id); } break;
     case "fisa": ui.focusDopo = a.dataset.k; S.impostaSessione(stato, "voceApertaId", stato.sessione.voceApertaId === id ? null : id); break;
     case "mod-titolo": {
       const sch = nodo(sel())?.blocco, v = sch?.tipo === "schede" ? attiva(sch) : sch?.voci?.find((x) => x.id === stato.sessione.voceApertaId);
@@ -607,7 +626,7 @@ document.addEventListener("toggle", (e) => {
   const d = e.target;
   if (d.matches?.("details[data-cap]") && !ui.cerca.trim()) d.open ? ui.capAperti.add(d.dataset.cap) : ui.capAperti.delete(d.dataset.cap);
 }, true);
-largo.addEventListener("change", () => { if (stato) { S.impostaPannello(stato, "indice", largo.matches); } });
+largo.addEventListener("change", () => { if (stato) { S.impostaPannello(stato, "indice", largo.matches); if (!largo.matches) S.impostaPannello(stato, "proprieta", false); } });
 let rid; addEventListener("resize", () => { clearTimeout(rid); rid = setTimeout(() => ui.vista === "anteprima" && scalaTelefono(), 100); });
 
 avvia(creaDati());

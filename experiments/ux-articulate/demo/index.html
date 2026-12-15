@@ -70,11 +70,11 @@
         <button type="button" data-az="modo" data-v="avanzata" aria-pressed="false" aria-describedby="nota-avanzata">Avanzata<small>illustrativa</small></button>
       </div>
       <div class="segmento" role="group" aria-label="Dispositivo">
-        <button type="button" data-az="disp" data-v="desktop" aria-pressed="true" class="compatto"><svg class="ico" aria-hidden="true"><use href="#i-desktop"/></svg><span class="et">Desktop</span></button>
-        <button type="button" data-az="disp" data-v="smartphone" aria-pressed="false" class="compatto"><svg class="ico" aria-hidden="true"><use href="#i-telefono"/></svg><span class="et">Smartphone</span></button>
+        <button type="button" data-az="disp" data-v="desktop" aria-pressed="true" class="compatto" title="Desktop"><svg class="ico" aria-hidden="true"><use href="#i-desktop"/></svg><span class="et">Desktop</span></button>
+        <button type="button" data-az="disp" data-v="smartphone" aria-pressed="false" class="compatto" title="Smartphone"><svg class="ico" aria-hidden="true"><use href="#i-telefono"/></svg><span class="et">Smartphone</span></button>
       </div>
-      <button class="bt sec compatto" type="button" data-az="anteprima" id="btn-anteprima" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-occhio"/></svg><span class="et">Anteprima</span></button>
-      <button class="bt prim compatto" type="button" data-az="esporta" id="btn-esporta"><svg class="ico" aria-hidden="true"><use href="#i-scarica"/></svg><span class="et">Esporta SCORM</span></button>
+      <button class="bt sec compatto" type="button" data-az="anteprima" id="btn-anteprima" aria-pressed="false" title="Anteprima del corsista"><svg class="ico" aria-hidden="true"><use href="#i-occhio"/></svg><span class="et">Anteprima</span></button>
+      <button class="bt prim" type="button" data-az="esporta" id="btn-esporta" title="Esporta SCORM (simulazione)"><svg class="ico" aria-hidden="true"><use href="#i-scarica"/></svg><span class="et">Esporta SCORM</span></button>
     </div>
     <p id="nota-avanzata" class="nota-avanzata" role="status" hidden>Avanzata è solo illustrativa in questa demo: nessuna impostazione cambia.</p>
   </header>
@@ -134,6 +134,15 @@
     <p class="aiuto"><svg class="ico" aria-hidden="true"><use href="#i-info"/></svg>Simulazione: nessun pacchetto viene prodotto e nessun dato esce da questa pagina.</p>
   </div>
   <div class="dlg-piede"><button class="bt prim" type="button" data-az="chiudi-dialogo" id="dlg-chiudi">Chiudi simulazione</button></div>
+</dialog>
+
+<dialog id="dlg-scala" class="dialogo" aria-labelledby="dlg-scala-titolo" aria-describedby="dlg-scala-testo">
+  <div class="dlg-testa"><h2 id="dlg-scala-titolo">Caricare 80 pagine di prova?</h2></div>
+  <div class="dlg-corpo"><p id="dlg-scala-testo">Il corso attuale viene sostituito dai dati di prova: si perdono le modifiche fatte in questa sessione e la cronologia di Annulla e Ripristina.</p></div>
+  <div class="dlg-piede riga-azioni">
+    <button class="bt sec" type="button" data-az="scala-no" id="dlg-scala-no">Annulla</button>
+    <button class="bt prim" type="button" data-az="scala-si" id="dlg-scala-si">Sostituisci con le 80 pagine</button>
+  </div>
 </dialog>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>

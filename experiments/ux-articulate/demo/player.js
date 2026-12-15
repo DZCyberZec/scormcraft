@@ -2,10 +2,9 @@
 // Legge solo anteprima(stato) / stato.contenuti, si aggiorna con sottoscrivi: nessuna copia dei dati.
 // Stato di interazione condiviso (scheda attiva, voce aperta, carta girata, punto aperto) = stato.sessione;
 // il resto (visite, completamenti, quiz, video, timer) è locale al player e vive finché il player resta montato.
-import { anteprima, sottoscrivi, impostaSessione, avvisoQuiz } from "./stato.js";
+import { anteprima, sottoscrivi, impostaSessione, avvisoQuiz, MOLTIPLICATORE_DEMO } from "./stato.js";
 import { urlImmagine } from "./dati.js";
 
-const MOLTIPLICATORE_DEMO = 30; // 5 minuti (300 s) -> 10 secondi
 const SOGLIA_COMPATTO = 640; // px di larghezza del player sotto i quali si usa il formato colonna
 let contatore = 0;
 
@@ -68,7 +67,9 @@ export function montaPlayer(contenitore, stato, opzioni = {}) {
   let compatto = false;
   let veloce = true;
   let focoPendente = null;
+  let originePunto = "punto-"; // da dove si è aperto il dettaglio ("punto-" immagine, "el-" elenco): Esc rimette il focus lì
   let animaId = null;
+  let bloccato = false; // icona di "Avanti" mostrata ora: lucchetto o freccia
   let ultimoTick = Date.now();
   const visitate = new Set();
   const completate = new Set();
@@ -101,7 +102,6 @@ export function montaPlayer(contenitore, stato, opzioni = {}) {
   function ant() {
     let a = anteprima(stato, paginaId);
     if (!a.pagina) { paginaId = stato.contenuti.pagine[0]?.id ?? null; a = anteprima(stato, paginaId); }
-    if (a.pagina && !ingresso.has(paginaId)) ingresso.set(paginaId, Date.now());
     return a;
   }
   const dispositivo = (a) => opzioni.dispositivo ?? a.dispositivo;
@@ -114,7 +114,8 @@ export function montaPlayer(contenitore, stato, opzioni = {}) {
     if (!a.pagina) return 0;
     const attiva = attesaAttiva(a);
     const tot = a.pagina.blocchi.filter((b) => b.tipo === "video").reduce((s, b) => s + (b.durataSec || 0), 0);
-    if (!attiva || !tot) return 0;
+    if (!attiva || !tot) { ingresso.delete(paginaId); return 0; }
+    if (!ingresso.has(paginaId)) ingresso.set(paginaId, Date.now()); // il conto parte quando l'attesa diventa attiva
     const necessario = tot / (veloce ? MOLTIPLICATORE_DEMO : 1);
     return Math.max(0, Math.ceil(necessario - (Date.now() - ingresso.get(paginaId)) / 1000));
   }
@@ -147,7 +148,7 @@ export function montaPlayer(contenitore, stato, opzioni = {}) {
     avanti.classList.toggle("pl-bloccato", r > 0);
     if (r > 0) { avanti.setAttribute("aria-disabled", "true"); avanti.setAttribute("aria-describedby", uid + "att"); }
     else { avanti.removeAttribute("aria-disabled"); avanti.removeAttribute("aria-describedby"); }
-    avanti.querySelector(".pl-ico").replaceWith(icona(r > 0 ? "lucchetto" : "dx"));
+    if (bloccato !== r > 0) { bloccato = r > 0; avanti.querySelector(".pl-ico").replaceWith(icona(bloccato ? "lucchetto" : "dx")); } // non a ogni tick
     statoNav.hidden = r <= 0;
     statoNav.textContent = r > 0 ? `Attendi ancora ${fmt(r)}.` : "";
     if (dlg.open) dd.textContent = r > 0 ? messaggioAttesa(r) : "Il tempo è trascorso: ora puoi proseguire.";
@@ -171,7 +172,7 @@ export function montaPlayer(contenitore, stato, opzioni = {}) {
     if (!b.voci.length) return null;
     const attiva = b.voci.find((v) => v.id === sess().schedaAttivaId) ?? b.voci[0];
     visitate.add(attiva.id);
-    const scegli = (id) => { focoPendente = "tab-" + id; impostaSessione(stato, "schedaAttivaId", id); };
+    const scegli = (id) => { if (sess().schedaAttivaId !== id) { focoPendente = "tab-" + id; impostaSessione(stato, "schedaAttivaId", id); } }; // senza cambio non c'è render: il focus non resta prenotato
     const tasti = (e) => {
       const orizz = lista.getAttribute("aria-orientation") === "horizontal";
       const ids = b.voci.map((v) => v.id);
@@ -240,11 +241,11 @@ export function montaPlayer(contenitore, stato, opzioni = {}) {
   function bloccoPunti(b, a) {
     const img = a.immagini[b.immagineId];
     const aperto = b.punti.find((p) => p.id === sess().puntoApertoId) ?? null;
-    const apri = (p) => {
-      if (aperto?.id === p.id) { focoPendente = "punto-" + p.id; impostaSessione(stato, "puntoApertoId", null); }
-      else { focoPendente = "det-" + p.id; impostaSessione(stato, "puntoApertoId", p.id); }
+    const chiudi = (p) => { focoPendente = originePunto + p.id; impostaSessione(stato, "puntoApertoId", null); };
+    const apri = (p, origine) => {
+      if (aperto?.id === p.id) { originePunto = origine; chiudi(p); }
+      else { originePunto = origine; focoPendente = "det-" + p.id; impostaSessione(stato, "puntoApertoId", p.id); }
     };
-    const chiudi = (p) => { focoPendente = "punto-" + p.id; impostaSessione(stato, "puntoApertoId", null); };
     const dett = aperto && h("div", { class: "pl-dett" + (compatto ? " pl-dett--sotto" : ""), role: "dialog", "aria-modal": "false",
       "aria-labelledby": uid + "dt-" + aperto.id, id: uid + "det-" + aperto.id, tabindex: "-1", ...chiave("det-" + aperto.id) },
     h("h3", { id: uid + "dt-" + aperto.id }, `${aperto.numero}. ${aperto.titolo}`),
@@ -253,13 +254,13 @@ export function montaPlayer(contenitore, stato, opzioni = {}) {
     const stage = h("div", { class: "pl-stage" },
       img && h("img", { class: "pl-img", src: urlImmagine(img), alt: img.alt, style: `aspect-ratio:${rapportoImmagine(img)}` }),
       b.punti.map((p) => h("button", { type: "button", class: "pl-punto", "aria-label": `Punto ${p.numero}: ${p.titolo}`, "aria-expanded": String(aperto?.id === p.id),
-        "aria-controls": aperto?.id === p.id ? uid + "det-" + p.id : null, "data-x": p.x, "data-y": p.y, ...chiave("punto-" + p.id), onclick: () => apri(p) },
+        "aria-controls": aperto?.id === p.id ? uid + "det-" + p.id : null, "data-x": p.x, "data-y": p.y, ...chiave("punto-" + p.id), onclick: () => apri(p, "punto-") },
       h("span", { class: "pl-punto-n", "aria-hidden": "true" }, p.numero))),
       !compatto && dett);
     return h("section", { class: "pl-punti", "aria-label": "Immagine con punti numerati" },
       stage, compatto && dett,
       h("ol", { class: "pl-elenco" }, b.punti.map((p) => h("li", {},
-        h("button", { type: "button", class: "pl-el-btn", "aria-expanded": String(aperto?.id === p.id), ...chiave("el-" + p.id), onclick: () => apri(p) },
+        h("button", { type: "button", class: "pl-el-btn", "aria-expanded": String(aperto?.id === p.id), ...chiave("el-" + p.id), onclick: () => apri(p, "el-") },
           h("span", { class: "pl-el-n", "aria-hidden": "true" }, p.numero), h("span", {}, p.titolo))))));
   }
 
@@ -381,8 +382,22 @@ export function montaPlayer(contenitore, stato, opzioni = {}) {
     for (const lista of colonna.querySelectorAll(".pl-tablist")) {
       lista.classList.remove("pl-verticale");
       lista.setAttribute("aria-orientation", "horizontal");
-      const righe = [...lista.querySelectorAll(".pl-tab-testo")].map((t) => t.getBoundingClientRect().height / parseFloat(getComputedStyle(t).lineHeight));
-      if (lista.scrollWidth > lista.clientWidth + 1 || Math.max(...righe) > 2.2) {
+      // Misure in px di layout (offsetHeight/offsetWidth), non scalati dal transform della cornice dell'editor.
+      // Parola spezzata = la parola più larga (in grassetto) non sta nello spazio del testo: larghezza della scheda
+      // meno il padding e meno 28 px sempre riservati al segno visitata/completata (così il verso non cambia navigando).
+      const testi = [...lista.querySelectorAll(".pl-tab-testo")];
+      const righe = testi.map((t) => t.offsetHeight / parseFloat(getComputedStyle(t).lineHeight));
+      const sonda = h("span", { style: "position:absolute;visibility:hidden;white-space:nowrap;font-weight:600" });
+      const spezzata = testi.some((t) => {
+        const cs = getComputedStyle(t.parentElement);
+        const libero = t.parentElement.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 28;
+        const parole = t.textContent.split(/\s+/);
+        t.append(sonda);
+        const troppo = parole.some((w) => { sonda.textContent = w; return sonda.offsetWidth > libero; });
+        sonda.remove();
+        return troppo;
+      });
+      if (lista.scrollWidth > lista.clientWidth + 1 || spezzata || Math.max(...righe) > 2.2) {
         lista.classList.add("pl-verticale");
         lista.setAttribute("aria-orientation", "vertical");
       }
@@ -418,7 +433,7 @@ export function montaPlayer(contenitore, stato, opzioni = {}) {
     const id = sess().puntoApertoId;
     if (e.key === "Escape" && id && e.target.closest?.(".pl-punti")) {
       e.preventDefault();
-      focoPendente = "punto-" + id;
+      focoPendente = originePunto + id;
       impostaSessione(stato, "puntoApertoId", null);
     }
   });
