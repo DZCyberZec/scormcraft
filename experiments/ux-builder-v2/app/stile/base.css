@@ -1,0 +1,44 @@
+/* Base: azzeramento, tipografia dell'interfaccia, fuoco visibile, pulsanti, movimento ridotto. */
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { font: 14px/1.45 var(--sans); color: var(--inchiostro); background: var(--fondo); -webkit-font-smoothing: antialiased; }
+[hidden] { display: none !important; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+h1, h2, h3, p { margin: 0; }
+svg.i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+svg.i.s { width: 16px; height: 16px; }
+
+/* fuoco da tastiera: anello da 3px con alone chiaro, visibile su fondi chiari e scuri */
+:focus-visible { outline: 3px solid var(--abete); outline-offset: 2px; box-shadow: 0 0 0 2px var(--foglio); }
+.salta { position: absolute; left: var(--s2); top: -100px; z-index: 50; padding: var(--s3) var(--s4); background: var(--abete); color: var(--foglio); border-radius: var(--r-m); }
+.salta:focus { top: var(--s2); }
+
+/* pulsanti: bersagli di almeno 40 px */
+.btn, .btn-icona { min-height: var(--bersaglio); border: 1px solid var(--bordo); border-radius: var(--r-m); background: var(--foglio); color: var(--inchiostro); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 var(--s4); font-size: 14px; font-weight: 500; }
+.btn:hover { background: var(--incavo); }
+.btn.primario { background: var(--abete); border-color: var(--abete); color: var(--foglio); }
+.btn.primario:hover { background: var(--abete-scuro); }
+.btn.fantasma { border-color: transparent; background: transparent; color: var(--inchiostro-2); }
+.btn.fantasma:hover { background: #E7E1D4; color: var(--inchiostro); }
+.btn.piccolo { min-height: var(--bersaglio); font-size: 13px; padding: 0 var(--s3); }
+.btn-icona { display: inline-grid; place-items: center; width: var(--bersaglio); padding: 0; border-color: transparent; background: transparent; color: var(--inchiostro-2); }
+.btn-icona:hover { background: #E7E1D4; color: var(--inchiostro); }
+.btn-icona.elimina:hover { background: var(--terracotta-tinta); color: var(--terracotta); }
+.btn-icona.inattivo, .btn.inattivo { color: #8A8372; } /* "niente da fare": resta cliccabile e lo dice */
+.btn-icona[aria-pressed="true"] { background: var(--abete-tinta); color: var(--abete); }
+kbd { font: 500 12px/1 var(--sans); padding: 3px 5px; border: 1px solid var(--linea); border-bottom-width: 2px; border-radius: var(--r-s); background: var(--foglio); color: var(--inchiostro-2); }
+
+/* controllo a segmenti (Modifica | Anteprima, Computer | Smartphone) */
+.segmenti { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 3px; gap: 2px; background: var(--incavo); border: 1px solid var(--bordo); border-radius: var(--r-l); }
+.segmento { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--bersaglio); min-width: var(--bersaglio); padding: 0 var(--s3); border: 0; border-radius: var(--r-m); background: transparent; color: var(--inchiostro-2); font-size: 13.5px; }
+.segmento:hover { color: var(--inchiostro); background: #E7E1D4; }
+.segmento.on { background: var(--abete); color: var(--foglio); font-weight: 600; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .btn, .btn-icona, .segmento, .tessera, .porta, .chip, .lezione-voce { transition: background-color var(--durata), border-color var(--durata), color var(--durata); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

@@ -1,0 +1,75 @@
+/* Libreria dei blocchi, comando "/" e galleria dei modelli. Caricato dopo interfaccia.css: ne rifinisce le regole delle finestre. Solo token dell'interfaccia (un solo accento). */
+.solo-lettori { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* ---------- libreria ---------- */
+.dialogo-libreria { height: min(760px, calc(100dvh - 48px)); }
+.dialogo-libreria .libreria-corpo { flex: 1; min-height: 0; overflow: hidden; }
+.lib-dove { padding: var(--s2) var(--s5) 0; color: var(--inchiostro-2); font-size: 13.5px; }
+.lib-ricerca { margin-top: var(--s1); padding-top: var(--s1); padding-bottom: var(--s1); border-bottom: 0; }
+.campo-ricerca { flex: 1; min-width: 0; min-height: var(--bersaglio); padding: 0 var(--s2); border: 0; background: transparent; font-size: 16px; color: var(--inchiostro); }
+.campo-ricerca::placeholder { color: var(--inchiostro-3); }
+.campo-ricerca:focus-visible { outline: 3px solid var(--abete); outline-offset: 2px; border-radius: var(--r-s); }
+.chip-gruppo { padding-top: var(--s1); padding-bottom: var(--s2); border-bottom: 1px solid var(--linea); }
+.chip-cat { display: inline-flex; align-items: center; gap: 6px; }
+.chip-n { font-size: 12px; color: var(--inchiostro-3); font-variant-numeric: tabular-nums; }
+.chip-cat[aria-pressed="true"] .chip-n { color: #D9D3C4; }
+.lib-contenuto { flex: 1; min-height: 0; overflow: auto; padding-bottom: var(--s4); }
+.lib-sezione + .lib-sezione { margin-top: var(--s2); }
+.lib-sezione h3 { padding: var(--s4) var(--s5) 0; font: 600 12.5px/1 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--inchiostro-2); }
+.lib-sezione .lib-griglia { padding-top: var(--s3); padding-bottom: var(--s2); }
+.tessera { cursor: pointer; }
+.tessera:hover { border-color: var(--bordo); }
+.tessera:focus-visible { background: var(--incavo); border-color: var(--abete); }
+.tessera .ill { aspect-ratio: 112 / 72; border-color: var(--bordo); }
+.tessera span { color: var(--inchiostro-2); }
+
+/* ---------- comando "/" ---------- */
+.slash-menu { position: fixed; z-index: 60; width: min(340px, calc(100vw - 16px)); display: flex; flex-direction: column; background: var(--foglio); color: var(--inchiostro); border: 1px solid var(--bordo); border-radius: var(--r-l); box-shadow: var(--ombra-fluttuante); font: 14px/1.35 var(--sans); }
+.slash-menu [role="listbox"] { max-height: min(300px, 45dvh); overflow: auto; padding: var(--s1); }
+.slash-voce { display: flex; align-items: flex-start; gap: var(--s3); min-height: var(--bersaglio); padding: var(--s2) var(--s3); border-radius: var(--r-m); cursor: pointer; }
+.slash-voce .i { margin-top: 2px; color: var(--abete); }
+.slash-voce b { display: block; font-weight: 600; }
+.slash-voce small { display: block; margin-top: 1px; font-size: 12.5px; color: var(--inchiostro-2); }
+.slash-voce[aria-selected="true"] { background: var(--abete-tinta); box-shadow: inset 3px 0 0 var(--abete); }
+.slash-vuoto { padding: var(--s3) var(--s4); color: var(--inchiostro-2); }
+.slash-aiuto { padding: var(--s2) var(--s3); border-top: 1px solid var(--linea); font-size: 12.5px; color: var(--inchiostro-2); }
+.slash-aiuto kbd { margin-right: 2px; }
+
+/* ---------- galleria dei modelli ---------- */
+.dialogo-modelli { width: min(980px, calc(100vw - 32px)); }
+.modelli-lista { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); padding-bottom: var(--s2); }
+.modello { gap: var(--s2); min-height: 0; padding: var(--s3); cursor: pointer; }
+.modello:focus-visible { background: var(--abete-tinta); border-color: var(--abete); }
+.modello .modello-anteprima { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; align-content: start; min-height: 98px; padding: 6px; border: 1px solid var(--linea); border-radius: var(--r-m); background: var(--incavo); }
+.modello .modello-mini { display: block; }
+.modello .modello-mini .ill { border-radius: 3px; border: 1px solid var(--linea); }
+.modello strong { margin-top: var(--s1); }
+.modello .modello-testo { display: block; color: var(--inchiostro); }
+.modello .modello-quando { display: block; margin-top: 6px; color: var(--inchiostro-2); font-size: 13px; }
+.modello .modello-quando b { color: var(--inchiostro); font-weight: 600; }
+.modello .modello-contenuto { margin-top: auto; padding-top: var(--s1); font-size: 12.5px; color: var(--inchiostro-2); }
+.conferma { padding: var(--s5); }
+.conferma h3 { margin-bottom: var(--s3); font: 700 20px/1.25 var(--serif); }
+.conferma h3:focus { outline: none; }
+.conferma p { max-width: 62ch; margin-bottom: var(--s5); color: var(--inchiostro-2); font-size: 15px; line-height: 1.55; }
+.conferma p b { color: var(--inchiostro); }
+.conferma-scelte { display: flex; flex-wrap: wrap; gap: var(--s3); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .slash-voce, .modello { transition: background-color var(--durata), border-color var(--durata); }
+}
+
+/* ---------- finestra stretta (smartphone, <= 720 px): pannello a tutta larghezza, scorrevole ---------- */
+@media (max-width: 720px) {
+  .dialogo-libreria, .dialogo-modelli { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border: 0; border-radius: 0; }
+  .dialogo-modelli .galleria-corpo { flex: 1; min-height: 0; }
+  .lib-dove, .dialogo-nota { padding-left: var(--s4); padding-right: var(--s4); }
+  .lib-ricerca { padding-left: var(--s4); padding-right: var(--s4); }
+  .chip-gruppo { flex-wrap: nowrap; overflow-x: auto; padding: var(--s3) var(--s4); scrollbar-width: none; }
+  .chip-cat { flex: none; }
+  .lib-sezione h3 { padding-left: var(--s4); padding-right: var(--s4); }
+  .lib-griglia { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); padding-left: var(--s3); padding-right: var(--s3); }
+  .modelli-lista { grid-template-columns: minmax(0, 1fr); padding-left: var(--s4); padding-right: var(--s4); }
+  .conferma { padding: var(--s4); }
+  .conferma-scelte .btn { flex: 1 1 100%; }
+}

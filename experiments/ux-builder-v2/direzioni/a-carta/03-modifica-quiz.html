@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modifica di un quiz · Carta · ScormCraft</title>
+<link rel="stylesheet" href="carta.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="plus" viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></symbol>
+<symbol id="grip" viewBox="0 0 20 20"><g fill="currentColor" stroke="none"><circle cx="7.5" cy="5" r="1.2"/><circle cx="12.5" cy="5" r="1.2"/><circle cx="7.5" cy="10" r="1.2"/><circle cx="12.5" cy="10" r="1.2"/><circle cx="7.5" cy="15" r="1.2"/><circle cx="12.5" cy="15" r="1.2"/></g></symbol>
+<symbol id="chev-down" viewBox="0 0 20 20"><path d="M5 8l5 5 5-5"/></symbol>
+<symbol id="chev-right" viewBox="0 0 20 20"><path d="M8 5l5 5-5 5"/></symbol>
+<symbol id="up" viewBox="0 0 20 20"><path d="M10 16V4M5 9l5-5 5 5"/></symbol>
+<symbol id="down" viewBox="0 0 20 20"><path d="M10 4v12M5 11l5 5 5-5"/></symbol>
+<symbol id="copy" viewBox="0 0 20 20"><rect x="7" y="7" width="9" height="9" rx="2"/><path d="M13 7V5.5A1.5 1.5 0 0 0 11.5 4h-6A1.5 1.5 0 0 0 4 5.5v6A1.5 1.5 0 0 0 5.5 13H7"/></symbol>
+<symbol id="trash" viewBox="0 0 20 20"><path d="M4 6h12M8 6V4h4v2M6 6l.7 10h6.6L14 6M9 9v4M11 9v4"/></symbol>
+<symbol id="undo" viewBox="0 0 20 20"><path d="M7 5L4 8l3 3M4 8h7a4 4 0 0 1 0 8H8"/></symbol>
+<symbol id="redo" viewBox="0 0 20 20"><path d="M13 5l3 3-3 3M16 8H9a4 4 0 0 0 0 8h3"/></symbol>
+<symbol id="eye" viewBox="0 0 20 20"><path d="M2 10s3-5.5 8-5.5S18 10 18 10s-3 5.5-8 5.5S2 10 2 10z"/><circle cx="10" cy="10" r="2.2"/></symbol>
+<symbol id="panel" viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="12" rx="2"/><path d="M12 4v12"/></symbol>
+<symbol id="search" viewBox="0 0 20 20"><circle cx="9" cy="9" r="5"/><path d="M13 13l4 4"/></symbol>
+<symbol id="bold" viewBox="0 0 20 20"><path d="M6 4h5a3 3 0 0 1 0 6H6zM6 10h6a3 3 0 0 1 0 6H6z"/></symbol>
+<symbol id="italic" viewBox="0 0 20 20"><path d="M8 4h6M6 16h6M12 4l-4 12"/></symbol>
+<symbol id="link" viewBox="0 0 20 20"><path d="M8.5 11.5a3 3 0 0 0 4.2 0l2.3-2.3a3 3 0 0 0-4.2-4.2l-.8.8M11.5 8.5a3 3 0 0 0-4.2 0L5 10.8a3 3 0 0 0 4.2 4.2l.8-.8"/></symbol>
+<symbol id="highlight" viewBox="0 0 20 20"><path d="M7 13l6-6 2 2-6 6H7zM4 17h12"/></symbol>
+<symbol id="color" viewBox="0 0 20 20"><path d="M5 15l5-11 5 11M7 11h6"/></symbol>
+<symbol id="heading" viewBox="0 0 20 20"><path d="M5 4v12M15 4v12M5 10h10"/></symbol>
+<symbol id="paragraph" viewBox="0 0 20 20"><path d="M4 5h12M4 9h12M4 13h8"/></symbol>
+<symbol id="image" viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="12" rx="2"/><circle cx="7.5" cy="8.5" r="1.4"/><path d="M3 14l4-3.5 3 2.5 3-3 4 3.5"/></symbol>
+<symbol id="imgtext" viewBox="0 0 20 20"><rect x="3" y="4" width="7" height="12" rx="1.5"/><path d="M13 6h4M13 10h4M13 14h4"/></symbol>
+<symbol id="video" viewBox="0 0 20 20"><rect x="3" y="5" width="14" height="10" rx="2"/><path d="M9 8.2v3.6l3-1.8z"/></symbol>
+<symbol id="alert" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><path d="M10 9v4.5M10 6.6v.1"/></symbol>
+<symbol id="list" viewBox="0 0 20 20"><g fill="currentColor" stroke="none"><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="10" r="1"/><circle cx="4.5" cy="14" r="1"/></g><path d="M8 6h8M8 10h8M8 14h8"/></symbol>
+<symbol id="cards" viewBox="0 0 20 20"><rect x="3" y="5" width="6" height="10" rx="1.5"/><rect x="11" y="5" width="6" height="10" rx="1.5"/></symbol>
+<symbol id="accordion" viewBox="0 0 20 20"><rect x="3" y="3.5" width="14" height="4" rx="1.2"/><path d="M3 11h14M3 15h14"/></symbol>
+<symbol id="flash" viewBox="0 0 20 20"><rect x="3" y="8" width="11" height="8" rx="1.5"/><path d="M6 8V6.5A1.5 1.5 0 0 1 7.5 5h8A1.5 1.5 0 0 1 17 6.5v6a1.5 1.5 0 0 1-1.5 1.5H14"/></symbol>
+<symbol id="quiz" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><path d="M7 10.2l2.2 2.2L13.2 8"/></symbol>
+<symbol id="divider" viewBox="0 0 20 20"><path d="M3 10h3M8.5 10h3M14 10h3"/></symbol>
+<symbol id="check" viewBox="0 0 20 20"><path d="M5 10.5l3.2 3.2L15 6.5"/></symbol>
+<symbol id="file" viewBox="0 0 20 20"><path d="M6 3h5l4 4v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 3v4h4"/></symbol>
+<symbol id="book" viewBox="0 0 20 20"><path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H16v12H5.5A1.5 1.5 0 0 0 4 16.5zM4 16.5A1.5 1.5 0 0 0 5.5 18H16v-3"/></symbol>
+<symbol id="more" viewBox="0 0 20 20"><g fill="currentColor" stroke="none"><circle cx="4.5" cy="10" r="1.3"/><circle cx="10" cy="10" r="1.3"/><circle cx="15.5" cy="10" r="1.3"/></g></symbol>
+<symbol id="close" viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></symbol>
+<symbol id="swap" viewBox="0 0 20 20"><path d="M4 7h11l-3-3M16 13H5l3 3"/></symbol>
+<symbol id="palette" viewBox="0 0 20 20"><path d="M10 3a7 7 0 1 0 0 14c1.2 0 1.6-.8 1.2-1.6-.5-1 .1-2 1.2-2H14a3 3 0 0 0 3-3A7 7 0 0 0 10 3z"/><circle cx="6.8" cy="9.5" r=".8"/><circle cx="10" cy="6.6" r=".8"/><circle cx="13.2" cy="9" r=".8"/></symbol>
+<symbol id="marchio" viewBox="0 0 24 24"><path d="M5 3h10l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" fill="#1F5A4C"/><path d="M15 3v4a1 1 0 0 0 1 1h4z" fill="#EEE9DF" opacity=".55"/><path d="M8 13h8M8 16.5h5" stroke="#FFFEFB" stroke-width="1.6" stroke-linecap="round" fill="none"/></symbol>
+</defs></svg>
+<div class="app">
+<header class="barra">
+  <div class="marchio"><svg class="i " aria-hidden="true"><use href="#marchio"/></svg><span>ScormCraft</span></div>
+  <nav class="briciole" aria-label="Posizione"><span>Sicurezza sul lavoro</span><span class="sep">/</span><span>Verifica</span><span class="sep">/</span><b>Verifica finale</b></nav>
+  <span class="stato-salvataggio">Salvato</span>
+  <span class="spazio"></span>
+  <button class="btn-icona" title="Annulla (Ctrl+Z)"  aria-label="Annulla"><svg class="i " aria-hidden="true"><use href="#undo"/></svg></button>
+  <button class="btn-icona" title="Ripristina (Ctrl+Maiusc+Z)" disabled aria-label="Ripristina"><svg class="i " aria-hidden="true"><use href="#redo"/></svg></button>
+  <span class="sep-v"></span>
+  <button class="btn fantasma"><svg class="i s" aria-hidden="true"><use href="#palette"/></svg>Tema</button>
+  <button class="btn"><svg class="i s" aria-hidden="true"><use href="#eye"/></svg>Anteprima</button>
+  <button class="btn-icona attivo" title="Nascondi proprietà" aria-label="Nascondi il pannello proprietà" aria-expanded="true"><svg class="i " aria-hidden="true"><use href="#panel"/></svg></button>
+</header>
+<aside class="indice" aria-label="Indice del corso">
+  <div class="corso"><small>Corso</small><strong>Sicurezza sul lavoro: nozioni di base</strong></div>
+  <div><div class="capitolo"><div class="nome"><svg class="i " aria-hidden="true"><use href="#chev-down"/></svg>1 · Prima di iniziare</div><ul class="lezioni"><li><svg class="i " aria-hidden="true"><use href="#file"/></svg><span>Benvenuto al corso</span></li><li><svg class="i " aria-hidden="true"><use href="#file"/></svg><span>Obiettivi del corso</span></li></ul></div><div class="capitolo"><div class="nome"><svg class="i " aria-hidden="true"><use href="#chev-down"/></svg>2 · Riconoscere i rischi</div><ul class="lezioni"><li><svg class="i " aria-hidden="true"><use href="#file"/></svg><span>Rischi in ufficio</span></li><li><svg class="i " aria-hidden="true"><use href="#file"/></svg><span>Casi pratici</span></li></ul></div><div class="capitolo"><div class="nome"><svg class="i " aria-hidden="true"><use href="#chev-down"/></svg>3 · Verifica</div><ul class="lezioni"><li class="corrente"><svg class="i " aria-hidden="true"><use href="#file"/></svg><span>Verifica finale</span><span class="spazio" style="flex:1"></span><svg class="i " aria-hidden="true"><use href="#more"/></svg></li></ul><button class="aggiungi-voce"><svg class="i " aria-hidden="true"><use href="#plus"/></svg>Lezione</button></div></div>
+  <div class="nuovo-cap"><button class="aggiungi-voce"><svg class="i " aria-hidden="true"><use href="#plus"/></svg>Nuovo capitolo</button></div>
+</aside>
+<main class="tavolo"><div class="tavolo-scroll">
+<div class="foglio" style="padding-top:48px">
+  <span class="sopra-titolo">Capitolo 3 · Lezione 1</span>
+  <div class="blocco"><h1 class="t-titolo">Verifica finale</h1></div>
+  <div class="blocco"><p class="t-testo">Rispondi con calma. Puoi riprovare quante volte vuoi: conta quello che impari, non il punteggio.</p></div>
+  <div class="tra visibile"><button class="piu" aria-label="Inserisci un blocco qui"><svg class="i " aria-hidden="true"><use href="#plus"/></svg></button></div>
+  <div class="blocco selezionato" style="margin-top:14px">
+    <div class="barra-blocco" role="toolbar" aria-label="Azioni del blocco">
+  <button class="tipo" title="Trasforma in un altro tipo"><svg class="i s" aria-hidden="true"><use href="#quiz"/></svg>Quiz<svg class="i s" aria-hidden="true"><use href="#chev-down"/></svg></button>
+  <span class="sep-v"></span>
+  <button class="btn-icona" title="Sposta su (Alt+↑)" aria-label="Sposta su"><svg class="i s" aria-hidden="true"><use href="#up"/></svg></button>
+  <button class="btn-icona" title="Sposta giù (Alt+↓)" aria-label="Sposta giù"><svg class="i s" aria-hidden="true"><use href="#down"/></svg></button>
+  <button class="btn-icona" title="Duplica (Ctrl+D)" aria-label="Duplica"><svg class="i s" aria-hidden="true"><use href="#copy"/></svg></button>
+  <span class="sep-v"></span>
+  <button class="btn-icona elimina" title="Elimina (Canc)" aria-label="Elimina"><svg class="i s" aria-hidden="true"><use href="#trash"/></svg></button>
+</div>
+    <div class="margine"><button class="btn-icona" aria-label="Aggiungi blocco sotto"><svg class="i " aria-hidden="true"><use href="#plus"/></svg></button><button class="btn-icona trascina" aria-label="Trascina per spostare"><svg class="i " aria-hidden="true"><use href="#grip"/></svg></button></div>
+    <div class="dentro quiz">
+      <span class="tag"><svg class="i s" aria-hidden="true"><use href="#quiz"/></svg>Quiz · una sola risposta giusta</span>
+      <h2 class="domanda">Cosa fai quando trovi un cavo che attraversa il corridoio?</h2>
+      <div class="risposte" role="radiogroup" aria-label="Risposte">
+        <div class="risposta corretta"><span class="trascina" aria-label="Trascina per riordinare"><svg class="i s" aria-hidden="true"><use href="#grip"/></svg></span><button class="radio" role="radio" aria-checked="true" aria-label="Segna come risposta corretta"><svg class="i " aria-hidden="true"><use href="#check"/></svg></button><span class="testo">Lo fisso al muro o lo copro con una canalina, poi avviso il responsabile</span><span class="etichetta-ok">Corretta</span><div class="azioni"><button class="btn-icona" aria-label="Sposta su" title="Sposta su"><svg class="i s" aria-hidden="true"><use href="#up"/></svg></button><button class="btn-icona" aria-label="Sposta giù" title="Sposta giù"><svg class="i s" aria-hidden="true"><use href="#down"/></svg></button><button class="btn-icona elimina" aria-label="Elimina risposta" title="Elimina risposta"><svg class="i s" aria-hidden="true"><use href="#trash"/></svg></button></div></div>
+        <div class="risposta hover"><span class="trascina" aria-label="Trascina per riordinare"><svg class="i s" aria-hidden="true"><use href="#grip"/></svg></span><button class="radio" role="radio" aria-checked="false" aria-label="Segna come risposta corretta"></button><span class="testo">Lo lascio dov’è: tanto si vede bene</span><div class="azioni"><button class="btn-icona" aria-label="Sposta su" title="Sposta su"><svg class="i s" aria-hidden="true"><use href="#up"/></svg></button><button class="btn-icona" aria-label="Sposta giù" title="Sposta giù"><svg class="i s" aria-hidden="true"><use href="#down"/></svg></button><button class="btn-icona elimina" aria-label="Elimina risposta" title="Elimina risposta"><svg class="i s" aria-hidden="true"><use href="#trash"/></svg></button></div></div>
+        <div class="risposta focus"><span class="trascina" aria-label="Trascina per riordinare"><svg class="i s" aria-hidden="true"><use href="#grip"/></svg></span><button class="radio" role="radio" aria-checked="false" aria-label="Segna come risposta corretta"></button><span class="testo">Aspetto la fine del turno e poi ne parlo<span class="caret"></span></span><div class="azioni"><button class="btn-icona" aria-label="Sposta su" title="Sposta su"><svg class="i s" aria-hidden="true"><use href="#up"/></svg></button><button class="btn-icona" aria-label="Sposta giù" title="Sposta giù"><svg class="i s" aria-hidden="true"><use href="#down"/></svg></button><button class="btn-icona elimina" aria-label="Elimina risposta" title="Elimina risposta"><svg class="i s" aria-hidden="true"><use href="#trash"/></svg></button></div></div>
+        <button class="nuova-risposta"><svg class="i s" aria-hidden="true"><use href="#plus"/></svg>Aggiungi una risposta<kbd>Invio</kbd></button>
+      </div>
+      <div class="spiegazione">
+        <label class="etichetta">Spiegazione dopo la risposta (facoltativa)</label>
+        <div class="campo area">I cavi liberi sul pavimento sono tra le cause più comuni di inciampo. Una canalina li tiene fuori dal passaggio.</div>
+      </div>
+    </div>
+  </div>
+</div>
+</div></main>
+<aside class="pannello" aria-label="Proprietà del blocco">
+  <div class="pannello-testa"><span class="icona-tipo"><svg class="i s" aria-hidden="true"><use href="#quiz"/></svg></span><h2>Quiz<small>Risposta singola</small></h2><button class="btn-icona" aria-label="Chiudi il pannello"><svg class="i " aria-hidden="true"><use href="#chev-right"/></svg></button></div>
+  <div class="pannello-corpo">
+<div class="gruppo"><h3>Comportamento</h3>
+  <div class="riga-opz"><div>Mescola le risposte<small>Ogni persona le vede in ordine diverso</small></div><button class="interr on" role="switch" aria-checked="true" aria-label="Mescola le risposte"></button></div>
+  <div class="riga-opz"><div>Permetti di riprovare</div><button class="interr on" role="switch" aria-checked="true" aria-label="Permetti di riprovare"></button></div>
+  <div class="riga-opz"><div>Conta per il punteggio</div><button class="interr on" role="switch" aria-checked="true" aria-label="Conta per il punteggio"></button></div>
+</div>
+<div class="gruppo"><h3>Messaggi</h3>
+  <label class="etichetta">Se la risposta è giusta</label>
+  <div class="campo area">Esatto. Hai scelto la soluzione più sicura.</div>
+  <label class="etichetta">Se la risposta è sbagliata</label>
+  <div class="campo area">Non è questa. Rileggi la spiegazione e riprova.</div>
+</div>
+<div class="gruppo"><h3>Trasforma in</h3><div class="trasforma"><button class="chip"><svg class="i s" aria-hidden="true"><use href="#list"/></svg>Elenco</button><button class="chip"><svg class="i s" aria-hidden="true"><use href="#accordion"/></svg>Fisarmonica</button><button class="chip"><svg class="i s" aria-hidden="true"><use href="#flash"/></svg>Flashcard</button></div>
+  <p class="nota">Domanda e risposte restano: cambia solo come si presentano.</p></div>
+</div>
+</aside>
+</div>
+</body>
+</html>

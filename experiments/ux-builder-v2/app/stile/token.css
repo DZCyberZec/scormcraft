@@ -1,0 +1,46 @@
+/* Design token. Due famiglie:
+   1) interfaccia del builder (palette "Carta": un solo accento, verde abete) - fissa, non dipende dal corso;
+   2) tema del CORSO: variabili --tema-* prodotte da temaToCssVars() del nucleo e scritte da JS sugli elementi `.foglio`.
+      I valori qui sotto sono solo di riserva (tema "Oceano") se JS non le ha ancora applicate. */
+:root {
+  /* colore interfaccia (rapporti WCAG calcolati in direzioni/a-carta/STILE.md) */
+  --fondo: #EEE9DF;          /* scrivania, barra alta, indice */
+  --foglio: #FFFEFB;         /* pannelli, controlli */
+  --incavo: #F6F2EA;         /* hover, superfici incavate */
+  --inchiostro: #24211C;
+  --inchiostro-2: #5A5448;
+  --inchiostro-3: #6F6859;   /* segnaposto, aiuti */
+  --linea: #DED7C8;          /* solo filetti decorativi */
+  --bordo: #878069;          /* bordo di controlli (3:1) */
+  --abete: #1F5A4C;          /* unico accento */
+  --abete-tinta: #E3EFEA;
+  --abete-scuro: #164236;
+  --terracotta: #A84A22;     /* elimina, errore */
+  --terracotta-tinta: #F8E8DF;
+  --evidenziatore: #F6EBCB;
+  /* tipografia interfaccia */
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* spazio (base 4) */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 64px;
+  /* raggi */
+  --r-s: 4px; --r-m: 6px; --r-l: 10px; --r-pill: 999px;
+  /* ombre: solo per cio che galleggia */
+  --ombra-foglio: 0 1px 0 rgba(36,33,28,.04), 0 8px 28px -12px rgba(60,48,28,.22);
+  --ombra-fluttuante: 0 1px 2px rgba(36,33,28,.10), 0 10px 30px -8px rgba(36,33,28,.28);
+  /* misure */
+  --bersaglio: 40px;         /* minimo per ogni controllo cliccabile */
+  --barra-alta: 56px;
+  --indice-larghezza: 264px;
+  --pannello-larghezza: 304px;
+  --durata: 120ms;
+
+  /* riserva del tema del corso (sovrascritte da JS) */
+  --tema-primario: #1d4ed8; --tema-sfondo: #ffffff; --tema-testo: #0f172a; --tema-accento: #0e7490;
+  --tema-superficie: #f3f4f6; --tema-bordo: #cfd3d9; --tema-testo-attenuato: #475569; --tema-su-primario: #ffffff;
+  --tema-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --tema-font-base: 17px; --tema-font-piccolo: 13.6px; --tema-font-h3: 21px; --tema-font-h2: 26px; --tema-font-h1: 33px;
+  --tema-interlinea: 1.6; --tema-spazio-blocchi: 20px; --tema-spazio-interno: 16px; --tema-spazio-sezione: 40px;
+  --tema-pulsante-raggio: 8px; --tema-pulsante-sfondo: #1d4ed8; --tema-pulsante-testo: #ffffff; --tema-pulsante-bordo: #1d4ed8;
+  --tema-durata: 200ms; --tema-immagine-raggio: 12px; --tema-immagine-ombra: 0 2px 8px rgba(15,23,42,.12); --tema-immagine-proporzione: 16 / 9;
+}
