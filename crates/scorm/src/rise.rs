@@ -15,7 +15,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use base64::{engine::general_purpose::STANDARD, Engine};
 use regex::Regex;
-use scraper::Html;
+use scraper::{ElementRef, Html, Node};
 use serde_json::{json, Value};
 
 use crate::archive::Package;
@@ -71,14 +71,102 @@ fn arr<'v>(v: &'v Value, key: &str) -> &'v [Value] {
     v[key].as_array().map_or(&[], Vec::as_slice)
 }
 
+/// Elements whose end starts a new line of text, so neighbouring words do not run together.
+const BLOCK_TAGS: [&str; 22] =
+    ["p", "div", "li", "ul", "ol", "br", "h1", "h2", "h3", "h4", "h5", "h6", "tr", "td", "th", "table", "blockquote", "section", "article", "pre", "dt", "dd"];
+
+fn text_of(el: ElementRef, out: &mut String) {
+    for child in el.children() {
+        match child.value() {
+            Node::Text(t) => out.push_str(t),
+            Node::Element(e) if !matches!(e.name(), "script" | "style") => {
+                let block = BLOCK_TAGS.contains(&e.name());
+                if block {
+                    out.push('\n');
+                }
+                if let Some(c) = ElementRef::wrap(child) {
+                    text_of(c, out);
+                }
+                if block {
+                    out.push('\n');
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// The text of some HTML, a line per block.
+fn lines_of(html: &str) -> Vec<String> {
+    if scormcraft_core::html_nests_too_deeply(html) {
+        return Vec::new();
+    }
+    let mut text = String::new();
+    text_of(Html::parse_fragment(html).root_element(), &mut text);
+    text.lines().map(|l| l.split_whitespace().collect::<Vec<_>>().join(" ")).filter(|l| !l.is_empty()).collect()
+}
+
 /// The text of some HTML, on one line.
 fn plain(html: &str) -> String {
-    if scormcraft_core::html_nests_too_deeply(html) {
-        return String::new();
-    }
-    let text: String = Html::parse_fragment(html).root_element().text().collect();
-    text.split_whitespace().collect::<Vec<_>>().join(" ")
+    lines_of(html).join(" ")
 }
+
+/// Wording of a note in the course language: Italian for `it`, English otherwise.
+fn say(locale: &str, it: String, en: String) -> String {
+    if model::is_italian(locale) { it } else { en }
+}
+
+/// `1 slide`, `3 slides`: the count with its word, `it` and `en` giving (one, many).
+fn count(locale: &str, n: usize, it: (&str, &str), en: (&str, &str)) -> String {
+    let (one, many) = if model::is_italian(locale) { it } else { en };
+    format!("{n} {}", if n == 1 { one } else { many })
+}
+
+const SLIDES: ((&str, &str), (&str, &str)) = (("slide", "slide"), ("slide", "slides"));
+const SCENES: ((&str, &str), (&str, &str)) = (("scena", "scene"), ("scene", "scenes"));
+const TEXT_BLOCKS: ((&str, &str), (&str, &str)) = (("blocco di testo", "blocchi di testo"), ("text block", "text blocks"));
+
+/// Keys that hold visible text in the items of blocks `item` does not know, in reading order.
+const TEXT_KEYS: [&str; 20] = [
+    "heading", "title", "label", "front", "text", "content", "subtitle", "paragraph", "quote", "description", "caption", "author", "answer", "back", "rows", "cells", "columns", "steps", "cards", "sections",
+];
+/// What `item` reads itself; the rest of [`TEXT_KEYS`] is read generically.
+const ITEM_KEYS: [&str; 7] = ["heading", "title", "paragraph", "quote", "description", "caption", "author"];
+
+/// HTML of all the visible text under `v`, in reading order: strings, table rows (cells joined by " | ")
+/// and links. Only the keys of [`TEXT_KEYS`] are followed, so ids, styles and media keys stay out.
+fn gather(v: &Value, keys: &[&str], depth: usize, out: &mut String) {
+    if depth > 6 {
+        return;
+    }
+    match v {
+        Value::String(t) if !plain(t).is_empty() => out.push_str(&if t.contains('<') { t.clone() } else { format!("<p>{t}</p>") }),
+        Value::Array(a) => {
+            let cells: Vec<String> = a.iter().filter_map(Value::as_str).map(plain).filter(|c| !c.is_empty()).collect();
+            if a.len() > 1 && cells.len() == a.len() {
+                out.push_str(&format!("<p>{}</p>", model::escape(&cells.join(" | "))));
+            } else {
+                a.iter().for_each(|x| gather(x, &TEXT_KEYS, depth + 1, out));
+            }
+        }
+        Value::Object(o) => {
+            let url = ["url", "href", "link"].iter().filter_map(|k| o.get(*k)).filter_map(Value::as_str).map(str::trim).find(|u| html::is_safe_link(u));
+            // The link's words are the object's own label, read once.
+            let label = url.and_then(|_| ["label", "title", "text", "heading"].into_iter().filter(|k| keys.contains(k)).find(|k| o.get(*k).and_then(Value::as_str).is_some_and(|t| !plain(t).is_empty())));
+            for k in keys.iter().filter(|k| Some(**k) != label) {
+                if let Some(x) = o.get(*k) {
+                    gather(x, &TEXT_KEYS, depth + 1, out);
+                }
+            }
+            if let Some(u) = url {
+                let words = label.map_or_else(|| u.to_owned(), |k| plain(s(v, k)));
+                out.push_str(&format!("<p><a href=\"{}\">{}</a></p>", model::escape(u).replace('"', "&quot;"), model::escape(&words)));
+            }
+        }
+        _ => {}
+    }
+}
+
 
 /// Sentences of `text`, escaped, grouped into `<p>` blocks of at most [`MAX_PARA_CHARS`] characters.
 fn paragraphs(text: &str) -> Vec<String> {
@@ -135,24 +223,27 @@ pub(crate) fn build(pkg: &Package, path: &str, data: &Value, manifest: Option<Ma
         work_said: false,
     };
     if manifest.language.is_none() {
-        cx.notes.push("Language not detected: set it in the course settings.".into());
+        cx.notes.push(say(&cx.locale, "Lingua non rilevata: impostala nelle impostazioni del corso.".into(), "Language not detected: set it in the course settings.".into()));
     }
     let course_title = plain(s(course, "title"));
+    let loc = cx.locale.clone();
     let mut scenes = Vec::new();
     let mut total = 0;
     for lesson in arr(course, "lessons") {
         if scenes.len() >= build::MAX_SCENES || total >= build::MAX_IMPORT_SLIDES {
-            cx.notes.push(format!("Import stopped at {} scenes and {total} slides; the remaining lessons were left out.", scenes.len()));
+            let (sc, sl) = (count(&loc, scenes.len(), SCENES.0, SCENES.1), count(&loc, total, SLIDES.0, SLIDES.1));
+            cx.notes.push(say(&loc, format!("Import interrotto a {sc} e {sl}: le lezioni restanti sono state escluse."), format!("Import stopped at {sc} and {sl}; the remaining lessons were left out.")));
             break;
         }
         let lesson_title = plain(s(lesson, "title"));
         if s(lesson, "type") != "blocks" {
             if !arr(lesson, "items").is_empty() {
-                cx.notes.push(format!("Rise lesson \"{}\" is a {} lesson, which is not supported, and was left out.", model::clip(&lesson_title, 60), s(lesson, "type")));
+                let (name, ty) = (model::clip(&lesson_title, 60), s(lesson, "type"));
+                cx.notes.push(say(&loc, format!("La lezione Rise \"{name}\" è di tipo {ty}, non supportato, ed è stata esclusa."), format!("Rise lesson \"{name}\" is a {ty} lesson, which is not supported, and was left out.")));
             }
             continue;
         }
-        let mut b = Lesson { cx: &mut cx, from: path, title: lesson_title.clone(), slides: Vec::new(), cur: Vec::new(), cur_title: None, unmapped: BTreeMap::new(), n: 0, block_no: 0 };
+        let mut b = Lesson { cx: &mut cx, from: path, title: lesson_title.clone(), slides: Vec::new(), cur: Vec::new(), cur_title: None, title_center: false, extra: false, unmapped: BTreeMap::new(), n: 0, block_no: 0 };
         for block in arr(lesson, "items") {
             if total + b.slides.len() >= build::MAX_IMPORT_SLIDES {
                 break;
@@ -167,9 +258,21 @@ pub(crate) fn build(pkg: &Package, path: &str, data: &Value, manifest: Option<Ma
         for (kind, (count, kept)) in unmapped {
             let lesson = model::clip(&lesson_title, 60);
             cx.notes.push(match kept {
-                true if kind.starts_with("interactive/") => format!("Rise block \"{kind}\" (x{count}) in \"{lesson}\" was kept as titled sections: all its text is there, without the interaction."),
-                true => format!("Rise block \"{kind}\" (x{count}) in \"{lesson}\" has no native equivalent; its text and media were kept as plain content."),
-                false => format!("Rise block \"{kind}\" (x{count}) in \"{lesson}\" has no native equivalent; it was left out."),
+                true if kind.starts_with("interactive/") => say(
+                    &loc,
+                    format!("Il blocco Rise \"{kind}\" (x{count}) in \"{lesson}\" è stato mantenuto come sezioni con titolo: c'è tutto il testo, senza l'interazione."),
+                    format!("Rise block \"{kind}\" (x{count}) in \"{lesson}\" was kept as titled sections: all its text is there, without the interaction."),
+                ),
+                true => say(
+                    &loc,
+                    format!("Il blocco Rise \"{kind}\" (x{count}) in \"{lesson}\" non ha un equivalente nativo: testo e contenuti multimediali sono stati mantenuti come contenuto semplice (l'aspetto è semplificato)."),
+                    format!("Rise block \"{kind}\" (x{count}) in \"{lesson}\" has no native equivalent; its text and media were kept as plain content (the layout is simplified)."),
+                ),
+                false => say(
+                    &loc,
+                    format!("Il blocco Rise \"{kind}\" (x{count}) in \"{lesson}\" non ha un equivalente nativo ed è stato escluso."),
+                    format!("Rise block \"{kind}\" (x{count}) in \"{lesson}\" has no native equivalent; it was left out."),
+                ),
             });
         }
         build::push_scene(&mut cx.notes, &mut scenes, &lesson_title, slides);
@@ -178,10 +281,12 @@ pub(crate) fn build(pkg: &Package, path: &str, data: &Value, manifest: Option<Ma
         return Err(ImportError::Empty);
     }
     let look = Look::read(&mut cx, path, data);
-    cx.notes.push(
+    cx.notes.push(say(
+        &loc,
+        "Le lezioni Rise scorrono in verticale; qui ogni lezione è un insieme di slide fisse tagliate ai divisori \"continua\", quindi il ritmo della pagina cambia. Animazioni e sfondi dei blocchi non sono riprodotti.".into(),
         "Rise lessons scroll vertically; here each lesson is a set of fixed slides cut at the \"continue\" dividers, so the page rhythm differs. Block animations and per-block backgrounds are not reproduced.".into(),
-    );
-    let description = Some(plain(s(course, "description")));
+    ));
+    let description = Some(lines_of(s(course, "description")).join("\n"));
     let mut course = model::course(model::Draft { title: course_title.clone(), description, locale: cx.locale.clone(), scenes, pools: Vec::new(), pass_percent: None, has_quiz: cx.has_quiz });
     look.apply(&mut cx, &mut course, &course_title);
     rules(data, &cx.locale, &mut course, &mut cx.notes);
@@ -196,9 +301,13 @@ fn rules(data: &Value, locale: &str, course: &mut Value, notes: &mut Vec<String>
         "restricted" => true,
         "free" => false,
         other => {
-            notes.push(format!("Rise navigation mode \"{other}\" is not known: the course stays linear, one slide after the other, without gates on video or quizzes."));
+            notes.push(say(
+                locale,
+                format!("La modalità di navigazione Rise \"{other}\" non è nota: il corso resta lineare, una slide dopo l'altra, senza blocchi su video o quiz."),
+                format!("Rise navigation mode \"{other}\" is not known: the course stays linear, one slide after the other, without gates on video or quizzes."),
+            ));
             course["navigation"] = json!({ "mode": "linear", "allowSkip": false });
-            return completion(data, course, notes);
+            return completion(data, locale, course, notes);
         }
     };
     course["navigation"] = json!({ "mode": if gated { "linear" } else { "free" }, "allowSkip": !gated });
@@ -241,30 +350,49 @@ fn rules(data: &Value, locale: &str, course: &mut Value, notes: &mut Vec<String>
         let gates = vars.len();
         if has_video {
             course["navigation"]["videoGuard"] = json!("mobile");
-            notes.push("Video guard on phones and tablets: Next waits for the full video length, even if the video is sped up.".into());
+            notes.push(say(
+                locale,
+                "Protezione video su telefoni e tablet: Avanti attende la durata completa del video, anche se è accelerato.".into(),
+                "Video guard on phones and tablets: Next waits for the full video length, even if the video is sped up.".into(),
+            ));
         }
         course["variables"] = json!(vars);
-        notes.push(format!(
-            "Rise \"restricted\" navigation became linear navigation without skipping. {gates} slides with a video, audio or quiz keep Next locked until the media has ended or the question is answered correctly (unlimited attempts), as Rise does; once done they stay open. The \"continue\" dividers only cut slides, they do not block."
+        let n = count(locale, gates, SLIDES.0, SLIDES.1);
+        notes.push(say(
+            locale,
+            format!("La navigazione Rise \"restricted\" è diventata lineare senza salti. Su {n} con video, audio o quiz, Avanti resta bloccato finché il contenuto non è finito o la domanda non ha risposta corretta (tentativi illimitati), come in Rise; una volta fatto, restano aperte. I divisori \"continua\" tagliano soltanto le slide, non bloccano."),
+            format!("Rise \"restricted\" navigation became linear navigation without skipping. Next is locked on {n} with a video, audio or quiz until the media has ended or the question is answered correctly (unlimited attempts), as Rise does; once done, a slide stays open. The \"continue\" dividers only cut slides, they do not block."),
         ));
     } else {
-        notes.push("Rise navigation is free: the learner can go to any slide.".into());
+        notes.push(say(locale, "La navigazione Rise è libera: l'utente può andare a qualsiasi slide.".into(), "Rise navigation is free: the learner can go to any slide.".into()));
     }
-    completion(data, course, notes);
+    completion(data, locale, course, notes);
 }
 
 /// The Rise completion percentage and scoring, as far as SCORMCraft has an equivalent.
-fn completion(data: &Value, course: &mut Value, notes: &mut Vec<String>) {
+fn completion(data: &Value, locale: &str, course: &mut Value, notes: &mut Vec<String>) {
     match data["course"]["exportSettings"]["completionPercentage"].as_f64() {
         Some(p) if p >= 100.0 => course["completion"] = json!({ "courseRules": [{ "type": "allSlides" }], "logicOperator": "all" }),
         Some(p) => {
             course["completion"] = json!({ "courseRules": [{ "type": "percentViewed", "minimum": p.max(0.0) }], "logicOperator": "all" });
-            notes.push(format!("Rise completes the course at {p}%: the course completes when {p}% of the slides were viewed."));
+            notes.push(say(
+                locale,
+                format!("Rise completa il corso al {p}%: il corso si completa quando è stato visto il {p}% delle slide."),
+                format!("Rise completes the course at {p}%: the course completes when {p}% of the slides were viewed."),
+            ));
         }
-        None => notes.push("Rise completion percentage not found: the course completes when all slides were viewed.".into()),
+        None => notes.push(say(
+            locale,
+            "Percentuale di completamento Rise non trovata: il corso si completa quando tutte le slide sono state viste.".into(),
+            "Rise completion percentage not found: the course completes when all slides were viewed.".into(),
+        )),
     }
     // shortcut: Rise knowledge checks carry no pass mark in the export, so the default passing score stays.
-    notes.push("Rise has no pass mark in its export: SCORMCraft's default passing score (80%) applies, and the Rise reporting option is not reproduced.".into());
+    notes.push(say(
+        locale,
+        "L'esportazione Rise non ha un punteggio minimo: vale quello predefinito di SCORMCraft (80%) e l'opzione di tracciamento di Rise non è riprodotta.".into(),
+        "Rise has no pass mark in its export: SCORMCraft's default passing score (80%) applies, and the Rise reporting option is not reproduced.".into(),
+    ));
 }
 
 /// The Rise course's look: colour, fonts, cover and logo.
@@ -307,13 +435,13 @@ impl Look {
                 got = true;
             }
             if !got {
-                cx.notes.push(format!("Font {name} not available in the package, used Inter."));
+                cx.notes.push(say(&cx.locale, format!("Il font {name} non è nel pacchetto: usato Inter."), format!("Font {name} not available in the package, used Inter.")));
             }
             if got { name.to_owned() } else { "Inter".to_owned() }
         };
         let heading = face(cx, s(course, "headingTypeface"));
         let body = if s(course, "bodyTypeface") == s(course, "headingTypeface") { heading.clone() } else { face(cx, s(course, "bodyTypeface")) };
-        let mut lesson = Lesson { cx, from, title: String::new(), slides: Vec::new(), cur: Vec::new(), cur_title: None, unmapped: BTreeMap::new(), n: 0, block_no: 0 };
+        let mut lesson = Lesson { cx, from, title: String::new(), slides: Vec::new(), cur: Vec::new(), cur_title: None, title_center: false, extra: false, unmapped: BTreeMap::new(), n: 0, block_no: 0 };
         let hide_cover = theme["hideCoverPage"].as_bool().unwrap_or(false);
         let cover_img = &course["coverImage"]["media"]["image"];
         let cover = (!hide_cover && cover_img.is_object()).then(|| lesson.asset(image_key(cover_img), "Cover image", Kind::Image)).flatten();
@@ -403,12 +531,17 @@ impl Look {
         if let Some(first) = course["scenes"][0]["slides"].as_array_mut() {
             if first.len() >= scormcraft_core::limits::MAX_ITEMS {
                 first.pop();
-                cx.notes.push(format!("The first scene's last slide was left out to make room for the cover slide (at most {} slides a scene).", scormcraft_core::limits::MAX_ITEMS));
+                let max = scormcraft_core::limits::MAX_ITEMS;
+                cx.notes.push(say(
+                    &locale,
+                    format!("L'ultima slide della prima scena è stata esclusa per far posto alla slide di copertina (al massimo {max} slide per scena)."),
+                    format!("The first scene's last slide was left out to make room for the cover slide (at most {max} slides a scene)."),
+                ));
             }
             first.insert(0, slide);
         }
         if self.cover.is_none() {
-            cx.notes.push("The course has no cover picture: the cover slide is the plain main colour.".into());
+            cx.notes.push(say(&locale, "Il corso non ha un'immagine di copertina: la slide di copertina è a tinta unita.".into(), "The course has no cover picture: the cover slide is the plain main colour.".into()));
         }
     }
 }
@@ -428,6 +561,10 @@ struct Lesson<'c, 'a> {
     slides: Vec<Value>,
     cur: Vec<Piece>,
     cur_title: Option<String>,
+    /// The pending title was centred in Rise.
+    title_center: bool,
+    /// Text was read from keys `item` does not know, for the block being read.
+    extra: bool,
     /// Rise block kind to how many were seen and whether anything was kept.
     unmapped: BTreeMap<String, (usize, bool)>,
     /// Content slides closed so far, for their names.
@@ -445,7 +582,13 @@ impl Lesson<'_, '_> {
         self.n += 1;
         let name = self.cur_title.take().unwrap_or_else(|| if self.n == 1 { self.title.clone() } else { format!("{} {}", self.title, self.n) });
         let pieces = std::mem::take(&mut self.cur);
-        self.slides.extend(html::layout(&self.cx.locale, &name, pieces));
+        // A slide that is only a title (a closing heading) is centred too.
+        let center = std::mem::take(&mut self.title_center) || pieces.is_empty();
+        let mut slides = html::layout(&self.cx.locale, &name, pieces);
+        if center {
+            slides.iter_mut().for_each(|s| s["blocks"][0]["style"]["textAlign"] = "center".into());
+        }
+        self.slides.extend(slides);
     }
 
     fn text(&mut self, html: &str) -> bool {
@@ -463,7 +606,13 @@ impl Lesson<'_, '_> {
     }
 
     fn note_split(&mut self, parts: usize) {
-        self.cx.notes.push(format!("Rise lesson \"{}\", block {}: a long text was split into {parts} text blocks.", model::clip(&self.title, 60), self.block_no));
+        let (lesson, no, loc) = (model::clip(&self.title, 60), self.block_no, self.cx.locale.clone());
+        let n = count(&loc, parts, TEXT_BLOCKS.0, TEXT_BLOCKS.1);
+        self.cx.notes.push(say(
+            &loc,
+            format!("Lezione Rise \"{lesson}\", blocco {no}: un testo lungo è stato diviso in {n}."),
+            format!("Rise lesson \"{lesson}\", block {no}: a long text was split into {n}."),
+        ));
     }
 
     /// Keep a file of the lesson's `assets/` folder, of the `want` kind; its placeholder.
@@ -476,7 +625,14 @@ impl Lesson<'_, '_> {
             .filter(|p| p.starts_with(&format!("{dir}assets/")) && build::classify_path(p) == want)
             .and_then(|p| self.cx.assets.intern(self.cx.pkg, &p));
         if found.is_none() {
-            self.cx.notes.push(format!("{what} \"{}\" is not in the package and was left out.", model::clip(key, 80)));
+            let (key, loc) = (model::clip(key, 80), self.cx.locale.clone());
+            let noun = match what {
+                "Cover image" => "immagine di copertina",
+                "Image" => "immagine",
+                "Media file" => "file multimediale",
+                other => other,
+            };
+            self.cx.notes.push(say(&loc, format!("Manca nel pacchetto ed è escluso: {noun} \"{key}\"."), format!("{what} \"{key}\" is not in the package and was left out.")));
         }
         found
     }
@@ -510,8 +666,11 @@ impl Lesson<'_, '_> {
         let mut got = false;
         if let Some(h) = ["heading", "title"].iter().map(|k| (*k, s(it, k))).find(|(_, h)| !plain(h).is_empty()) {
             let text = plain(h.1);
-            if promote && self.cur.is_empty() && self.cur_title.is_none() && text.chars().count() <= MAX_TITLE_CHARS {
+            if promote && text.chars().count() <= MAX_TITLE_CHARS && (self.cur_title.is_none() || !self.cur.is_empty()) {
+                // A new title closes the slide before it, so it does not end up in that slide's body.
+                self.flush();
                 self.cur_title = Some(text);
+                self.title_center = html::centered(h.1);
                 got = true;
             } else if h.0 == "title" {
                 got |= self.text(&format!("<p><strong>{}</strong></p>", model::escape(&text)));
@@ -525,6 +684,14 @@ impl Lesson<'_, '_> {
         for key in ["paragraph", "quote", "description", "caption", "author"] {
             got |= self.text(s(it, key));
         }
+        // Whatever else the item shows (labels, flashcard sides, table rows, button links, steps) is kept as text.
+        let mut extra = String::new();
+        let keys: Vec<&str> = TEXT_KEYS.into_iter().filter(|k| !ITEM_KEYS.contains(k)).collect();
+        gather(it, &keys, 0, &mut extra);
+        if !extra.is_empty() && self.text(&extra) {
+            self.extra = true;
+            got = true;
+        }
         if it["media"].is_object() && media_last {
             got |= self.media(&it["media"]);
         }
@@ -534,6 +701,7 @@ impl Lesson<'_, '_> {
     fn block(&mut self, b: &Value) {
         let (ty, variant) = (s(b, "type"), s(b, "variant"));
         let items = arr(b, "items");
+        self.extra = false;
         match (ty, variant) {
             ("divider", "continue") => return self.flush(),
             ("divider", _) => return,
@@ -544,9 +712,8 @@ impl Lesson<'_, '_> {
             let tag = if variant.contains("number") { "ol" } else { "ul" };
             // Each group holds as many lines as one text block fits.
             let mut groups: Vec<(String, usize)> = Vec::new();
-            for t in items.iter().map(|it| plain(s(it, "paragraph"))).filter(|t| !t.is_empty()) {
-                let t = model::clip(&t, 600);
-                let (li, lines) = (format!("<li>{}</li>", model::escape(&t)), t.chars().count().div_ceil(html::CHARS_PER_LINE));
+            let mut cut = false;
+            for (li, lines) in items.iter().flat_map(|it| self.list_item(s(it, "paragraph"), &mut cut)) {
                 match groups.last_mut() {
                     Some((g, l)) if *l + lines <= html::MAX_TEXT_LINES => {
                         g.push_str(&li);
@@ -554,6 +721,14 @@ impl Lesson<'_, '_> {
                     }
                     _ => groups.push((li, lines)),
                 }
+            }
+            if cut {
+                let (lesson, no, loc) = (model::clip(&self.title, 60), self.block_no, self.cx.locale.clone());
+                self.cx.notes.push(say(
+                    &loc,
+                    format!("Lezione Rise \"{lesson}\", blocco {no}: una voce di elenco molto lunga è stata divisa in più voci (la formattazione di quella voce è semplificata)."),
+                    format!("Rise lesson \"{lesson}\", block {no}: a very long list item was split into several items (its formatting is simplified)."),
+                ));
             }
             if groups.len() > 1 {
                 self.note_split(groups.len());
@@ -565,11 +740,29 @@ impl Lesson<'_, '_> {
             let promote = ty == "text" && matches!(variant, "heading" | "subheading" | "heading paragraph");
             items.iter().enumerate().fold(false, |got, (i, it)| self.item(it, promote && i == 0) | got)
         };
-        if !got || !matches!(ty, "text" | "multimedia" | "list" | "quote" | "image") {
+        if !got || self.extra || !matches!(ty, "text" | "multimedia" | "list" | "quote" | "image") {
             let e = self.unmapped.entry(format!("{ty}/{variant}")).or_default();
             e.0 += 1;
             e.1 |= got;
         }
+    }
+
+    /// One entry of a list, as `<li>` HTML with its lines: formatting and links stay, unless the
+    /// entry is too long for one block; then its text alone is cut at sentences into several entries.
+    fn list_item(&mut self, html: &str, cut: &mut bool) -> Vec<(String, usize)> {
+        let text = plain(html);
+        if text.is_empty() {
+            return Vec::new();
+        }
+        let lines = |t: &str| t.chars().count().div_ceil(html::CHARS_PER_LINE);
+        let (pieces, too_long) = html::fragment(self.cx, self.from, html);
+        let inner: String = pieces.iter().filter_map(|p| if let Piece::Text { html, .. } = p { Some(html.as_str()) } else { None }).collect::<Vec<_>>().join("<br>");
+        let inner = inner.replace("</p><p>", "<br>").replace("<p>", "").replace("</p>", "");
+        if !too_long && !inner.is_empty() && text.chars().count() <= MAX_PARA_CHARS && inner.len() <= 3000 {
+            return vec![(format!("<li>{inner}</li>"), lines(&text))];
+        }
+        *cut = true;
+        paragraphs(&text).iter().map(|p| p.trim_start_matches("<p>").trim_end_matches("</p>")).map(|p| (format!("<li>{p}</li>"), lines(p))).collect()
     }
 
     /// An accordion or tabs block of 2 to 8 items becomes one slide: a button per item and a
@@ -600,7 +793,12 @@ impl Lesson<'_, '_> {
         let lesson = model::clip(&self.title, 60);
         let Some(slide) = built else {
             self.cx.notes.truncate(notes);
-            self.cx.notes.push(format!("Rise block \"interactive/{variant}\" in \"{lesson}\" has too much text or labels too long for buttons and layers; it was kept as titled sections."));
+            let loc = self.cx.locale.clone();
+            self.cx.notes.push(say(
+                &loc,
+                format!("Il blocco Rise \"interactive/{variant}\" in \"{lesson}\" ha troppo testo o etichette troppo lunghe per pulsanti e livelli: è stato mantenuto come sezioni con titolo."),
+                format!("Rise block \"interactive/{variant}\" in \"{lesson}\" has too much text or labels too long for buttons and layers; it was kept as titled sections."),
+            ));
             return false;
         };
         if name.is_some() {
@@ -608,7 +806,12 @@ impl Lesson<'_, '_> {
         }
         self.flush();
         self.slides.push(slide);
-        self.cx.notes.push(format!("Rise block \"interactive/{variant}\" in \"{lesson}\" became a slide with a button and a layer per item."));
+        let loc = self.cx.locale.clone();
+        self.cx.notes.push(say(
+            &loc,
+            format!("Il blocco Rise \"interactive/{variant}\" in \"{lesson}\" è diventato una slide con un pulsante e un livello per voce."),
+            format!("Rise block \"interactive/{variant}\" in \"{lesson}\" became a slide with a button and a layer per item."),
+        ));
         true
     }
 
@@ -630,7 +833,12 @@ impl Lesson<'_, '_> {
             self.flush();
             let slide_name = name.clone().unwrap_or_else(|| model::clip(&prompt, 80));
             let slide = model::placed_quiz_slide(&locale, &slide_name, name.as_deref(), &prompt, &texts, &q).unwrap_or_else(|| {
-                self.cx.notes.push(format!("Rise lesson \"{}\": the question \"{}\" is too long to be asked on the slide; it is in the question panel.", model::clip(&self.title, 60), model::clip(&prompt, 60)));
+                let (lesson, ask) = (model::clip(&self.title, 60), model::clip(&prompt, 60));
+                self.cx.notes.push(say(
+                    &locale,
+                    format!("Lezione Rise \"{lesson}\": la domanda \"{ask}\" è troppo lunga per essere posta sulla slide; è nel pannello della domanda."),
+                    format!("Rise lesson \"{lesson}\": the question \"{ask}\" is too long to be asked on the slide; it is in the question panel."),
+                ));
                 model::quiz_slide(&slide_name, &q)
             });
             self.slides.push(slide);
@@ -777,7 +985,7 @@ mod tests {
         assert!(matches!(&quiz.kind, SlideKind::Quiz { question } if question.base.max_attempts == Some(0)));
         let plain = slides.iter().find(|s| s.base.name.contains("Plain") || s.base.blocks.iter().any(|b| serde_json::to_string(b).unwrap().contains("Plain"))).unwrap();
         assert!(plain.base.triggers.is_empty());
-        assert!(got.notes.iter().any(|n| n.contains("restricted") && n.contains("Next locked")), "{:?}", got.notes);
+        assert!(got.notes.iter().any(|n| n.contains("restricted") && n.contains("Next is locked on 2 slides")), "{:?}", got.notes);
         assert_eq!(c.navigation.video_guard, scormcraft_core::schema::VideoGuard::Mobile);
         assert!(got.notes.iter().any(|n| n.contains("Video guard")), "{:?}", got.notes);
     }
@@ -929,6 +1137,106 @@ mod tests {
         assert!(json.contains("item number 299") && json.contains("Una frase"), "dropped");
         assert!(got.notes.iter().any(|n| n.contains("\"L\", block 1") && n.contains("split")), "{:?}", got.notes);
         assert!(got.notes.iter().any(|n| n.contains("block 2") && n.contains("split")), "{:?}", got.notes);
+    }
+
+    fn all_text(got: &crate::Imported) -> String {
+        got.course.slides().map(|s| serde_json::to_string(&s.base.blocks).unwrap()).collect()
+    }
+
+    #[test]
+    fn words_of_neighbouring_blocks_do_not_run_together() {
+        assert_eq!(plain("<p>addetto vendita</p><p>Settore: <b>Rischio</b> Basso</p>"), "addetto vendita Settore: Rischio Basso");
+        assert_eq!(plain("<div>uno<br>due</div><ul><li>tre</li><li>quattro</li></ul>"), "uno due tre quattro");
+        let mut data = one_lesson(vec![block("text", "heading", json!([{ "heading": "<p>Primo</p><p>Secondo</p>" }]))]);
+        data["course"]["description"] = json!("<p>Una</p><p>Due</p>");
+        let got = import_of(&data, &[]);
+        assert!(serde_json::to_string(&got.course.metadata.description).unwrap().contains("Una\\nDue"));
+        assert!(got.course.slides().any(|s| s.base.name == "Primo Secondo"), "{:?}", got.course.slides().map(|s| s.base.name.to_string()).collect::<Vec<_>>());
+        // The fallback for a text too long for one block keeps the gaps too.
+        let long = format!("<p>{}</p><p>FINE</p><p>INIZIO</p>", "Una frase abbastanza lunga. ".repeat(400));
+        let got = import_of(&one_lesson(vec![block("text", "paragraph", json!([{ "paragraph": long }]))]), &[]);
+        assert!(all_text(&got).contains("FINE INIZIO"));
+    }
+
+    #[test]
+    fn text_blocks_are_tall_enough_and_never_clip_their_last_line() {
+        let paras: String = (1..=5).map(|i| format!("<p>Riga {i}</p>")).collect::<String>() + "<p><a href=\"https://x.test/\">PORTALE</a></p>";
+        let got = import_of(&one_lesson(vec![block("text", "paragraph", json!([{ "paragraph": paras }]))]), &[]);
+        let text = got.course.slides().flat_map(|s| s.base.blocks.iter()).find(|b| matches!(&b.kind, BlockKind::Text { content, .. } if serde_json::to_string(content).unwrap().contains("PORTALE"))).unwrap();
+        let BlockKind::Text { style, .. } = &text.kind else { unreachable!() };
+        assert_eq!(style.overflow, Some(scormcraft_core::schema::TextOverflow::ExpandY));
+        assert!(text.base.size.height >= 6.0 * 44.0, "{}", text.base.size.height);
+    }
+
+    #[test]
+    fn a_heading_after_content_starts_its_own_slide() {
+        let blocks = vec![
+            block("text", "heading paragraph", json!([{ "heading": "<p>Uno</p>", "paragraph": "<p>a</p>" }])),
+            block("text", "paragraph", json!([{ "paragraph": "<p>b</p>" }])),
+            block("text", "heading paragraph", json!([{ "heading": "<p>Due</p>", "paragraph": "<p>c</p>" }])),
+            block("text", "subheading", json!([{ "heading": "<p style=\"text-align: center\">Fine</p>" }])),
+        ];
+        let got = import_of(&one_lesson(blocks), &[]);
+        let names: Vec<_> = got.course.slides().map(|s| s.base.name.to_string()).collect();
+        assert_eq!(names, ["C", "Uno", "Due", "Fine"], "{names:?}");
+        let last = got.course.slides().last().unwrap();
+        let BlockKind::Text { style, .. } = &last.base.blocks[0].kind else { panic!() };
+        assert_eq!(style.text_align, scormcraft_core::schema::TextAlign::Center, "closing title is centred");
+    }
+
+    #[test]
+    fn long_list_items_keep_their_text_and_formatting() {
+        let long = format!("{} FINE-VOCE.", "Una frase abbastanza lunga. ".repeat(60));
+        let items = json!([{ "paragraph": "<p>Con <strong>grassetto</strong> e <a href=\"https://x.test/l\">link</a></p>" }, { "paragraph": format!("<p>{long}</p>") }]);
+        let got = import_of(&one_lesson(vec![block("list", "bullet", items)]), &[]);
+        let json = all_text(&got);
+        assert!(json.contains("<strong>grassetto</strong>") && json.contains("https://x.test/l") && json.contains("FINE-VOCE"), "{json}");
+        assert!(got.notes.iter().any(|n| n.contains("very long list item")), "{:?}", got.notes);
+    }
+
+    #[test]
+    fn unknown_blocks_keep_every_visible_text() {
+        let flash = block("interactive", "flashcards", json!([{ "front": { "description": "<p>FRONTE</p>" }, "back": { "description": "<p>RETRO</p>" } }, { "front": { "title": "F2" }, "back": "R2" }]));
+        let table = block("text", "table", json!([{ "rows": [["INTESTA", "VALORE"], ["riga2a", "riga2b"]] }]));
+        let button = block("interactive", "button", json!([{ "title": "VAI", "url": "https://x.test/go" }, { "label": "MALE", "url": "javascript:alert(1)" }]));
+        let steps = block("interactive", "process", json!([{ "title": "PASSO1", "description": "<p>d1</p>", "steps": [{ "text": "SOTTO" }] }]));
+        let got = import_of(&one_lesson(vec![flash, table, button, steps]), &[]);
+        let json = all_text(&got);
+        for k in ["FRONTE", "RETRO", "F2", "R2", "INTESTA | VALORE", "riga2a | riga2b", "VAI", "https://x.test/go", "MALE", "PASSO1", "SOTTO"] {
+            assert!(json.contains(k), "{k} missing: {json}");
+        }
+        assert!(!json.contains("javascript:") && !json.contains("\"id\":\"b\""), "{json}");
+        let notes = got.notes.join("\n");
+        assert!(notes.contains("interactive/flashcards") && notes.contains("text/table") && notes.contains("simplified"), "{notes}");
+    }
+
+    #[test]
+    fn centred_source_text_stays_centred() {
+        let centred = block("text", "paragraph", json!([{ "paragraph": "<p style=\"text-align: center\">Al centro</p>" }]));
+        let mixed = block("text", "paragraph", json!([{ "paragraph": "<p style=\"text-align:center\">a</p><p>b</p>" }]));
+        let got = import_of(&one_lesson(vec![centred, block("divider", "continue", json!([{}])), mixed]), &[]);
+        let aligns: Vec<_> = got
+            .course
+            .slides()
+            .flat_map(|s| s.base.blocks.iter().skip(1))
+            .filter_map(|b| if let BlockKind::Text { style, .. } = &b.kind { Some(style.text_align) } else { None })
+            .collect();
+        assert_eq!(aligns, [scormcraft_core::schema::TextAlign::Center, scormcraft_core::schema::TextAlign::Left]);
+    }
+
+    #[test]
+    fn notes_follow_the_course_language_with_the_right_plural() {
+        let one = block("text", "paragraph", json!([{ "paragraph": "<p>x</p>" }]));
+        let mut data = one_lesson(vec![one, block("gallery", "carousel", json!([{ "nothing": 1 }]))]);
+        data["course"]["navigationMode"] = json!("restricted");
+        data["course"]["lessons"][0]["items"].as_array_mut().unwrap().push(block("multimedia", "video", json!([{ "media": { "video": { "key": "v.mp4" } } }])));
+        let rt = runtime(&data);
+        let z = zip_of(&[("scormcontent/runtime-data.js", &rt), ("scormcontent/assets/v.mp4", b"v"), ("imsmanifest.xml", b"<manifest><organizations><organization><title>T</title></organization></organizations></manifest>")]);
+        let it = crate::import_with_language(&z, u64::MAX, Some("it"), None).unwrap().notes.join("\n");
+        assert!(it.contains("Su 1 slide con video") && it.contains("non ha un equivalente nativo") && it.contains("Le lezioni Rise scorrono"), "{it}");
+        assert!(!it.contains("1 slides") && !it.contains("was left out"), "{it}");
+        let en = crate::import(&z).unwrap().notes.join("\n");
+        assert!(en.contains("locked on 1 slide with") && !en.contains("1 slides"), "{en}");
     }
 
     /// Every block of every slide ends inside the slide's body area.

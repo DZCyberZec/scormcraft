@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 
 use scormcraft_core::schema::{
     AcceptedAnswer, AnswerChoice, Block, BlockKind, ButtonAction, ButtonActionType, FontWeight, ImageBlockFit, Localized, MatchPair,
-    PlacedBox, Position, Question, QuestionBase, QuestionFeedback, QuestionKind, QuestionPlacement, Size, TextAlign, TextStyle, VerticalAlign,
+    PlacedBox, Position, Question, QuestionBase, QuestionFeedback, QuestionKind, QuestionPlacement, Size, TextAlign, TextOverflow, TextStyle, VerticalAlign,
 };
 use scormcraft_core::{Id, LocaleKey, MediaSrc};
 use serde_json::{json, Value};
@@ -81,7 +81,12 @@ pub fn title_block(locale: &str, title: &str) -> Block {
 
 /// Body text of the given height at `y`. `html` must already be sanitised.
 pub fn body_block(locale: &str, html: &str, y: f64, h: f64) -> Block {
-    text_block(locale, html, BODY_FONT, false, at(MARGIN, y, CONTENT_W, h))
+    let mut b = text_block(locale, html, BODY_FONT, false, at(MARGIN, y, CONTENT_W, h));
+    // The height is an estimate: an import cannot measure, so a last line past the box is shown, not cut.
+    if let BlockKind::Text { style, .. } = &mut b.kind {
+        style.overflow = Some(TextOverflow::ExpandY);
+    }
+    b
 }
 
 /// A centred title for a slide that is only a heading.
@@ -156,7 +161,11 @@ fn button(locale: &str, label: &str, name: &str, action: Option<ButtonAction>, (
 
 /// Italian for an `it` locale, English otherwise: the names the author sees in the editor.
 pub fn tr<'a>(locale: &str, it: &'a str, en: &'a str) -> &'a str {
-    if locale.split('-').next() == Some("it") { it } else { en }
+    if is_italian(locale) { it } else { en }
+}
+
+pub fn is_italian(locale: &str) -> bool {
+    locale.split('-').next() == Some("it")
 }
 
 /// Visible name of a tab button; the importer paints idle tabs by this prefix (see `idle_tab`).

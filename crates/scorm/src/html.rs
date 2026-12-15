@@ -44,12 +44,15 @@ const VIDEO_H: f64 = 405.0;
 const AUDIO_W: f64 = 560.0;
 const AUDIO_H: f64 = 64.0;
 pub(crate) const GAP: f64 = 16.0;
+/// What one paragraph, heading or list adds besides its lines: its margins (not merged in the flex box).
+const BLOCK_H: f64 = 44.0;
 
 /// Calls and file names that mark a script as plain SCORM plumbing.
 const SCORM_MARKERS: [&str; 10] = ["lmsinitialize", "lmsfinish", "lmscommit", "lmsgetvalue", "lmssetvalue", "api_1484_11", "apiwrapper", "scormfunctions", "pipwerks", "scorm"];
 
 pub(crate) enum Piece {
-    Text { html: String, height: f64 },
+    /// `center`: every paragraph of it was centred in the source.
+    Text { html: String, height: f64, center: bool },
     Image { src: String, alt: String },
     Media { kind: MediaKind, src: String },
 }
@@ -99,7 +102,7 @@ pub(crate) fn convert(cx: &mut Ctx, title: &str, path: &str) -> Outcome {
     let body = doc.root_element().children().filter_map(ElementRef::wrap).find(|e| e.value().name() == "body").unwrap_or_else(|| doc.root_element());
     let page_title = if title.trim().is_empty() { page_title(doc, body) } else { title.trim().to_owned() };
 
-    let mut w = Walk { cx, path, title: &page_title, html: String::new(), chars: 0, blocks: 0, open: 0, nest: 0, pieces: Vec::new(), notes: Vec::new(), too_long: false };
+    let mut w = Walk { cx, path, title: &page_title, html: String::new(), chars: 0, blocks: 0, rows: 0, centered: 0, open: 0, nest: 0, pieces: Vec::new(), notes: Vec::new(), too_long: false };
     w.walk(body);
     w.flush();
     let Walk { pieces, notes, too_long, cx, .. } = w;
@@ -157,7 +160,12 @@ struct Walk<'c, 'a> {
     title: &'c str,
     html: String,
     chars: usize,
+    /// Paragraphs, headings, lists and tables so far, which carry margins.
     blocks: usize,
+    /// List items and table rows so far: a line each, however short.
+    rows: usize,
+    /// How many of the `blocks` were centred in the source.
+    centered: usize,
     /// Depth inside lists and tables, where a text block must not be split.
     open: usize,
     /// Elements being walked right now; bounded so hostile nesting stays shallow.
@@ -169,14 +177,14 @@ struct Walk<'c, 'a> {
 
 impl Walk<'_, '_> {
     fn height(&self) -> f64 {
-        ((self.chars / CHARS_PER_LINE + self.blocks) as f64 * LINE_H + GAP).max(48.0)
+        ((self.chars / CHARS_PER_LINE + self.rows) as f64 * LINE_H + self.blocks as f64 * BLOCK_H + GAP).max(48.0)
     }
 
     fn flush(&mut self) {
         let html = std::mem::take(&mut self.html);
         let height = self.height().min(model::BODY_END - model::BODY_Y);
-        self.chars = 0;
-        self.blocks = 0;
+        let center = self.centered > 0 && self.centered >= self.blocks;
+        (self.chars, self.blocks, self.rows, self.centered) = (0, 0, 0, 0);
         if html.trim().is_empty() || html.trim() == "<br>" {
             return;
         }
@@ -184,7 +192,7 @@ impl Walk<'_, '_> {
             self.too_long = true;
             return;
         }
-        self.pieces.push(Piece::Text { html, height });
+        self.pieces.push(Piece::Text { html, height, center });
     }
 
     /// Called after a paragraph-level element: close the block if it is full.
@@ -266,6 +274,7 @@ impl Walk<'_, '_> {
             "br" => self.html.push_str("<br>"),
             "p" => {
                 self.line_break_if_inline();
+                self.centered += usize::from(v.attr("style").is_some_and(centered));
                 self.html.push_str("<p>");
                 self.walk(el);
                 self.html.push_str("</p>");
@@ -277,6 +286,7 @@ impl Walk<'_, '_> {
                     return;
                 }
                 self.line_break_if_inline();
+                self.centered += usize::from(v.attr("style").is_some_and(centered));
                 let inner = self.capture(|w| w.walk(el));
                 self.html.push_str(&format!("<p><strong>{}</strong></p>", strip_strong(&inner)));
                 self.end_block();
@@ -294,7 +304,7 @@ impl Walk<'_, '_> {
                 self.html.push_str("<li>");
                 self.walk(el);
                 self.html.push_str("</li>");
-                self.blocks += 1;
+                self.rows += 1;
             }
             "table" => {
                 self.line_break_if_inline();
@@ -311,7 +321,7 @@ impl Walk<'_, '_> {
                 self.walk(el);
                 self.html.push_str(&format!("</{tag}>"));
                 if name == "tr" {
-                    self.blocks += 1;
+                    self.rows += 1;
                 }
             }
             "strong" | "b" => self.wrap(el, "strong"),
@@ -404,7 +414,7 @@ pub(crate) fn fragment(cx: &mut Ctx, from: &str, src: &str) -> (Vec<Piece>, bool
         return (Vec::new(), false);
     }
     let doc = Html::parse_fragment(src);
-    let mut w = Walk { cx, path: from, title: "", html: String::new(), chars: 0, blocks: 0, open: 0, nest: 0, pieces: Vec::new(), notes: Vec::new(), too_long: false };
+    let mut w = Walk { cx, path: from, title: "", html: String::new(), chars: 0, blocks: 0, rows: 0, centered: 0, open: 0, nest: 0, pieces: Vec::new(), notes: Vec::new(), too_long: false };
     w.walk(doc.root_element());
     w.flush();
     let Walk { pieces, notes, too_long, cx, .. } = w;
@@ -412,7 +422,12 @@ pub(crate) fn fragment(cx: &mut Ctx, from: &str, src: &str) -> (Vec<Piece>, bool
     (pieces, too_long)
 }
 
-fn is_safe_link(href: &str) -> bool {
+/// Whether an inline style centres the text.
+pub(crate) fn centered(style: &str) -> bool {
+    style.chars().filter(|c| !c.is_whitespace()).collect::<String>().to_lowercase().contains("text-align:center")
+}
+
+pub(crate) fn is_safe_link(href: &str) -> bool {
     let lower = href.to_ascii_lowercase();
     lower.starts_with("https://") || lower.starts_with("http://") || lower.starts_with("mailto:")
 }
@@ -434,7 +449,10 @@ fn piece_h(p: &Piece) -> f64 {
 /// The block of one piece at `y`, `h` tall (media keep their own width).
 fn piece_block(locale: &str, piece: Piece, y: f64, h: f64) -> Option<Block> {
     match piece {
-        Piece::Text { html, .. } => Some(model::body_block(locale, &html, y, h)),
+        Piece::Text { html, center, .. } => {
+            let b = model::body_block(locale, &html, y, h);
+            Some(if center { model::centered(b) } else { b })
+        }
         Piece::Image { src, alt } => model::image_block(locale, &src, &alt, y, IMAGE_W * h / IMAGE_H, h),
         Piece::Media { kind, src } => {
             let (w, mh) = if matches!(kind, MediaKind::Video) { (VIDEO_W * h / VIDEO_H, h) } else { (AUDIO_W, AUDIO_H) };
@@ -568,6 +586,31 @@ mod tests {
         }
         let (out, _) = run(&[], "gone.html", "T");
         assert!(matches!(out, Outcome::Preserve(_)));
+    }
+
+    #[test]
+    fn text_height_counts_paragraph_margins_and_list_rows() {
+        let (_, mut cx) = run(&[("a.html", "<body><p>x</p></body>")], "a.html", "T");
+        let height = |cx: &mut Ctx, html: &str| match fragment(cx, "a.html", html).0.as_slice() {
+            [Piece::Text { height, .. }] => *height,
+            other => panic!("{} pieces", other.len()),
+        };
+        // Margins are not merged in the text box: each paragraph is about 44 px on top of its lines.
+        assert!(height(&mut cx, "<p>a</p><p>b</p><p>c</p><p>d</p>") >= 4.0 * BLOCK_H);
+        assert!(height(&mut cx, "<ul><li>a</li><li>b</li><li>c</li></ul>") >= 3.0 * LINE_H + BLOCK_H);
+        // A long paragraph adds its lines to the margin.
+        assert!(height(&mut cx, &format!("<p>{}</p>", "parola ".repeat(60))) >= 4.0 * LINE_H + BLOCK_H);
+    }
+
+    #[test]
+    fn a_fully_centred_block_stays_centred() {
+        let (_, mut cx) = run(&[("a.html", "<body><p>x</p></body>")], "a.html", "T");
+        let centre = |cx: &mut Ctx, html: &str| match fragment(cx, "a.html", html).0.as_slice() {
+            [Piece::Text { center, .. }] => *center,
+            _ => panic!(),
+        };
+        assert!(centre(&mut cx, "<p style=\"text-align: center\">a</p><h2 style=\"TEXT-ALIGN:CENTER\">b</h2>"));
+        assert!(!centre(&mut cx, "<p style=\"text-align:center\">a</p><p>b</p>"));
     }
 
     #[test]
