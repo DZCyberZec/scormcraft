@@ -1,0 +1,100 @@
+     [pagina caricata] fuoco iniziale: BUTTON "Parti da zeroAggiungi il primo b"
+  1. Enter  ->  INPUT "Cerca un blocco"   // apre la libreria
+     [digita "titolo"]
+  2. Enter  ->  DIV "Titolo"   // inserisce Titolo
+     [digita "Sicurezza in cantiere"]
+  3. Ctrl+/  ->  INPUT "Cerca un blocco"   // libreria dopo il blocco
+     [digita "paragrafo"]
+  4. Enter  ->  DIV "Paragrafo"
+     [digita "Il casco protegge la testa."]
+  5. Ctrl+/  ->  INPUT "Cerca un blocco"
+     [digita "immagine"]
+  6. Enter  ->  DIV "Didascalia"
+     [digita "Un casco giallo"]
+  7. Tab  ->  DIV "Descrizione per chi non vede l'i"   // dalla didascalia
+     [digita "Casco giallo su tavolo"]
+  8. Ctrl+/  ->  INPUT "Cerca un blocco"
+     [digita "fisarmonica"]
+  9. Enter  ->  DIV "Titolo della sezione"
+     (il titolo della sezione 1 e "Sezione 1": si sostituisce con Ctrl+A)
+ 10. Ctrl+a  ->  DIV "Titolo della sezione"   // seleziona tutto
+     [digita "Quando"]
+ 11. Tab  ->  DIV "Testo della sezione"   // al testo
+     [digita "Sempre in cantiere."]
+ 12. Tab  ->  BUTTON "Sposta su: sezione 1 di 3"
+ 13. Tab  ->  BUTTON "Sposta giù: sezione 1 di 3"
+ 14. Tab  ->  BUTTON "Duplica: sezione 1 di 3"
+ 15. Tab  ->  BUTTON "Elimina: sezione 1 di 3"
+ 16. Tab  ->  DIV "Titolo della sezione"
+ 17. Tab  ->  DIV "Testo della sezione"
+ 18. Tab  ->  BUTTON "Sposta su: sezione 2 di 3"
+ 19. Tab  ->  BUTTON "Sposta giù: sezione 2 di 3"
+ 20. Tab  ->  BUTTON "Duplica: sezione 2 di 3"
+ 21. Tab  ->  BUTTON "Elimina: sezione 2 di 3"
+ 22. Tab  ->  DIV "Titolo della sezione"
+ 23. Tab  ->  DIV "Testo della sezione"
+ 24. Tab  ->  BUTTON "Sposta su: sezione 3 di 3"
+ 25. Tab  ->  BUTTON "Sposta giù: sezione 3 di 3"
+ 26. Tab  ->  BUTTON "Duplica: sezione 3 di 3"
+ 27. Tab  ->  BUTTON "Elimina: sezione 3 di 3"
+ 28. Tab  ->  BUTTON "Aggiungi una sezione"
+     (Tab dal testo della sezione 1 a "Aggiungi una sezione": 17)
+ 29. Enter  ->  DIV "Titolo della sezione"   // aggiunge la sezione 4
+ 30. Ctrl+a  ->  DIV "Titolo della sezione"
+     [digita "Dove"]
+ 31. Tab  ->  DIV "Testo della sezione"
+     [digita "Ovunque."]
+ 32. Ctrl+/  ->  INPUT "Cerca un blocco"   // dal campo della sezione 4
+     [digita "quiz"]
+ 33. Enter  ->  DIV "Domanda"
+     [digita "Quando si indossa il casco?"]
+ 34. Tab  ->  BUTTON "Risposta 1: è la risposta corret"   // radio 1
+ 35. Tab  ->  DIV "Testo della risposta"   // testo risposta 1
+     [digita "Sempre"]
+ 36. Tab  ->  BUTTON "Sposta su: risposta 1 di 3"
+ 37. Tab  ->  BUTTON "Sposta giù: risposta 1 di 3"
+ 38. Tab  ->  BUTTON "Duplica: risposta 1 di 3"
+ 39. Tab  ->  BUTTON "Elimina: risposta 1 di 3"
+ 40. Tab  ->  BUTTON "Risposta 2: segna come corretta"
+     (5 Tab: su, giu, duplica, elimina, radio 2) -> premo Spazio per segnare la 2a come corretta
+ 41.    ->  BUTTON "Risposta 2: è la risposta corret"   // segna la risposta 2 corretta
+ 42. Tab  ->  DIV "Testo della risposta"
+     [digita "Solo in quota"]
+ 43. Tab  ->  BUTTON "Sposta su: risposta 2 di 3"
+ 44. Tab  ->  BUTTON "Sposta giù: risposta 2 di 3"
+ 45. Tab  ->  BUTTON "Duplica: risposta 2 di 3"
+ 46. Tab  ->  BUTTON "Elimina: risposta 2 di 3"
+ 47. Tab  ->  BUTTON "Risposta 3: segna come corretta"
+ 48. Tab  ->  DIV "Testo della risposta"
+     [digita "Mai"]
+ 49. Tab  ->  BUTTON "Sposta su: risposta 3 di 3"
+ 50. Tab  ->  BUTTON "Sposta giù: risposta 3 di 3"
+ 51. Tab  ->  BUTTON "Duplica: risposta 3 di 3"
+ 52. Tab  ->  BUTTON "Elimina: risposta 3 di 3"
+ 53. Tab  ->  BUTTON "Aggiungi una risposta"   // dovrebbe essere "Aggiungi una risposta"
+ 54. Enter  ->  DIV "Testo della risposta"   // aggiunge risposta 4
+     [digita "Quando fa freddo"]
+     === FINE COSTRUZIONE: 54 azioni (di cui 39 Tab) + 225 caratteri digitati ===
+ 55. Escape  ->  SECTION "Blocco 5 di 5: Quiz"   // dal campo alla cornice del blocco
+ 56. Home  ->  SECTION "Blocco 1 di 5: Titolo"   // primo blocco
+ 57. ArrowDown  ->  SECTION "Blocco 2 di 5: Paragrafo"   // blocco 2
+ 58. Ctrl+d  ->  SECTION "Blocco 3 di 6: Paragrafo"   // duplica
+ 59. Alt+ArrowDown  ->  SECTION "Blocco 4 di 6: Paragrafo"   // Alt+Giu
+ 60. Delete  ->  DIV "Titolo della sezione"   // elimina il blocco
+ 61. Ctrl+z  ->  DIV "Titolo della sezione"   // annulla
+ 62. Ctrl+Maiusc+z  ->  DIV "Titolo della sezione"   // ripristina
+ 63. Escape  ->  SECTION "Blocco 4 di 5: Fisarmonica"   // ritorna alla cornice
+ 64. Home  ->  SECTION "Blocco 1 di 5: Titolo"
+ 65. ArrowDown  ->  SECTION "Blocco 2 di 5: Paragrafo"
+ 66. ArrowDown  ->  SECTION "Blocco 3 di 5: Immagine"
+ 67. Alt+ArrowUp  ->  BODY (fuoco perso)   // Alt+Su
+     !!! FUOCO PERSO dopo Alt+Su: si recupera con Tab? provo
+ 68. Maiusc+Tab  ->  DIV "Paragrafo"   // Maiusc+Tab per ritrovare il blocco
+ 69. Escape  ->  SECTION "Blocco 3 di 5: Paragrafo"   // seconda Esc
+ 70. ArrowDown  ->  SECTION "Blocco 4 di 5: Fisarmonica"   // Giu dopo la seconda Esc
+ 71. Delete  ->  DIV "Domanda"   // Canc dopo la seconda Esc
+ 72. Enter  ->  DIV "Domanda"   // Invio dopo la seconda Esc
+     (Shift+Tab dal corpo della lezione al pulsante "Tema": 35 tasti; fuoco BUTTON "Tema")
+     (dopo Esc dalla finestra Tema il fuoco e su: BUTTON "Tema")
+
+{"costruzione":{"azioni":54,"caratteri":225,"tab":39},"totaleConOperazioni":{"azioni":72,"caratteri":225,"tab":40},"stuck":[]}

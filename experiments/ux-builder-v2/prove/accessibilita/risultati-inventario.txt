@@ -1,0 +1,49 @@
+
+--- S1 pagina vuota ---
+controlli resi: 27 (di cui opacita0/pointer-events:none finche non c'e fuoco/hover: 2); nomi AX interattivi: 26; piu piccoli: button.riga-menu "Azioni: Nuovo corso" 32x32 ; button.riga-menu "Azioni: Capitolo 1" 32x32 ; button.riga-menu "Azioni: Lezione 1" 32x32 ; button.btn-icona.inattivo "Annulla" 40x40 ; button.btn-icona.inattivo "Ripristina" 40x40 ; button.btn.fantasma "Tema" 92x40
+
+--- S2 galleria modelli ---
+controlli resi: 6 (di cui opacita0/pointer-events:none finche non c'e fuoco/hover: 0); nomi AX interattivi: 6; piu piccoli: button.btn-icona "Chiudi" 40x40 ; button.modello "IntroduzioneApre il corso: benvenuto, obiettivi e " 297x315 ; button.modello "Lezione teoricaSpiega un argomento: concetti chiav" 297x315 ; button.modello "Lezione con videoUn video da guardare, con i punti" 297x315 ; button.modello "Caso praticoUna situazione reale da analizzare, co" 297x341 ; button.modello "Verifica finaleQuattro domande a risposta singola " 297x341
+
+--- S3 scorciatoie ---
+controlli resi: 1 (di cui opacita0/pointer-events:none finche non c'e fuoco/hover: 0); nomi AX interattivi: 1; piu piccoli: button.btn-icona "Chiudi" 40x40
+
+--- S4 tema ---
+controlli resi: 48 (di cui opacita0/pointer-events:none finche non c'e fuoco/hover: 0); nomi AX interattivi: 48; piu piccoli: a "collegamento" 103x20 ; button.btn-icona "Chiudi" 40x40 ; button.btn.piccolo.inattivo "Annulla" 94x40 ; button.btn.piccolo.inattivo "Ripristina" 106x40 ; button.btn.piccolo "Ripristina predefiniti" 151x40 ; input.campo-colore "" 48x40
+<24px (1): a "collegamento" 103x20
+
+--- S5 libreria (da pagina vuota) ---
+controlli resi: 20 (di cui opacita0/pointer-events:none finche non c'e fuoco/hover: 0); nomi AX interattivi: 20; piu piccoli: button.btn-icona "Chiudi" 40x40 ; input.campo-ricerca "Cerca un blocco" 798x40 ; button.chip-cat "Tutti12" 87x40 ; button.chip-cat "Testo4" 83x40 ; button.chip-cat "Immagini e video3" 156x40 ; button.chip-cat "Interazioni3" 115x40
+
+--- S6 12 blocchi (ultimo selezionato, pannello chiuso) ---
+controlli resi: 93 (di cui opacita0/pointer-events:none finche non c'e fuoco/hover: 15); nomi AX interattivi: 80; piu piccoli: div.campo-testo.b-didascalia "Didascalia" 698x26 ; div.campo-testo.b-didascalia "Didascalia" 698x26 ; div.campo-testo.b-paragrafo-testo "Paragrafo" 698x31 ; div.campo-testo.b-it-titolo "Titolo" 371x31 ; div.campo-testo.b-it-testo "Testo" 371x31 ; div.campo-testo.b-avviso-titolo "Titolo dell'avviso" 632x31
+nomi duplicati: textbox|Titolo x2 ; textbox|Descrizione per chi non vede l'immagine x2 ; textbox|Didascalia x2 ; textbox|Testo della voce x3 ; textbox|Titolo della scheda x3 ; textbox|Testo della scheda x3 ; textbox|Titolo della sezione x3 ; textbox|Testo della sezione x3 ; textbox|Fronte della carta x2 ; textbox|Retro della carta x2 ; textbox|Testo della risposta x3
+
+--- S7 12 blocchi con pannello proprieta aperto ---
+controlli resi: 96 (di cui opacita0/pointer-events:none finche non c'e fuoco/hover: 15); nomi AX interattivi: 83; piu piccoli: div.campo-testo.b-didascalia "Didascalia" 645x26 ; div.campo-testo.b-didascalia "Didascalia" 645x26 ; div.campo-testo.b-paragrafo-testo "Paragrafo" 645x31 ; div.campo-testo.b-it-titolo "Titolo" 342x31 ; div.campo-testo.b-it-testo "Testo" 342x31 ; div.campo-testo.b-avviso-titolo "Titolo dell'avviso" 579x31
+nomi duplicati: textbox|Titolo x2 ; textbox|Descrizione per chi non vede l'immagine x2 ; textbox|Didascalia x2 ; textbox|Testo della voce x3 ; textbox|Titolo della scheda x3 ; textbox|Testo della scheda x3 ; textbox|Titolo della sezione x3 ; textbox|Testo della sezione x3 ; textbox|Fronte della carta x2 ; textbox|Retro della carta x2 ; textbox|Testo della risposta x3
+
+--- S8 blocco quiz selezionato + pannello ---
+controlli resi: 110 (di cui opacita0/pointer-events:none finche non c'e fuoco/hover: 15); nomi AX interattivi: 97; piu piccoli: div.campo-testo.b-didascalia "Didascalia" 645x26 ; div.campo-testo.b-didascalia "Didascalia" 645x26 ; div.campo-testo.b-paragrafo-testo "Paragrafo" 645x31 ; div.campo-testo.b-it-titolo "Titolo" 342x31 ; div.campo-testo.b-it-testo "Testo" 342x31 ; div.campo-testo.b-avviso-titolo "Titolo dell'avviso" 579x31
+nomi duplicati: textbox|Titolo x2 ; textbox|Descrizione per chi non vede l'immagine x2 ; textbox|Didascalia x2 ; textbox|Testo della voce x3 ; textbox|Titolo della scheda x3 ; textbox|Testo della scheda x3 ; textbox|Titolo della sezione x3 ; textbox|Testo della sezione x3 ; textbox|Fronte della carta x2 ; textbox|Retro della carta x2 ; textbox|Testo della risposta x3
+
+--- S8 blocco schede selezionato + pannello ---
+controlli resi: 109 (di cui opacita0/pointer-events:none finche non c'e fuoco/hover: 15); nomi AX interattivi: 96; piu piccoli: div.campo-testo.b-didascalia "Didascalia" 645x26 ; div.campo-testo.b-didascalia "Didascalia" 645x26 ; div.campo-testo.b-paragrafo-testo "Paragrafo" 645x31 ; div.campo-testo.b-it-titolo "Titolo" 342x31 ; div.campo-testo.b-it-testo "Testo" 342x31 ; div.campo-testo.b-avviso-titolo "Titolo dell'avviso" 579x31
+nomi duplicati: textbox|Titolo x2 ; textbox|Descrizione per chi non vede l'immagine x2 ; textbox|Didascalia x2 ; textbox|Testo della voce x3 ; textbox|Titolo della scheda x3 ; textbox|Testo della scheda x3 ; textbox|Titolo della sezione x3 ; textbox|Testo della sezione x3 ; textbox|Fronte della carta x2 ; textbox|Retro della carta x2 ; textbox|Testo della risposta x3
+
+--- S8 blocco immagine selezionato + pannello ---
+controlli resi: 98 (di cui opacita0/pointer-events:none finche non c'e fuoco/hover: 15); nomi AX interattivi: 90; piu piccoli: div.campo-testo.b-didascalia "Didascalia" 645x26 ; div.campo-testo.b-didascalia "Didascalia" 645x26 ; div.campo-testo.b-paragrafo-testo "Paragrafo" 645x31 ; div.campo-testo.b-it-titolo "Titolo" 342x31 ; div.campo-testo.b-it-testo "Testo" 342x31 ; div.campo-testo.b-avviso-titolo "Titolo dell'avviso" 579x31
+nomi duplicati: textbox|Didascalia x3 ; textbox|Titolo x2 ; textbox|Descrizione per chi non vede l'immagine x2 ; textbox|Testo della voce x3 ; textbox|Titolo della scheda x3 ; textbox|Testo della scheda x3 ; textbox|Titolo della sezione x3 ; textbox|Testo della sezione x3 ; textbox|Fronte della carta x2 ; textbox|Retro della carta x2 ; textbox|Testo della risposta x3
+
+--- S9 libreria (da +) ---
+controlli resi: 20 (di cui opacita0/pointer-events:none finche non c'e fuoco/hover: 0); nomi AX interattivi: 20; piu piccoli: button.btn-icona "Chiudi" 40x40 ; input.campo-ricerca "Cerca un blocco" 798x40 ; button.chip-cat "Tutti12" 87x40 ; button.chip-cat "Testo4" 83x40 ; button.chip-cat "Immagini e video3" 156x40 ; button.chip-cat "Interazioni3" 115x40
+Ctrl+K dialog aperto: true
+
+--- S10 vai a una lezione ---
+controlli resi: 3 (di cui opacita0/pointer-events:none finche non c'e fuoco/hover: 0); nomi AX interattivi: 3; piu piccoli: button.btn-icona "Chiudi" 40x40 ; input.campo-ricerca "Cerca una lezione per nome" 478x40 ; button.cerca-voce "Lezione 1Cap. 1: Capitolo 1" 534x40
+
+--- S11 anteprima demo ---
+controlli resi: 56 (di cui opacita0/pointer-events:none finche non c'e fuoco/hover: 12); nomi AX interattivi: 54; piu piccoli: button.riga-menu "Azioni: Accoglienza in azienda" 32x32 ; button.riga-menu "Azioni: Benvenuti in azienda" 32x32 ; button.riga-menu "Azioni: Il tuo primo giorno" 32x32 ; button.riga-menu "Azioni: Chi siamo" 32x32 ; button.riga-menu "Azioni: I valori" 32x32 ; button.riga-menu "Azioni: Come lavoriamo" 32x32
+
+--- S12 anteprima smartphone ---
+controlli resi: 56 (di cui opacita0/pointer-events:none finche non c'e fuoco/hover: 12); nomi AX interattivi: 54; piu piccoli: button.riga-menu "Azioni: Accoglienza in azienda" 32x32 ; button.riga-menu "Azioni: Benvenuti in azienda" 32x32 ; button.riga-menu "Azioni: Il tuo primo giorno" 32x32 ; button.riga-menu "Azioni: Chi siamo" 32x32 ; button.riga-menu "Azioni: I valori" 32x32 ; button.riga-menu "Azioni: Come lavoriamo" 32x32

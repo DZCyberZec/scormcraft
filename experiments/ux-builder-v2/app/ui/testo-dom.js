@@ -27,30 +27,61 @@ export function scriviTesto(el, valore) {
   el.replaceChildren(...nodi);
 }
 
-// Legge il DOM di un campo modificabile e ricostruisce il valore (frammenti se `ricco`, altrimenti stringa).
-export function leggiTesto(el, ricco) {
+// UNA sola visita del campo: ogni pezzo di testo, ogni <br> e ogni "a capo implicito" (Chrome crea <div>/<p> a ogni Invio non
+// gestito) nell'ordine. La usano leggiTesto, offsetDa e puntoDa: chi legge il testo e chi conta le posizioni non possono divergere.
+function visita(el, ricco) {
   const lista = [];
-  const visita = (nodo, stato) => {
-    if (nodo.nodeType === Node.TEXT_NODE) { if (nodo.data) lista.push({ t: nodo.data, ...stato }); return; }
+  const rec = (nodo, stato) => {
+    if (nodo.nodeType === Node.TEXT_NODE) { if (nodo.data) lista.push({ t: nodo.data, nodo, ...stato }); return; }
     if (nodo.nodeType !== Node.ELEMENT_NODE) return;
     const tag = nodo.tagName;
-    if (tag === 'BR') { lista.push({ t: '\n', ...stato }); return; }
+    if (tag === 'BR') { lista.push({ t: '\n', nodo, ...stato }); return; }
     const s = { ...stato };
     if (ricco) {
       if (tag === 'B' || tag === 'STRONG') s.g = true;
       if (tag === 'I' || tag === 'EM') s.c = true;
       if (tag === 'A') { const url = nodo.getAttribute('href'); if (url && linkValido(url)) s.link = url; }
     }
-    // Chrome puo creare <div>/<p> a ogni Invio non gestito: ogni blocco interno vale una riga a capo.
-    const blocco = (tag === 'DIV' || tag === 'P') && lista.length && !String(lista.at(-1).t).endsWith('\n');
-    if (blocco) lista.push({ t: '\n', ...stato });
-    nodo.childNodes.forEach((f) => visita(f, s));
+    if ((tag === 'DIV' || tag === 'P') && lista.length && !String(lista.at(-1).t).endsWith('\n')) lista.push({ t: '\n', nodo, implicito: true, ...stato });
+    nodo.childNodes.forEach((f) => rec(f, s));
   };
-  el.childNodes.forEach((n) => visita(n, {}));
+  el.childNodes.forEach((n) => rec(n, {}));
   // Un <br> finale e solo il segnaposto dell'ultima riga: non e un a capo scritto dall'utente.
   if (lista.length && el.lastChild?.nodeName === 'BR' && lista.at(-1).t === '\n') lista.pop();
-  const v = lista.map((f) => ({ ...f, t: f.t.replace(/​/g, '') }));
+  return lista;
+}
+
+// Legge il DOM di un campo modificabile e ricostruisce il valore (frammenti se `ricco`, altrimenti stringa).
+export function leggiTesto(el, ricco) {
+  const v = visita(el, ricco).map(({ nodo, implicito, ...f }) => ({ ...f, t: f.t.replace(/\u200b/g, '') }));
   return ricco ? normalizza(v) : v.map((f) => f.t).join('');
+}
+
+// Quanti caratteri del testo semplice stanno prima del punto DOM (nodo, off): la posizione di una selezione.
+export function offsetDa(el, nodo, off) {
+  const r = document.createRange();
+  r.setStart(el, 0); r.setEnd(nodo, off);
+  let n = 0;
+  for (const x of visita(el, false)) {
+    const t = x.t.replace(/\u200b/g, '');
+    if (x.nodo.nodeType === Node.TEXT_NODE) {
+      if (x.nodo === nodo) return n + Math.min(off, t.length);
+      if (r.comparePoint(x.nodo, x.nodo.data.length) > 0) break; // il testo comincia dopo il punto
+    } else if (r.comparePoint(x.implicito ? x.nodo : x.nodo.parentNode, x.implicito ? 0 : [...x.nodo.parentNode.childNodes].indexOf(x.nodo) + 1) > 0) break;
+    n += t.length;
+  }
+  return n;
+}
+// Il punto DOM [nodo, offset] che corrisponde alla posizione `n` del testo semplice (l'inverso di offsetDa).
+export function puntoDa(el, n) {
+  let resto = n;
+  for (const x of visita(el, false)) {
+    if (x.nodo.nodeType === Node.TEXT_NODE) { if (resto <= x.nodo.data.length) return [x.nodo, resto]; resto -= x.nodo.data.length; } else {
+      if (resto === 0 && !x.implicito) return [x.nodo.parentNode, [...x.nodo.parentNode.childNodes].indexOf(x.nodo)];
+      resto -= 1;
+    }
+  }
+  return [el, el.childNodes.length];
 }
 
 export const uguali = (a, b, ricco) => (ricco ? JSON.stringify(normalizza(a)) === JSON.stringify(normalizza(b)) : a === b);

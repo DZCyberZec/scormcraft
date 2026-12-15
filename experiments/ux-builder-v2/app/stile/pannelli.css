@@ -36,7 +36,7 @@
 
 /* ---------- finestra del tema ---------- */
 .dialogo-tema { width: min(1120px, calc(100vw - 32px)); height: min(820px, calc(100dvh - 48px)); }
-.tema-corpo { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(340px, 420px) minmax(0, 1fr); }
+.tema-corpo { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(340px, 460px) minmax(0, 1fr); }
 .tema-comandi { min-height: 0; overflow: auto; padding: 0 var(--s5) var(--s5); border-right: 1px solid var(--linea); }
 .tema-barra { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin: 0 calc(-1 * var(--s5)); padding: var(--s3) var(--s5); background: var(--foglio); border-bottom: 1px solid var(--linea); }
 .tema-barra .spazio { flex: 1 1 0; min-width: 0; }
@@ -80,6 +80,7 @@
 .foglio.campione .kicker { margin: 0; }
 .foglio.campione .lezione-titolo-fisso { font-size: var(--tema-font-h1); }
 .campione-riga { display: flex; flex-wrap: wrap; gap: var(--s3); }
+.campione-scelta { width: auto; flex: 1 1 14rem; }
 
 /* ---------- barra di formattazione (una sola barra flottante alla volta) ---------- */
 .barra-formattazione { position: fixed; z-index: 30; display: flex; flex-direction: column; gap: var(--s1); max-width: calc(100vw - 16px); padding: 3px; background: var(--foglio); color: var(--inchiostro); border: 1px solid var(--bordo); border-radius: var(--r-l); box-shadow: var(--ombra-fluttuante); font: 14px/1.2 var(--sans); }

@@ -20,3 +20,6 @@ export function svgSegnaposto(etichetta = 'Immagine', variante = 0, { larghezza 
     `<text x="${w / 2}" y="${h * 0.9}" font-family="sans-serif" font-size="${h * 0.07}" fill="#0f172a" text-anchor="middle">${testo}</text></svg>`;
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
+
+// Vero se `v` e uno dei segnaposto generati qui (non un indirizzo scritto dall'utente): l'interfaccia lo mostra come "esempio".
+export const eSegnaposto = (v) => typeof v === 'string' && v.startsWith('data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox');

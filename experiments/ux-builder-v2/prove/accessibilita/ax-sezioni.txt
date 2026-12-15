@@ -1,0 +1,297 @@
+
+===== A galleria modelli =====
+dialog "Parti da un modello" {"modal":true}
+  heading "Parti da un modello" {"level":2}
+  button "Chiudi"
+  button "Introduzione Apre il corso: benvenuto, obiettivi e come muoversi. Quando usarlo: All'inizio di un corso, per dare il benvenuto e dire cosa si imparerà. 8 blocchi: Titolo, Immagine, Paragrafo, Elenco, Avviso, Separatore" {"focused":true}
+    strong ""
+  button "Lezione teorica Spiega un argomento: concetti chiave, esempio e approfondimenti. Quando usarlo: Quando devi spiegare un concetto: definizione, esempio e approfondimenti. 8 blocchi: Titolo, Paragrafo, Schede, Immagine e testo, Avviso, Fisarmonica"
+    strong ""
+  button "Lezione con video Un video da guardare, con i punti da osservare e un ripasso. Quando usarlo: Quando il cuore della lezione è un video da guardare e poi ripassare. 7 blocchi: Titolo, Paragrafo, Video, Avviso, Elenco, Flashcard"
+    strong ""
+  button "Caso pratico Una situazione reale da analizzare, con domanda finale e soluzione. Quando usarlo: Per far ragionare su una situazione reale, con una domanda finale. 6 blocchi: Titolo, Immagine e testo, Avviso, Fisarmonica, Quiz"
+    strong ""
+  button "Verifica finale Quattro domande a risposta singola per chiudere il percorso. Quando usarlo: A fine corso o fine capitolo, per controllare cosa è stato capito. 9 blocchi: Titolo, Paragrafo, Avviso, Quiz, Separatore"
+    strong ""
+
+===== B finestra scorciatoie =====
+dialog "Scorciatoie da tastiera" {"modal":true}
+  heading "Scorciatoie da tastiera" {"level":2}
+  button "Chiudi" {"focused":true}
+  heading "Blocchi" {"level":3}
+  table ""
+    row ""
+      rowheader "Su / Giù, Inizio / Fine" {"readonly":false}
+      cell "Vai al blocco vicino (con il fuoco sul blocco, non dentro un campo)"
+    row ""
+      rowheader "Invio" {"readonly":false}
+      cell "Entra nel blocco e scrivi"
+    row ""
+      rowheader "Esc" {"readonly":false}
+      cell "Esci dal blocco; ancora Esc: nessun blocco selezionato"
+    row ""
+      rowheader "Alt+Su / Alt+Giù" {"readonly":false}
+      cell "Sposta il blocco (si può annullare)"
+    row ""
+      rowheader "Ctrl+D" {"readonly":false}
+      cell "Duplica il blocco"
+    row ""
+      rowheader "Canc o Ctrl+Backspace" {"readonly":false}
+      cell "Elimina il blocco (con "Annulla"; non dentro un campo di testo)"
+    row ""
+      rowheader "Alt+Invio" {"readonly":false}
+      cell "Apri le proprietà del blocco"
+    row ""
+      rowheader "Ctrl+/" {"readonly":false}
+      cell "Apri la libreria dei blocchi"
+  heading "Indice del corso" {"level":3}
+  table ""
+    row ""
+      rowheader "Su / Giù, Inizio / Fine" {"readonly":false}
+      cell "Muoviti tra capitoli e lezioni"
+    row ""
+      rowheader "Destra / Sinistra" {"readonly":false}
+      cell "Apri o richiudi un capitolo"
+    row ""
+      rowheader "Invio" {"readonly":false}
+      cell "Apri la lezione"
+    row ""
+      rowheader "F2 o doppio clic" {"readonly":false}
+      cell "Rinomina in linea (Invio conferma, Esc annulla)"
+    row ""
+      rowheader "Ctrl+D" {"readonly":false}
+      cell "Duplica la lezione"
+    row ""
+      rowheader "Alt+Su / Alt+Giù" {"readonly":false}
+      cell "Sposta la lezione o il capitolo"
+    row ""
+      rowheader "Canc" {"readonly":false}
+      cell "Elimina (con "Annulla")"
+  heading "Ovunque" {"level":3}
+  table ""
+    row ""
+      rowheader "Ctrl+Z" {"readonly":false}
+      cell "Annulla"
+    row ""
+      rowheader "Ctrl+Maiusc+Z o Ctrl+Y" {"readonly":false}
+      cell "Ripristina"
+    row ""
+      rowheader "Ctrl+K" {"readonly":false}
+      cell "Vai a una lezione per nome"
+    row ""
+      rowheader "Tab" {"readonly":false}
+      cell "Il primo Tab porta a "Vai al contenuto""
+    row ""
+      rowheader "Esc" {"readonly":false}
+      cell "Chiude finestre, menu e il cassetto dell'indice"
+tema dialog? true
+
+===== C pannello tema =====
+dialog "Tema del corso" {"modal":true}
+  heading "Tema del corso" {"level":2}
+  button "Chiudi"
+  button "Annulla" {"disabled":true}
+  button "Ripristina" {"disabled":true}
+  button "Ripristina predefiniti"
+  status "" {"live":"polite","atomic":true,"relevant":"additions text"}
+  heading "Colori" {"level":3}
+  group "Colori pronti"
+    button "Oceano" {"focused":true,"pressed":"true"}
+      strong ""
+    button "Foresta" {"pressed":"false"}
+      strong ""
+    button "Terracotta" {"pressed":"false"}
+      strong ""
+    button "Notte" {"pressed":"false"}
+      strong ""
+  LabelText ""
+  ColorWell "Colore principale"
+  code ""
+  LabelText ""
+  ColorWell "Sfondo"
+  code ""
+  LabelText ""
+  ColorWell "Testo"
+  code ""
+  LabelText ""
+  ColorWell "Accento"
+  code ""
+  heading "Leggibilità dei colori" {"level":4}
+  status "" {"live":"polite","atomic":true,"relevant":"additions text"}
+  list ""
+    listitem "" {"level":1}
+    listitem "" {"level":1}
+    listitem "" {"level":1}
+    listitem "" {"level":1}
+  heading "Testo" {"level":3}
+  radiogroup "Carattere" {}
+    radio "Moderno" {"checked":"true"}
+    radio "Classico" {"checked":"false"}
+    radio "Morbido" {"checked":"false"}
+  radiogroup "Dimensione del testo" {}
+    radio "Piccola" {"checked":"false"}
+    radio "Media" {"checked":"true"}
+    radio "Grande" {"checked":"false"}
+  heading "Spaziatura" {"level":3}
+  radiogroup "Spaziatura" {}
+    radio "Compatta" {"checked":"false"}
+    radio "Standard" {"checked":"true"}
+    radio "Ariosa" {"checked":"false"}
+  heading "Pulsanti" {"level":3}
+  LabelText ""
+  slider "Arrotondamento dei pulsanti" {"orientation":"horizontal"}
+  status "" {"live":"polite","atomic":true,"relevant":"additions text"}
+  radiogroup "Stile dei pulsanti" {}
+    radio "Pieno" {"checked":"true"}
+    radio "Solo contorno" {"checked":"false"}
+  heading "Schede, fisarmonica e animazioni" {"level":3}
+  radiogroup "Aspetto delle schede" {}
+    radio "Sottolineate" {"checked":"true"}
+    radio "A pillola" {"checked":"false"}
+    radio "A riquadro" {"checked":"false"}
+  radiogroup "Aspetto della fisarmonica" {}
+    radio "A righe" {"checked":"true"}
+    radio "A riquadri" {"checked":"false"}
+  radiogroup "Animazioni" {}
+    radio "Attive" {"checked":"true"}
+    radio "Ridotte" {"checked":"false"}
+  heading "Immagini" {"level":3}
+  LabelText ""
+  slider "Arrotondamento delle immagini" {"orientation":"horizontal"}
+  status "" {"live":"polite","atomic":true,"relevant":"additions text"}
+  radiogroup "Ombra delle immagini" {}
+    radio "Nessuna" {"checked":"false"}
+    radio "Leggera" {"checked":"true"}
+    radio "Marcata" {"checked":"false"}
+  radiogroup "Proporzioni delle immagini" {}
+    radio "Panoramica (16:9)" {"checked":"true"}
+    radio "Classica (4:3)" {"checked":"false"}
+    radio "Quadrata (1:1)" {"checked":"false"}
+    radio "Originale" {"checked":"false"}
+  heading "Anteprima dal vivo" {"level":3}
+  group "Foglio campione"
+    link "collegamento"
+    figure ""
+      Figcaption ""
+    button "Continua"
+    button "Pulsante"
+    tablist "" {"orientation":"horizontal"}
+      tab "Prima" {"selected":true}
+      tab "Seconda" {"selected":false}
+      tab "Terza" {"selected":false}
+    button "Prima sezione" {"expanded":true}
+    button "Seconda sezione" {"expanded":false}
+    button "Davanti: una domanda? Dietro: la risposta. Gira la carta" {"pressed":"false"}
+
+===== D libreria aperta =====
+dialog "Aggiungi un blocco" {"modal":true}
+  heading "Aggiungi un blocco" {"level":2}
+  button "Chiudi"
+  searchbox "Cerca un blocco" {"focused":true}
+  group "Categorie"
+    button "Tutti 12" {"pressed":"true"}
+    button "Testo 4" {"pressed":"false"}
+    button "Immagini e video 3" {"pressed":"false"}
+    button "Interazioni 3" {"pressed":"false"}
+    button "Verifica 1" {"pressed":"false"}
+    button "Struttura 1" {"pressed":"false"}
+  region "Testo"
+    heading "TESTO" {"level":3}
+    button "Titolo Un titolo per aprire una sezione della lezione."
+    button "Paragrafo Testo libero, con grassetto, corsivo e collegamenti."
+    button "Avviso Un riquadro per evidenziare un consiglio o un punto importante."
+    button "Elenco Un elenco puntato o numerato."
+  region "Immagini e video"
+    heading "IMMAGINI E VIDEO" {"level":3}
+    button "Immagine Una fotografia o un'illustrazione a tutta larghezza."
+    button "Immagine e testo Immagine affiancata a un titolo e a un testo."
+    button "Video Un video da riprodurre dentro la lezione."
+  region "Interazioni"
+    heading "INTERAZIONI" {"level":3}
+    button "Schede Contenuti organizzati in schede da sfogliare."
+    button "Fisarmonica Sezioni che si aprono e si chiudono al clic."
+    button "Flashcard Carte da girare: una domanda davanti, la risposta dietro."
+  region "Verifica"
+    heading "VERIFICA" {"level":3}
+    button "Quiz Una domanda a risposta singola con spiegazione."
+  region "Struttura"
+    heading "STRUTTURA" {"level":3}
+    button "Separatore Una linea o uno spazio per dividere le sezioni."
+  status "" {"live":"polite","atomic":true,"relevant":"additions text"}
+
+===== E pannello proprieta (quiz) =====
+complementary "Proprietà"
+  region "Proprietà: Quiz"
+    heading "Proprietà: Quiz" {"level":2}
+    button "Chiudi il pannello delle proprietà"
+    switch "Mescola le risposte" {"checked":"false"}
+    LabelText ""
+    textbox "Messaggio se la risposta è giusta" {"readonly":false}
+    LabelText ""
+    textbox "Messaggio se la risposta è sbagliata" {"readonly":false}
+    LabelText ""
+    spinbutton "Punti" {}
+
+===== F pannello proprieta (immagine) =====
+complementary "Proprietà"
+  region "Proprietà: Immagine"
+    heading "Proprietà: Immagine" {"level":2}
+    button "Chiudi il pannello delle proprietà"
+    LabelText ""
+    textbox "Indirizzo dell'immagine" {"readonly":false}
+    LabelText ""
+    textbox "Descrizione per chi non vede l'immagine obbligatoria" {"readonly":false}
+    LabelText ""
+    textbox "Didascalia" {"readonly":false}
+    LabelText ""
+    combobox "Proporzioni" {"hasPopup":"menu","expanded":false}
+      MenuListPopup ""
+        option "Come il tema" {"selected":true}
+        option "Panoramica (16:9)" {"selected":false}
+        option "Classica (4:3)" {"selected":false}
+        option "Quadrata (1:1)" {"selected":false}
+        option "Originale" {"selected":false}
+lezioni demo (id:blocchi:tipi) demo-l30:14:12 demo-l34:2:2 demo-l37:2:2 demo-l41:2:2 demo-l44:2:2 demo-l48:2:2 demo-l49:0:0 demo-l53:2:2
+
+===== G anteprima (12 blocchi) =====
+radiogroup "Dispositivo" {}
+  radio "Computer" {"checked":"true"}
+  radio "Smartphone" {"checked":"false"}
+article "Anteprima della lezione"
+  heading "Il tuo primo giorno" {"level":1}
+  heading "Il tuo primo giorno" {"level":1}
+  figure ""
+    image "Ingresso della sede aziendale"
+    Figcaption ""
+  heading "La giornata tipo" {"level":2}
+  image "Due colleghi si stringono la mano"
+  heading "Accoglienza" {"level":3}
+  figure ""
+    button "Riproduci il video: Un giorno in azienda (esempio)" {"pressed":"false"}
+    Figcaption ""
+  group "Avviso: Suggerimento"
+  list ""
+    listitem "" {"level":1}
+      ListMarker "1. "
+    listitem "" {"level":1}
+      ListMarker "2. "
+    listitem "" {"level":1}
+      ListMarker "3. "
+  separator "" {"orientation":"horizontal"}
+  heading "Scopri di piu" {"level":2}
+  tablist "" {"orientation":"horizontal"}
+    tab "Orari" {"selected":true,"controls":"sc-1-p0"}
+    tab "Sedi" {"selected":false}
+    tab "Contatti utili" {"selected":false}
+  tabpanel "Orari"
+  button "Dove si pranza?" {"expanded":false}
+  button "Come si prenotano le sale riunioni?" {"expanded":false}
+  button "A chi chiedo aiuto con il computer?" {"expanded":false}
+  button "Chi e il tuo referente? Gira la carta" {"pressed":"false"}
+  button "Dove ritiri il badge? Gira la carta" {"pressed":"false"}
+  button "A chi scrivi per un dubbio? Gira la carta" {"pressed":"false"}
+  radiogroup "Dove ritiri il badge il primo giorno?" {}
+    radio "Alla reception" {"checked":"false"}
+    radio "Dal supporto informatico" {"checked":"false"}
+    radio "In mensa" {"checked":"false"}
+  status "" {"live":"polite","atomic":true,"relevant":"additions text"}

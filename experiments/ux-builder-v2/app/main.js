@@ -10,6 +10,7 @@ import { trovaLezione } from '../core/contenuti.js';
 import { h } from './ui/dom.js';
 import { creaAvvisi } from './ui/avvisi.js';
 import { montaIntestazione } from './ui/intestazione.js';
+import { montaSalvataggio } from './ui/salvataggio-locale.js';
 import { montaNavigazione } from './ui/navigazione.js';
 import { montaPagina } from './ui/pagina.js';
 import { montaAnteprima } from './ui/anteprima.js';
@@ -22,7 +23,8 @@ import * as trascinamento from './ui/trascinamento.js';
 import * as tastiera from './ui/tastiera.js';
 
 const params = new URLSearchParams(location.search);
-const bu = creaBuilder(params.has('demo') ? { corso: corsoDemo() } : {});
+// finestraMs: digitando, una pausa di 1,5 s chiude il passo (un Ctrl+Z toglie l'ultimo pezzo scritto, non l'intero paragrafo).
+const bu = creaBuilder({ finestraMs: 1500, ...(params.has('demo') && { corso: corsoDemo() }) });
 if (!params.has('pannello')) bu.impostaUi('pannelloProprieta', false); // primo accesso: foglio e indice, nient'altro
 
 // --- scheletro ---
@@ -35,39 +37,55 @@ const tavolo = h('main', { classe: 'tavolo', id: 'contenuto' }, scorri);
 const pannelloEl = h('aside', { classe: 'pannello', 'aria-label': 'Proprietà' });
 const appEl = h('div', { classe: 'app' }, barra, indice, tavolo, pannelloEl);
 document.body.append(h('a', { classe: 'salta', href: '#contenuto' }, 'Vai al contenuto'), appEl);
-indice.addEventListener('click', (e) => { if (e.target.closest('.lezione-voce')) appEl.classList.remove('indice-aperto'); }); // sotto i 900 px l'indice e un cassetto: si chiude scegliendo una lezione
+indice.addEventListener('click', (e) => { if (e.target.closest('.lezione-voce')) ctx.indice.chiudi(); }); // sotto i 900 px l'indice e un cassetto: si chiude scegliendo una lezione
 
 // --- contesto condiviso dai moduli ---
-const avvisi = creaAvvisi(tavolo);
+// Dopo "Annulla" o "Chiudi" il pulsante sparisce: il fuoco va al blocco scelto (o al titolo), non sul corpo della pagina.
+const avvisi = creaAvvisi(tavolo, { rifocalizza: () => { const id = bu.leggi().selezione.bloccoId; if (id && pagina.bloccoEl(id)) pagina.bloccoEl(id).focus(); else pagina.focalizzaTitolo(); } });
+const cron = () => bu.leggi().cronologia.passoId;
+// Messaggio con "Annulla": vale solo per l'azione annunciata. Se nel frattempo e successo altro (si e scritto, spostato...)
+// il messaggio si chiude da solo e l'Annulla non tocca nulla: Ctrl+Z e i pulsanti della barra restano per tornare indietro.
+let marca = null;
+bu.sottoscrivi(() => { if (marca !== null && cron() !== marca) { marca = null; avvisi.chiudi(); } });
 const eventi = new EventTarget();
 const ctx = {
-  bu, eventi, annuncia: avvisi.annuncia,
+  bu, eventi,
+  annuncia(testo, opz = {}) {
+    const a = opz.azione;
+    marca = a?.etichetta === 'Annulla' ? cron() : null;
+    const m = marca;
+    avvisi.annuncia(testo, !a ? opz : { ...opz, azione: { ...a, fai: () => { marca = null; if (cron() === m || m === null) a.fai(); else avvisi.annuncia('Non si può più annullare da qui: nel frattempo è cambiato altro. Usa Annulla nella barra in alto.'); } } });
+  },
   emetti: (nome, detail) => eventi.dispatchEvent(new CustomEvent(nome, { detail })),
   // Mostra errori e avvisi dell'esito di un comando del nucleo; con { annulla:true } e un avviso offre "Annulla".
   esito(r, { annulla = false } = {}) {
-    if (!r.ok) avvisi.annuncia(r.errore, { tipo: 'errore' });
-    else if (r.avviso) avvisi.annuncia(r.avviso, annulla ? { azione: { etichetta: 'Annulla', fai: () => ctx.annulla() } } : {});
-    else if (r.cambiato === false) avvisi.annuncia('Nessun cambiamento: era già così.');
+    if (!r.ok) ctx.annuncia(r.errore, { tipo: 'errore' });
+    else if (r.avviso) ctx.annuncia(r.avviso, annulla ? { azione: { etichetta: 'Annulla', fai: () => ctx.annulla() } } : {});
+    else if (r.cambiato === false) ctx.annuncia('Nessun cambiamento: era già così.');
     return r;
   },
-  annulla() { const r = bu.annulla(); avvisi.annuncia(r.ok ? `Annullato: ${r.etichetta}` : 'Niente da annullare.'); return r; },
-  ripristina() { const r = bu.ripristina(); avvisi.annuncia(r.ok ? `Ripristinato: ${r.etichetta}` : 'Niente da ripristinare.'); return r; },
+  annulla() { const r = bu.annulla(); ctx.annuncia(r.ok ? `Annullato: ${r.etichetta}` : 'Niente da annullare.'); return r; },
+  ripristina() { const r = bu.ripristina(); ctx.annuncia(r.ok ? `Ripristinato: ${r.etichetta}` : 'Niente da ripristinare.'); return r; },
   eliminaBlocco(id) {
     const prima = trovaLezione(bu.leggi().contenuti, bu.leggi().selezione.lezioneId).lezione.blocchi;
     const r = ctx.esito(bu.eliminaBlocco(id));
     if (!r.ok) return r;
-    avvisi.annuncia('Blocco eliminato.', { azione: { etichetta: 'Annulla', fai: () => ctx.annulla() } });
+    ctx.annuncia('Blocco eliminato.', { azione: { etichetta: 'Annulla', fai: () => ctx.annulla() } });
     const vicino = bu.leggi().selezione.bloccoId;
     if (vicino) ctx.focalizzaBlocco(vicino); else if (prima.length === 1) ctx.focalizzaInvito();
     return r;
   },
   focalizzaBlocco: (id, o) => pagina.focalizzaBlocco(id, o),
+  bloccoEl: (id) => pagina.bloccoEl(id),
+  focalizzaCornice: (id) => pagina.bloccoEl(id)?.focus(),
   focalizzaTitolo: () => pagina.focalizzaTitolo(),
   focalizzaInvito: () => pagina.focalizzaInvito(),
 };
 
 const intestazione = montaIntestazione(ctx, barra);
+montaSalvataggio(ctx, barra, { attivo: !params.has('demo') && !params.has('senzasalvataggio') }); // ripristina il lavoro salvato PRIMA che gli altri moduli disegnino
 const navigazione = montaNavigazione(ctx, indice);
+ctx.indice = navigazione.cassetto; // apri()/chiudi()/aperto(): i moduli non toccano piu la classe di .app
 const pagina = montaPagina(ctx, areaModifica);
 const anteprima = montaAnteprima(ctx, areaAnteprima);
 const pannello = montaPannello(ctx, pannelloEl);

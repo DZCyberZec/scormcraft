@@ -32,7 +32,15 @@ export function svgStatico(markup) {
 
 // Sposta/inserisce i figli di `contenitore` nell'ordine `voluti` toccando il DOM il meno possibile
 // (un nodo spostato perde il fuoco e il cursore: chi scrive non deve mai accorgersene).
+// Il nodo che contiene il fuoco non si sposta mai: si mettono gli altri prima e dopo di lui (Alt+Su sposta il vicino, non il blocco col cursore).
 export function ordina(contenitore, voluti) {
+  const f = voluti.findIndex((nodo) => nodo.contains(document.activeElement));
+  if (f >= 0 && voluti[f].parentNode === contenitore) {
+    for (const c of [...contenitore.children]) if (!voluti.includes(c)) c.remove();
+    for (let i = f - 1; i >= 0; i--) if (voluti[i].nextElementSibling !== voluti[i + 1]) contenitore.insertBefore(voluti[i], voluti[i + 1]);
+    for (let i = f + 1; i < voluti.length; i++) if (voluti[i].previousElementSibling !== voluti[i - 1]) voluti[i - 1].after(voluti[i]);
+    return;
+  }
   voluti.forEach((nodo, i) => {
     if (contenitore.children[i] !== nodo) contenitore.insertBefore(nodo, contenitore.children[i] ?? null);
   });

@@ -1,0 +1,22 @@
+prefers-reduced-motion: no-preference -> transizioni attive: ["button.btn-icona 0.12s, 0.12s, 0.12s background-color, border-color, color","button.btn 0.12s, 0.12s, 0.12s background-color, border-color, color","button.segmento 0.12s, 0.12s, 0.12s background-color, border-color, color","button.riga-menu 0.12s opacity","span.riga-grip 0.12s opacity","svg.[object 0.12s transform","span.nav-voce 0.12s, 0.12s, 0.12s background-color, border-color, color","svg.[object 0.2s transform","span.carta-interno 0.2s transform"]; animazioni CSS: ["span. avanza 12s"]; animazioni Web in corso: ["CSSAnimation:avanza 12000"]; carta (durata, transform): 0.2s matrix3d(-1, 0, 0, 0, 0, 1, 0,
+prefers-reduced-motion: reduce -> transizioni attive: []; animazioni CSS: []; animazioni Web in corso: []; carta (durata, transform): 0s matrix3d(-1, 0, 0, 0, 0, 1, 0,
+Tema Animazioni=ridotte (senza preferenza di sistema): carta 0s | var durata=0ms
+scroll-behavior in reduce: auto
+
+forced-colors attivo: true
+Modifica|Anteprima (segmento scelto vs non scelto)
+   scelto: rgb(0, 0, 0) / rgb(255, 255, 255) / rgb(0, 0, 0) / 0px / rgb(0, 0, 0) / none / auto
+   altro : rgb(0, 0, 0) / rgba(255, 255, 255, 0) / rgb(0, 0, 0) / 0px / rgb(0, 0, 0) / none / auto
+   -> diversi
+Indice: lezione corrente vs altra
+   scelto: rgb(0, 0, 0) / rgb(255, 255, 255) / rgb(0, 0, 0) / 0px / rgb(0, 0, 0) / none / auto
+   altro : rgb(0, 0, 0) / rgba(255, 255, 255, 0) / rgb(0, 0, 0) / 0px / rgb(0, 0, 0) / none / auto
+   -> diversi
+Quiz (modifica) radio della risposta corretta: true: rgb(255, 255, 255) / rgb(0, 0, 0) / icona 1 | false: rgb(255, 255, 255) / rgb(0, 0, 0) / icona 0 | false: rgb(255, 255, 255) / rgb(0, 0, 0) / icona 0 | true: rgb(255, 255, 255) / rgb(0, 0, 0) / icona 1 | false: rgb(255, 255, 255) / rgb(0, 0, 0) / icona 0 | false: rgb(255, 255, 255) / rgb(0, 0, 0) / icona 0
+Pulsante "Proprieta del blocco" premuto: rgb(0, 0, 0) / rgb(255, 255, 255) / rgb(0, 0, 0) / 1px / rgb(0, 0, 0) / none / auto | non premuto: (confronto in screenshot)
+Scheda selezionata vs non: rgb(0, 0, 0) / rgba(255, 255, 255, 0) / rgb(0, 0, 0) / 0px / rgb(0, 0, 0) / none / auto  ||  rgb(0, 0, 0) / rgba(255, 255, 255, 0) / rgb(0, 0, 0) / 0px / rgb(0, 0, 0) / none / auto  -> INDISTINGUIBILI
+Quiz risposta giusta vs neutra: rgb(0, 0, 0) / rgb(255, 255, 255) / rgb(0, 0, 0) / 2px / rgb(0, 0, 0) / none / auto  ||  rgb(0, 0, 0) / rgb(255, 255, 255) / rgb(0, 0, 0) / 1px / rgb(0, 0, 0) / none / auto
+Fuoco in forced-colors: quiz-scelta giusta outline=solid 3px rgba(5, 0, 73, 0.8)
+
+prefers-color-scheme: dark -> sfondo body rgb(238, 233, 223), color-scheme=normal (l'interfaccia non ha tema scuro: resta chiara, leggibile; i controlli nativi restano chiari)
+prefers-contrast: more -> nessuna regola dedicata (grep): bordo controlli rgb(135, 128, 105)

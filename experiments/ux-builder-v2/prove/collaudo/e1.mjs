@@ -1,0 +1,13 @@
+import { avvia, URL_V2, attesa } from './cdp.mjs';
+const b = await avvia({ url: URL_V2 });
+await b.clicSel('.porta.principale');
+await attesa(300);
+await b.shot('e1-libreria.png');
+console.log(await b.js(`JSON.stringify([...document.querySelectorAll('dialog[open] .tessera')].map(x=>x.dataset.tipo))`));
+await b.clicSel('.tessera[data-tipo="titolo"]'); await attesa(300);
+console.log(await b.js(`JSON.stringify({a:document.activeElement.className, st:__builder.stato().blocchi.map(x=>x.tipo)})`));
+await b.scrivi('Benvenuti al corso');
+console.log(await b.js(`JSON.stringify({st:__builder.stato().blocchi})`));
+await b.shot('e1-titolo.png');
+console.log(b.log.join('\n'));
+b.chiudi();

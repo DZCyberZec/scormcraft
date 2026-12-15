@@ -118,6 +118,7 @@ export function montaPagina(ctx, contenitore) {
       (campoEl ?? u.blocco).focus();
       if (campoEl && inFondo) { const r = document.createRange(); r.selectNodeContents(campoEl); r.collapse(false); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
     },
+    bloccoEl: (id) => unita.get(id)?.blocco ?? null,
     focalizzaTitolo: () => titolo.el.focus(),
     focalizzaInvito: () => invito.querySelector('button')?.focus(),
   };

@@ -4,6 +4,7 @@ import { h } from './dom.js';
 import { icona, marchio } from './icone.js';
 import { trovaLezione } from '../../core/contenuti.js';
 import { apriPannelloTema } from './pannello-tema.js';
+import { gruppoRadio } from './gruppo-radio.js';
 
 export function montaIntestazione(ctx, contenitore) {
   const { bu } = ctx;
@@ -11,13 +12,15 @@ export function montaIntestazione(ctx, contenitore) {
   const annulla = h('button', { type: 'button', classe: 'btn-icona', title: 'Annulla (Ctrl+Z)', 'aria-label': 'Annulla', onClick: () => ctx.annulla() }, icona('undo'));
   const ripristina = h('button', { type: 'button', classe: 'btn-icona', title: 'Ripristina (Ctrl+Maiusc+Z)', 'aria-label': 'Ripristina', onClick: () => ctx.ripristina() }, icona('redo'));
   const modo = (id, ic, testo) => h('button', { type: 'button', role: 'radio', classe: 'segmento', dati: { modo: id }, onClick: () => bu.impostaUi('modalita', id) }, icona(ic, 's'), h('span', { classe: 'testo-btn' }, testo));
-  const indice = h('button', { type: 'button', classe: 'btn-icona btn-indice', title: 'Mostra o nascondi l\'indice del corso', 'aria-label': 'Indice del corso', 'aria-pressed': 'false', onClick: () => { const app = document.querySelector('.app'); app.classList.toggle('indice-aperto'); indice.setAttribute('aria-pressed', String(app.classList.contains('indice-aperto'))); } }, icona('book'));
-  const modi = h('div', { classe: 'segmenti', role: 'radiogroup', 'aria-label': 'Modalità' }, modo('modifica', 'pencil', 'Modifica'), modo('anteprima', 'eye', 'Anteprima'));
+  const bottoniModo = [modo('modifica', 'pencil', 'Modifica'), modo('anteprima', 'eye', 'Anteprima')];
+  const indice = h('button', { type: 'button', classe: 'btn-icona btn-indice', title: 'Mostra o nascondi l\'indice del corso', 'aria-label': 'Indice del corso', 'aria-pressed': 'false', onClick: () => { const c = ctx.indice; if (c.aperto()) c.chiudi(); else c.apri(); indice.setAttribute('aria-pressed', String(c.aperto())); } }, icona('book'));
+  const modi = h('div', { classe: 'segmenti', role: 'radiogroup', 'aria-label': 'Modalità' }, bottoniModo);
+  const gruppoModo = gruppoRadio(modi, bottoniModo, { scegli: (i) => bu.impostaUi('modalita', bottoniModo[i].dataset.modo) });
   const pannello = h('button', { type: 'button', classe: 'btn-icona', title: 'Mostra o nascondi le proprietà', 'aria-label': 'Proprietà del blocco', 'aria-pressed': 'false', onClick: () => bu.impostaUi('pannelloProprieta', !bu.leggi().ui.pannelloProprieta) }, icona('panel'));
   contenitore.append(
     indice, h('div', { classe: 'marchio' }, marchio(), h('span', { classe: 'marchio-nome' }, 'ScormCraft')), briciole, h('span', { classe: 'spazio' }),
     annulla, ripristina, h('span', { classe: 'sep-v' }),
-    h('button', { type: 'button', classe: 'btn fantasma', onClick: () => apriPannelloTema(ctx) }, icona('palette', 's'), h('span', { classe: 'testo-btn' }, 'Tema')), modi, pannello);
+    h('button', { type: 'button', classe: 'btn fantasma', onClick: () => apriPannelloTema(ctx), title: 'Tema del corso (Ctrl+Alt+T)', 'aria-keyshortcuts': 'Control+Alt+T' }, icona('palette', 's'), h('span', { classe: 'testo-btn' }, 'Tema')), modi, pannello);
   let firma = '';
 
   return {
@@ -36,6 +39,7 @@ export function montaIntestazione(ctx, contenitore) {
       };
       imposta(annulla, cronologia.puoAnnullare, 'Annulla', 'Ctrl+Z'); imposta(ripristina, cronologia.puoRipristinare, 'Ripristina', 'Ctrl+Maiusc+Z');
       modi.querySelectorAll('button').forEach((b) => { const on = b.dataset.modo === ui.modalita; b.setAttribute('aria-checked', String(on)); b.classList.toggle('on', on); });
+      gruppoModo.sincronizza();
       pannello.setAttribute('aria-pressed', String(ui.pannelloProprieta));
       pannello.hidden = ui.modalita === 'anteprima';
     },

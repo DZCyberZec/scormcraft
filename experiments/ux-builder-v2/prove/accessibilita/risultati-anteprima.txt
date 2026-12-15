@@ -1,0 +1,43 @@
+Intestazioni in anteprima: H1:Il tuo primo giorno | H1:Il tuo primo giorno | H2:La giornata tipo | H3:Accoglienza | H2:Scopri di piu
+
+[Schede]
+  tablist: aria-label=null labelledby=null orientation=null (nome accessibile del tablist: vuoto -> vedi difetto)
+  fuoco sulla scheda selezionata: button[tab]..cheda-tab | Orari; tabindex=0,-1,-1
+  ArrowRight -> button[tab]..cheda-tab | Sedi; selezionata=Sedi; pannello visibile=true
+  End -> button[tab]..cheda-tab | Contatti utili
+  Home -> button[tab]..cheda-tab | Orari
+  ArrowLeft da prima -> button[tab]..cheda-tab | Contatti utili (avvolge)
+  Tab dalla scheda -> div[tabpanel]..cheda-pannello | Per ogni dubbio scrivi alla casella acco (pannello focalizzabile: tabindex=0)
+
+[Fisarmonica]
+  stato iniziale: false,false,false
+  Invio -> true,false,false; fuoco=button.fi.a-te.ta | Dove si pranza?
+  Spazio -> false,false,false
+  ArrowDown -> button.fi.a-te.ta | Dove si pranza? (nessuna navigazione con frecce: opzionale per APG)
+  regioni: region hidden=true name=fi-2-t0 | region hidden=true name=fi-2-t1 | region hidden=true name=fi-2-t2
+
+[Flashcard]
+  prima: Chi e il tuo referente? Gira la carta {"invalid":"false","focused":true,"pressed":"false"}
+  Invio -> La persona che ti accompagna nelle prime settimane. Gira la carta {"invalid":"false","focused":true,"pressed":"true"}; fuoco=button.carta girata | Chi e il tuo referente?La persona che ti
+  Spazio -> Chi e il tuo referente? Gira la carta {"invalid":"false","focused":true,"pressed":"false"}
+  contenuti nascosti dall'AX: fronte aria-hidden=false retro aria-hidden=true
+  AX carta girata: button "La persona che ti accompagna nelle prime settimane. Gira la carta" {"focused":true,"pressed":"true"}
+
+[Quiz]
+  radiogroup: [["radiogroup","Dove ritiri il badge il primo giorno?"]] radio: [["Alla reception","false"],["Dal supporto informatico","false"],["In mensa","false"]]
+  tabindex dei radio: 0,0,0 -> ogni radio e una sosta di Tab (APG vorrebbe roving + frecce)
+  ArrowDown sul radio -> button[radio].quiz-.celta | Alla reception
+  Tab -> button[radio].quiz-.celta | Dal supporto informatico
+  scelte: Alla reception | Dal supporto informati | In mensa
+  risposta SBAGLIATA con Invio -> esito (regione role=status): "Risposta non corretta."; aria-checked=Dal supporto informaticoNon corretta; verdetto nel nome: Alla reception[false] | Dal supporto informatico Non corretta[true] | In mensa[false]
+  fuoco = button[radio].quiz-.celta .bagliata | Dal supporto informaticoNon corretta; "Riprova" visibile=true
+  risposta GIUSTA con Spazio -> esito: "Risposta corretta!+10 puntiIl badge si ritira alla reception, mostrando un documento."
+  radio aria-disabled=true,true,true (restano focalizzabili e cliccabili: ok)
+  annunci registrati nella regione: ["Risposta non corretta.","Risposta corretta!+10 puntiIl badge si ritira alla reception, mostrando un documento."]
+  dopo la risposta, Tab porta a: button[radio].quiz-.celta | Dal supporto informatico
+  "Riprova" azzera: false,false,false; fuoco=body. | Per costruire una lezione serve JavaScri
+
+[Video]
+  pulsante riproduci: [] (aria-pressed + etichetta che cambia: doppia segnalazione)
+
+Landmark: banner:"" | complementary:"Indice del corso" | main:"" | navigation:"Posizione" | article:"Anteprima della lezione"

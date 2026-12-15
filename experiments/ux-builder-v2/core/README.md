@@ -42,7 +42,7 @@ Comandi (tutti annullabili tranne selezione/ui):
 | Tema | `modificaTema(percorso, valore)`, `applicaPreset(id)` |
 | Cronologia | `annulla()`, `ripristina()`, `chiudiGruppo()` |
 | Selezione / ui | `apriLezione(id)`, `seleziona(bloccoId, voceId?)`, `deseleziona()`, `bloccoVicino('su'\|'giu'\|'primo'\|'ultimo')`, `voceVicina('su'\|'giu')`, `impostaUi(chiave, valore)` |
-| Salvataggio | `esporta()` -> `{versione:2, corso, tema}` (JSON), `importa(dati)` (legge v1 e v2, migra, valida, azzera la cronologia) |
+| Salvataggio | `esporta()` -> `{versione:2, corso, tema}` (JSON), `importa(dati)` (rigoroso: vedi sotto) |
 
 `dest` = `'su'` \| `'giu'` \| indice finale (0..n-1). Per `spostaLezione` anche `{ capitoloId, indice }` (cosi si trascina tra capitoli); `'su'`/`'giu'` attraversano i capitoli.
 
@@ -54,6 +54,9 @@ Comportamenti da conoscere:
 - `modificaCampo`/`modificaVoce` su un campo di testo ricco accettano **una stringa** (testo senza formattazione) **o una lista di frammenti**; il valore salvato e sempre quello canonico. Se l'editor passa una stringa la formattazione di quel campo si perde: durante la digitazione ricostruisci i frammenti dal testo e dagli stili del campo e passa la lista.
 - `modificaTema` accetta anche un colore con contrasto insufficiente ma risponde con `avviso`.
 - `annulla()`/`ripristina()` -> `{ ok, etichetta }` (es. "Eliminazione del blocco"), `ok:false` se non c'e nulla.
+- **`importa(dati)`** e tutto-o-niente: accetta v1 e v2, **copia** il corso (`structuredClone`) e il tema (`normalizzaTema`: copia solo i percorsi di `OPZIONI_TEMA`, colori normalizzati, preset valido o `'personalizzato'`), **rifiuta le chiavi non dichiarate** (anche `__proto__`) in corso, capitoli, lezioni, blocchi e voci, valida, calcola la selezione e solo alla fine assegna lo stato e azzera la cronologia. Su `ok:false` (`'File non valido'` o l'errore preciso) lo stato non cambia. Non tiene riferimenti all'oggetto passato: modificarlo dopo non tocca il builder.
+- **`finestraMs`**: la digitazione continua si fonde in un solo passo; con `finestraMs` il passo si chiude se tra due modifiche passano piu di `finestraMs` millisecondi (l'app usa **1500**: dopo una pausa Ctrl+Z toglie solo l'ultimo pezzo scritto, non tutto il campo). Senza `finestraMs` il gruppo dura finche si chiama `chiudiGruppo()` o si cambia campo.
+- **`leggi().cronologia.passoId`**: identificatore stabile del passo corrente (non e l'indice: resta valido anche quando la pila da 200 passi e piena e scorre). L'interfaccia lo usa per legare "Annulla" di un messaggio all'azione annunciata: se `passoId` e cambiato, quell'Annulla non agisce piu. Il tema e un passo come gli altri: il limite di 200 non puo piu perdere il punto di partenza dell'annulla del pannello Tema.
 
 ```js
 const r = bu.inserisciBlocco('quiz');            // { ok:true, id:'b-..', indice:0, lezioneId:'l-..' }
@@ -74,7 +77,8 @@ I 12 tipi: `titolo, paragrafo, immagine, immagine-testo, video, avviso, elenco, 
   - `campi[nome]`: spec del campo. `tipo` e anche **il tipo di controllo**: `testo` | `testoRicco` | `scelta` (`valori`) | `interruttore` | `numero` (`min`, `max`, interi). Poi `etichetta` (italiano), `suggerimento`, `richiesto`, `predefinito`, `media?`, `effetto`.
   - `voci` (o `null`): `{ nome, plurale, min, campi, crea(n) }` per schede/fisarmonica/flashcard/elenco/quiz.
 - **`campiPannello(tipo)`**: elenco (congelato) dei campi che il pannello proprieta mostra, `[{ nome, tipo, etichetta, predefinito, valori|min,max, effetto, ... }]`, ricavato dal registro. **Il pannello si costruisce solo da qui** (piu `OPZIONI_TEMA` per il tema): un campo non registrato non esiste, e un campo registrato ha un effetto. Per `paragrafo` e vuoto (si scrive tutto nella pagina). Cio che non e nel pannello (titolo, testo, domanda, titoli e testi delle voci) si scrive direttamente nella pagina.
-- `creaBlocco(tipo, sov?)` crea un blocco con id nuovi e i valori di partenza (lancia solo per campi non ammessi: usa `bu.inserisciBlocco` nell'interfaccia). `validaBlocco(b)` -> `{ ok, errori[], avvisi[] }` (avvisi = campi richiesti vuoti, **testo alternativo dell'immagine mancante**, quiz senza risposta corretta). `migraBlocco(b)` porta un blocco v1 alla forma attuale.
+- `creaBlocco(tipo, sov?)` crea un blocco con id nuovi e i valori di partenza (lancia solo per campi non ammessi: usa `bu.inserisciBlocco` nell'interfaccia). `validaBlocco(b)` -> `{ ok, errori[], avvisi[] }` (rifiuta anche **chiavi non dichiarate** nel blocco e nelle voci) (avvisi = campi richiesti vuoti, **testo alternativo dell'immagine mancante**, quiz senza risposta corretta). `migraBlocco(b)` porta un blocco v1 alla forma attuale.
+- **Indirizzi**: `indirizzoAmmesso(valore, 'immagine'|'video')` e `erroreValore(spec, campo)`. Immagine: `http:`, `https:`, `data:image/...` o percorso relativo (anche i segnaposto SVG). Video: `http:`, `https:`, `demo:` (video dimostrativo) o relativo. Sempre rifiutati: `javascript:`, `vbscript:`, `file:`, `data:` non-immagine, `//host`, `\\`, caratteri di controllo (anche `java\nscript:`). `modificaCampo`/`modificaVoce`/`importa` rispondono `ok:false` con un messaggio ("Indirizzo non ammesso: usa http o https"); i campi del registro che li usano hanno `indirizzo: 'immagine'|'video'`. Un indirizzo valido non e verificato in rete.
 - `cercaTipi(query)` -> id dei tipi per la libreria (nome, descrizione, parole chiave; senza accenti; vuota = tutti). `tuttoIlTesto(b)` (testo semplice, senza impostazioni), `testoPrincipale(b)` (sempre **stringa** semplice, per anteprime e miniature).
 
 Valori di partenza: schede e fisarmonica 3 voci, flashcard 2, quiz 3 risposte con la prima corretta, elenco 3 voci. Vincoli: schede/fisarmonica/flashcard/elenco min 1 voce, quiz min 2 risposte e una sola corretta (la copia di una risposta non e mai la corretta; se si elimina la corretta arriva `avviso`).
@@ -88,8 +92,8 @@ Il rendering HTML e dell'anteprima (`app/`): questa tabella e il contratto. Le f
 | titolo | `livello` (scelta) | 1, 2, 3 (2) | h1/h2/h3 |
 | immagine | `src`, `alt`, `didascalia` (testo) | libero | sorgente; **alt obbligatorio** (se manca `validaBlocco` da un avviso); `figcaption`, vuota = nessuna |
 | immagine | `proporzione` (scelta) | tema, 16:9, 4:3, 1:1, originale (tema) | `proporzioneImmagine(tema, valore)` -> `aspect-ratio`; `tema` usa quella del tema |
-| immagine-testo | `src`, `alt` (testo), `posizione` (scelta) | sinistra, destra (sinistra) | sorgente e alt (obbligatorio); lato dell'immagine |
-| video | `url`, `titolo`, `didascalia` (testo) | libero | sorgente, titolo accessibile, `figcaption` |
+| immagine-testo | `src`, `alt` (testo), `posizione` (scelta) | sinistra, destra (sinistra) | sorgente e alt (obbligatorio); lato dell'immagine; la **proporzione** e quella del tema (`--tema-immagine-proporzione`, letta da CSS) |
+| video | `url` (testo, indirizzo ammesso), `titolo`, `didascalia` (testo) | http/https/relativo | anteprima e foglio mostrano l'**host** e il link «Apri il video» (`rel="noopener noreferrer"`, solo http/https); il video **non si riproduce dentro la lezione**. `titolo` = nome accessibile, `didascalia` = `figcaption` |
 | avviso | `variante` (scelta, etichetta "Tono") | info, suggerimento, attenzione, importante (info) | colore e icona del riquadro |
 | elenco | `stile` (scelta) | puntato, numerato (puntato) | `ul` o `ol` |
 | separatore | `stile` (scelta) | linea, spazio, puntini (linea) | aspetto del divisore |
@@ -157,13 +161,13 @@ L'id del blocco e quello delle voci non cambiano. Cosa succede:
 ```js
 import { temaPredefinito, modificaTema, applicaPreset, temaToCssVars, temaToAttributi, validaTema, contrasti, contrasto, OPZIONI_TEMA, PRESET } from './core/tema.js';
 Object.entries(temaToCssVars(tema)).forEach(([k, v]) => el.style.setProperty(k, v)); // variabili --tema-*
-Object.entries(temaToAttributi(tema)).forEach(([k, v]) => el.setAttribute(k, v));    // data-tema-schede / -fisarmonica / -animazioni / -pulsanti
+Object.entries(temaToAttributi(tema)).forEach(([k, v]) => el.setAttribute(k, v));    // data-tema-schede / -fisarmonica / -animazioni
 ```
-- `OPZIONI_TEMA[percorso]`: `{ tipo:'colore'|'scelta'|'intero', etichetta, valori?|min,max }` — elenca **tutte** le impostazioni (15) per costruire il pannello; ognuna cambia davvero le variabili o gli attributi, **ogni valore ammesso dà un risultato diverso dagli altri** e non esistono impostazioni del tema senza opzione (verificato dai test).
+- `OPZIONI_TEMA[percorso]`: `{ tipo:'colore'|'scelta'|'intero', etichetta, valori?|min,max }` — elenca **tutte** le impostazioni (15) per costruire il pannello; ognuna cambia davvero le variabili o gli attributi, **ogni valore ammesso dà un risultato diverso dagli altri**, e **ogni variabile `--tema-*` / attributo `data-tema-*` prodotto e letto da una regola CSS o dal renderer** (test `robustezza.test.mjs` sul testo dei file: se un'impostazione smette di essere letta il test fallisce). Rimosso `data-tema-pulsanti` (nessun CSS lo leggeva): lo stile dei pulsanti passa da `--tema-pulsante-*`.
 - `proporzioneImmagine(tema, valoreDelBlocco)` -> valore CSS di `aspect-ratio` (il blocco puo dire `tema`).
 - Percorsi: `colori.primario|sfondo|testo|accento`, `tipografia.famiglia|scala`, `spaziatura`, `pulsanti.raggio|stile`, `interazioni.schede|fisarmonica|animazioni`, `immagini.raggio|ombra|proporzione`.
 - Variabili principali: `--tema-primario/-sfondo/-testo/-accento/-superficie/-bordo/-testo-attenuato/-su-primario`, `--tema-font`, `--tema-font-base/-piccolo/-h1/-h2/-h3`, `--tema-interlinea`, `--tema-spazio-blocchi/-interno/-sezione`, `--tema-pulsante-raggio/-sfondo/-testo/-bordo`, `--tema-durata`, `--tema-immagine-raggio/-ombra/-proporzione`.
-- `contrasti(tema)` -> `[{ nome, rapporto, minimo, superato }]` (WCAG AA: 4,5 testo, 3 accento); `validaTema(tema)` -> `{ ok, errori, avvisi, contrasti }`; `contrasto('#000','#fff')` -> 21.
+- `contrasti(tema)` -> `[{ nome, rapporto, minimo, superato }]` (WCAG AA: 4,5 testo, 3 accento; include **«Testo secondario (didascalie, etichette)»**, calcolato sul testo attenuato come lo vede il lettore). `normalizzaTema(t)` -> copia pulita e completa del tema; `validaTema(tema)` -> `{ ok, errori, avvisi, contrasti }`; `contrasto('#000','#fff')` -> 21.
 - Preset: `oceano, foresta, terracotta, notte` (tutti AA). Cambiare un colore a mano imposta `preset:'personalizzato'`.
 
 ## `modelli.js`
@@ -174,8 +178,8 @@ Object.entries(temaToAttributi(tema)).forEach(([k, v]) => el.setAttribute(k, v))
 ## `selezione.js`, `cronologia.js`, `id.js`, `segnaposto.js`
 
 - `selezione.js`: funzioni pure `selezionaLezione/Blocco/Voce`, `deseleziona`, `bloccoVicino`, `voceVicina`, `riconcilia(sel, corso, hint)` (porta una selezione sporca a una valida). Il builder le chiama da solo.
-- `cronologia.js`: `creaCronologia(iniziale, { limite=200, finestraMs, ora })` generica (registra/annulla/ripristina/chiudiGruppo/info); il builder la usa su `{ contenuti, tema }`.
-- `id.js`: `nuovoId(prefisso)`. `segnaposto.js`: `svgSegnaposto(etichetta, variante)` -> data-URI SVG (nessuna rete), `URL_VIDEO_DEMO` = `'demo:video-dimostrativo'` (il player lo disegna come video sintetico).
+- `cronologia.js`: `creaCronologia(iniziale, { limite=200, finestraMs, ora })` generica (registra/annulla/ripristina/chiudiGruppo/info); il builder la usa su `{ contenuti, tema }`. Ogni passo ha un numero di serie; `info().passoId` e quello del passo corrente.
+- `id.js`: `nuovoId(prefisso)`. `segnaposto.js`: `svgSegnaposto(etichetta, variante)` -> data-URI SVG (nessuna rete), `eSegnaposto(valore)` (vero per i data-URI prodotti da `svgSegnaposto`: il pannello li mostra come campo vuoto invece del testo lungo, e **non svuota** un `data:` incollato dall'utente), `URL_VIDEO_DEMO` = `'demo:video-dimostrativo'` (il player lo disegna come video sintetico).
 
 ## `demo-dati.js`
 
@@ -187,6 +191,6 @@ Object.entries(temaToAttributi(tema)).forEach(([k, v]) => el.setAttribute(k, v))
 - Nessun controllo sulla dimensione del testo e nessuna sanificazione HTML: il testo dei campi non e mai HTML, **l'interfaccia deve inserirlo come testo (`textContent`) e costruire i nodi dei frammenti, non usare `innerHTML`**.
 - Testo ricco: gli offset sono nel testo semplice (code unit UTF-16, allineati alle emoji); non c'e un comando "sostituisci il testo mantenendo la formattazione": chi scrive nel campo deve ricostruire i frammenti. Nelle trasformazioni la perdita di formattazione e per tipo di formato (grassetto, corsivo, collegamenti) e per quantita di caratteri, non per singolo campo. Un collegamento e un indirizzo valido, non raggiungibile: non lo si verifica in rete.
 - Mescola e punti sono funzioni pure (`ordineVoci`, `esitoQuiz`); ordine casuale e punteggio effettivo nel player non sono qui. Numerazione, orientamento e aspetto delle impostazioni sono solo documentate per il renderer.
-- `src` delle immagini e `url` dei video sono stringhe libere (solo avviso se l'indirizzo del video non e riconosciuto).
+- `src` delle immagini e `url` dei video: ammessi solo gli schemi elencati sopra, ma non si controlla che l'indirizzo esista o che sia un'immagine vera; un `data:image/...` enorme e accettato (nessun limite di dimensione). Un video con indirizzo http/https non si incorpora (nessun player: solo link).
 - Le operazioni di `contenuti.js` accettano un corso gia valido: con un corso malformato non lanciano ma non garantiscono l'esito (usa `validaCorso`/`importa`).
 - La selezione non e nella cronologia: dopo annulla/ripristina si ripristina quella di prima del passo, riconciliata.

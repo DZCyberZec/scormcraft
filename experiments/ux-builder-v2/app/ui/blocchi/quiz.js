@@ -3,6 +3,7 @@
 import { h } from '../dom.js';
 import { icona } from '../icone.js';
 import { campoBlocco, campoVoce, elencoVoci, nota } from './comune.js';
+import { gruppoRadio } from '../gruppo-radio.js';
 
 export function monta(ctx, b) {
   const domanda = campoBlocco(ctx, b.id, 'domanda', { etichetta: 'Domanda', segnaposto: 'Scrivi la domanda', classe: 'b-quiz-domanda' });
@@ -28,15 +29,18 @@ export function monta(ctx, b) {
       };
     },
   });
+  const gruppoEl = h('div', { classe: 'quiz-gruppo', role: 'radiogroup', 'aria-label': 'Risposte: scegli quella giusta' }, lista.el);
+  const gruppo = gruppoRadio(gruppoEl, () => [...gruppoEl.querySelectorAll('.radio')]); // frecce spostano il fuoco, Invio/Spazio sceglie
   const el = h('div', { classe: 'b-quiz' },
     h('span', { classe: 'quiz-tag' }, icona('quiz', 's'), 'Quiz · una sola risposta giusta'),
-    domanda.el, h('div', { classe: 'quiz-gruppo', role: 'radiogroup', 'aria-label': 'Risposte: scegli quella giusta' }, lista.el), senza,
+    domanda.el, gruppoEl, senza,
     h('div', { classe: 'quiz-spieg' }, h('span', { classe: 'dettaglio-etichetta', 'aria-hidden': 'true' }, 'Spiegazione dopo la risposta'), spiegazione.el));
   return {
     el,
     aggiorna(blocco, info) {
       domanda.aggiorna(blocco); spiegazione.aggiorna(blocco);
       lista.aggiorna(blocco, info);
+      gruppo.sincronizza();
       senza.hidden = blocco.voci.some((v) => v.corretta);
     },
   };

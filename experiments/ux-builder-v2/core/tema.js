@@ -73,6 +73,7 @@ export function contrasto(a, b) {
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 }
 const mescola = (a, b, t) => `#${rgb(a).map((v, i) => Math.round(v + (rgb(b)[i] - v) * t).toString(16).padStart(2, '0')).join('')}`;
+const attenuato = (c) => mescola(c.testo, c.sfondo, 0.3); // didascalie, segnaposto, etichette
 const suColore = (sfondo) => (contrasto('#ffffff', sfondo) >= contrasto('#111111', sfondo) ? '#ffffff' : '#111111');
 
 // ---------- validazione ----------
@@ -89,6 +90,7 @@ export function contrasti(tema) {
   const pieno = tema.pulsanti.stile === 'pieno';
   const coppie = [
     ['Testo su sfondo', testo, sfondo, 4.5],
+    ['Testo secondario (didascalie, etichette)', attenuato(tema.colori), sfondo, 4.5],
     [pieno ? 'Testo dei pulsanti' : 'Testo dei pulsanti (contorno)', pieno ? suColore(primario) : primario, pieno ? primario : sfondo, 4.5],
     ['Collegamenti su sfondo', primario, sfondo, 4.5],
     ['Accento su sfondo', accento, sfondo, 3],
@@ -110,6 +112,18 @@ export function validaTema(tema) {
   const c = contrasti(tema);
   const avvisi = c.filter((x) => !x.superato).map((x) => `${x.nome}: contrasto ${fmt(x.rapporto)}:1, ne servono almeno ${fmt(x.minimo)}:1`);
   return { ok: true, errori, avvisi, contrasti: c };
+}
+
+// Copia pulita di un tema da fonte non fidata (file importato): solo i percorsi di OPZIONI_TEMA, colori normalizzati. null se non valido.
+export function normalizzaTema(t) {
+  if (!t || typeof t !== 'object' || !validaTema(t).ok) return null;
+  const n = { preset: t.preset === 'personalizzato' || (typeof t.preset === 'string' && Object.hasOwn(PRESET, t.preset)) ? t.preset : 'personalizzato' };
+  for (const [percorso, spec] of Object.entries(OPZIONI_TEMA)) {
+    const chiavi = percorso.split('.'), ultimo = chiavi.pop();
+    const v = leggi(t, percorso);
+    chiavi.reduce((o, k) => (o[k] ??= {}), n)[ultimo] = spec.tipo === 'colore' ? normalizzaColore(v) : v;
+  }
+  return n;
 }
 
 // Modifica pura: { ok, tema, avviso? }. L'avviso segnala un contrasto insufficiente ma la modifica si applica.
@@ -146,7 +160,7 @@ export function temaToCssVars(tema) {
     '--tema-accento': c.accento,
     '--tema-superficie': mescola(c.sfondo, c.testo, 0.05),
     '--tema-bordo': mescola(c.sfondo, c.testo, 0.2),
-    '--tema-testo-attenuato': mescola(c.testo, c.sfondo, 0.3),
+    '--tema-testo-attenuato': attenuato(c),
     '--tema-su-primario': suColore(c.primario),
     '--tema-font': FAMIGLIE[t.famiglia],
     '--tema-font-base': px(sc.base),
@@ -175,6 +189,5 @@ export function temaToAttributi(tema) {
     'data-tema-schede': tema.interazioni.schede,
     'data-tema-fisarmonica': tema.interazioni.fisarmonica,
     'data-tema-animazioni': tema.interazioni.animazioni,
-    'data-tema-pulsanti': tema.pulsanti.stile,
   };
 }

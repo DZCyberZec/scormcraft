@@ -1,0 +1,56 @@
+[
+ {
+  "op": "1. Inserire un blocco paragrafo (pronto per scrivere)",
+  "v2": "2 clic (cursore gia nel blocco)",
+  "v1": "",
+  "note": "alternativa v2: Invio a fine testo = 1 tasto; \"/\" in paragrafo vuoto"
+ },
+ {
+  "op": "2. Inserire un quiz da zero con 3 risposte",
+  "v2": "struttura: 2 clic (quiz, 3 risposte, 1 corretta di default); con domanda e 3 risposte scritte: 5 clic (Risposta 1/Risposta 2/Risposta 3)",
+  "v1": "non disponibile",
+  "note": "v1: menu \"Aggiungi contenuto\" offre solo Paragrafo e Titolo"
+ },
+ {
+  "op": "3. Aggiungere una voce a una fisarmonica",
+  "v2": "blocco non selezionato: 2 clic - il PRIMO clic si perde: i comandi si spostano quando il blocco si seleziona (difetto) (voci 3 -> 4); blocco gia selezionato: 1 clic",
+  "v1": "non disponibile",
+  "note": "v1: nessun comando per aggiungere voci"
+ },
+ {
+  "op": "4. Spostare un blocco di una posizione",
+  "v2": "2 clic (spostato)",
+  "v1": "",
+  "note": "alternativa v2: Alt+Giu = 1 tasto; trascinamento = 1 gesto"
+ },
+ {
+  "op": "5. Duplicare un blocco",
+  "v2": "2 clic (16 -> 17)",
+  "v1": "",
+  "note": "alternativa v2: Ctrl+D = 1 tasto"
+ },
+ {
+  "op": "6. Eliminare un blocco e annullare",
+  "v2": "3 clic (17 -> 16 -> 17)",
+  "v1": "",
+  "note": "alternativa v2: Ctrl+Z = 1 tasto per annullare"
+ },
+ {
+  "op": "7. Cambiare il colore principale del tema",
+  "v2": "con colori pronti: 2 clic (#1d4ed8 -> #b3411a, effetto subito nel foglio); con colore a scelta: 2 clic + selettore colore del sistema (non misurabile in headless)",
+  "v1": "non disponibile",
+  "note": "v1: nessun tema"
+ },
+ {
+  "op": "8. Applicare un modello",
+  "v2": "lezione vuota: 2 clic (8 blocchi); lezione con contenuto: 4 clic + 2 tasti (+ 7 caratteri \"modello\" digitati)",
+  "v1": "non disponibile",
+  "note": "v1: nessun modello"
+ },
+ {
+  "op": "9. Creare una nuova lezione e rinominarla",
+  "v2": "1 clic + digitazione (lezioni 8 -> 9; titolo \"Lezione nuova\")",
+  "v1": "non disponibile",
+  "note": "v1: nessun comando per aggiungere/rinominare pagine"
+ }
+]

@@ -37,8 +37,10 @@ export function creaBuilder({ corso, tema, limiteCronologia = 200, finestraMs, o
     const { stato: nuovo, ...resto } = r;
     if (nuovo === contenuti) return { ok: true, cambiato: false, ...resto };
     const prima = selezione;
+    // La selezione si calcola PRIMA di assegnare: se qualcosa lancia, lo stato non resta a meta.
+    const nuovaSelezione = S.riconcilia(dopo ? dopo(r, prima) : prima, nuovo, { lezioneId: r.lezioneId, indice: r.indice, voceIndice: r.indice });
     contenuti = nuovo;
-    selezione = S.riconcilia(dopo ? dopo(r, prima) : prima, contenuti, { lezioneId: r.lezioneId, indice: r.indice, voceIndice: r.indice });
+    selezione = nuovaSelezione;
     storia.registra({ contenuti, tema: temaCorrente }, { etichetta, gruppo, meta: prima });
     pubblica();
     return { ok: true, ...resto };
@@ -158,14 +160,19 @@ export function creaBuilder({ corso, tema, limiteCronologia = 200, finestraMs, o
     esporta: () => ({ versione: VERSIONE_SALVATAGGIO, corso: contenuti, tema: temaCorrente }),
     importa(dati) {
       // v1 (testi semplici, senza impostazioni dei blocchi) e v2 (testo ricco) si leggono entrambe; si salva sempre in v2.
-      const nuovoCorso = dati?.versione === 1 || dati?.versione === 2 ? C.migraCorso(dati.corso).stato : null;
-      const v = nuovoCorso ? C.validaCorso(nuovoCorso) : { ok: false, errori: ['Formato sconosciuto'] };
-      if (!v.ok) return { ok: false, errore: v.errori[0] };
-      const t = dati.tema ?? T.temaPredefinito();
-      if (!T.validaTema(t).ok) return { ok: false, errore: 'Tema non valido' };
+      // Tutto si prepara e si controlla prima di toccare lo stato: un file rifiutato non cambia niente. Corso e tema sono copie: chi chiama puo' riusare `dati`.
+      let nuovoCorso, t, sel;
+      try {
+        nuovoCorso = dati?.versione === 1 || dati?.versione === 2 ? structuredClone(C.migraCorso(dati.corso).stato) : null;
+        const v = nuovoCorso ? C.validaCorso(nuovoCorso) : { ok: false, errori: ['Formato sconosciuto'] };
+        if (!v.ok) return { ok: false, errore: v.errori[0] };
+        t = T.normalizzaTema(dati.tema ?? T.temaPredefinito());
+        if (!t) return { ok: false, errore: 'Tema non valido' };
+        sel = S.riconcilia(S.selezioneVuota(), nuovoCorso);
+      } catch { return { ok: false, errore: 'File non valido' }; }
       contenuti = nuovoCorso;
       temaCorrente = t;
-      selezione = S.riconcilia(S.selezioneVuota(), contenuti);
+      selezione = sel;
       storia.reimposta({ contenuti, tema: temaCorrente });
       pubblica();
       return { ok: true };

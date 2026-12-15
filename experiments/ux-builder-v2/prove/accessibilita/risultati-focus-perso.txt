@@ -1,0 +1,24 @@
+FUOCO PERSO | Trasforma in: Invio su una voce del menu -> document.body
+ok          | Elimina il blocco (pulsante barra, Invio) -> div[textbox].campo-te.to b-elenco-te.to | Testo della voce
+ok          | Duplica il blocco (pulsante, Invio) -> button.btn-icona | Duplica il blocco
+ok          | Sposta il blocco giu (pulsante, Invio) -> button.btn-icona | Sposta il blocco giù (ora è il 7 di 12)
+ok          | Elimina blocco con tasto Canc sulla cornice -> div[textbox].campo-te.to b-elenco-te.to | Testo della voce
+ok          | Elimina voce (pulsante Elimina: voce 2 di 3) -> div[textbox].campo-te.to b-elenco-te.to | Testo della voce
+ok          | Duplica voce -> button.btn-icona | Duplica: voce 3 di 4
+ok          | Sposta voce giu -> button.btn-icona | Sposta giù: voce 2 di 3
+ok          | Aggiungi una voce -> input.riga-input | Nuovo nome
+ok          | Quiz: segna come corretta la risposta 2 -> button[radio].radio | Risposta 2: è la risposta corretta
+ok          | Quiz: elimina risposta 3 -> div[textbox].campo-te.to b-quiz-ri.po.ta | Testo della risposta
+FUOCO PERSO | Messaggio "Annulla" (dopo eliminazione), Invio sul pulsante -> document.body
+FUOCO PERSO | Messaggio: "Chiudi il messaggio" -> document.body
+ok          | Annulla dalla barra alta (Invio) -> button.btn-icona | Annulla
+ok          | Ctrl+Z dal campo -> div[textbox].campo-te.to b-paragrafo-te.to | Paragrafo
+ok          | Indice: Nuova lezione (treeitem "Aggiungi una lezione") -> div[textbox].campo-te.to lezione-titolo | Titolo della lezione
+ok          | Indice: Nuovo capitolo -> input.riga-input | Nuovo nome
+ok          | Indice: Ctrl+D duplica lezione -> div[treeitem].riga riga-lez corrente | Lezione 1 (copia)
+ok          | Indice: Canc elimina lezione (dopo duplicare) -> div[treeitem].riga riga-lez corrente | Lezione 1
+ok          | Indice: F2 rinomina + Invio -> div[treeitem].riga riga-lez corrente | Nuovo nome
+ok          | Indice: Alt+Giu sposta lezione -> div[treeitem].riga riga-lez corrente | Lezione 1 (copia)
+ok          | Modalita Anteprima (Invio su radio) -> button[radio]..egmento on | Anteprima
+ok          | Anteprima -> Modifica (Invio) -> button[radio]..egmento on | Modifica
+ok          | Pannello proprieta: Invio su "Proprieta del blocco" -> button.btn-icona | Proprietà del blocco

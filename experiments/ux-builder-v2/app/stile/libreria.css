@@ -30,7 +30,7 @@
 .slash-voce .i { margin-top: 2px; color: var(--abete); }
 .slash-voce b { display: block; font-weight: 600; }
 .slash-voce small { display: block; margin-top: 1px; font-size: 12.5px; color: var(--inchiostro-2); }
-.slash-voce[aria-selected="true"] { background: var(--abete-tinta); box-shadow: inset 3px 0 0 var(--abete); }
+.slash-voce[aria-selected="true"] { background: var(--abete-tinta); outline: 2px solid var(--abete); outline-offset: -2px; }
 .slash-vuoto { padding: var(--s3) var(--s4); color: var(--inchiostro-2); }
 .slash-aiuto { padding: var(--s2) var(--s3); border-top: 1px solid var(--linea); font-size: 12.5px; color: var(--inchiostro-2); }
 .slash-aiuto kbd { margin-right: 2px; }

@@ -1,0 +1,40 @@
+
+##### 100% 1366x768 #####
+pagina vuota: viewport 1366x768; scorrimento orizzontale pagina=false; scroller orizzontali=nessuno; 2D=0; testo tagliato=nessuno; fuori dal bordo destro=nessuno
+pagina con 12 blocchi (quiz selezionato): viewport 1366x768; scorrimento orizzontale pagina=false; scroller orizzontali=nessuno; 2D=0; testo tagliato=nessuno; fuori dal bordo destro=nessuno
+pannello proprieta aperto (quiz): viewport 1366x768; scorrimento orizzontale pagina=false; scroller orizzontali=nessuno; 2D=0; testo tagliato=nessuno; fuori dal bordo destro=nessuno
+anteprima (12 blocchi): viewport 1366x768; scorrimento orizzontale pagina=false; scroller orizzontali=nessuno; 2D=0; testo tagliato=nessuno; fuori dal bordo destro=nessuno
+anteprima smartphone: viewport 1366x768; scorrimento orizzontale pagina=false; scroller orizzontali=nessuno; 2D=0; testo tagliato=nessuno; fuori dal bordo destro=nessuno
+finestra libreria: {"w":880,"h":720,"top":24,"left":243,"scroller":["lib-contenuto 1342>528"],"chiudiVisibile":true,"dialogScrollY":false}; pagina oriz=false; scroller oriz=nessuno; 2D=0; tagliato=p.solo-lettori "12 blocchi" 65>1
+finestra tema: {"w":1120,"h":720,"top":24,"left":123,"scroller":["tema-comandi 2370>661","tema-anteprima 1274>661"],"chiudiVisibile":true,"dialogScrollY":false}; pagina oriz=false; scroller oriz=nessuno; 2D=0; tagliato=nessuno
+finestra scorciatoie: {"w":680,"h":720,"top":24,"left":343,"scroller":["scorciatoie-corpo 976>661"],"chiudiVisibile":true,"dialogScrollY":false}; pagina oriz=false; scroller oriz=nessuno; 2D=0; tagliato=nessuno
+
+##### 200% (683x384 CSS) #####
+pagina vuota: viewport 683x384; scorrimento orizzontale pagina=false; scroller orizzontali=nessuno; 2D=0; testo tagliato=nessuno; fuori dal bordo destro=nessuno
+pagina con 12 blocchi (quiz selezionato): viewport 683x384; scorrimento orizzontale pagina=false; scroller orizzontali=nessuno; 2D=0; testo tagliato=nessuno; fuori dal bordo destro=nessuno
+pannello proprieta aperto (quiz): viewport 683x384; scorrimento orizzontale pagina=false; scroller orizzontali=nessuno; 2D=0; testo tagliato=nessuno; fuori dal bordo destro=nessuno
+anteprima (12 blocchi): viewport 683x384; scorrimento orizzontale pagina=false; scroller orizzontali=nessuno; 2D=0; testo tagliato=nessuno; fuori dal bordo destro=nessuno
+anteprima smartphone: viewport 683x384; scorrimento orizzontale pagina=false; scroller orizzontali=nessuno; 2D=0; testo tagliato=nessuno; fuori dal bordo destro=nessuno
+finestra libreria: {"w":683,"h":384,"top":0,"left":0,"scroller":["lib-contenuto 2466>182"],"chiudiVisibile":true,"dialogScrollY":false}; pagina oriz=false; scroller oriz=div.chip-gruppo 714>683; 2D=0; tagliato=p.solo-lettori "12 blocchi" 65>1
+finestra tema: {"w":649,"h":336,"top":24,"left":17,"scroller":["tema-comandi 2619>139","tema-anteprima 1247>137"],"chiudiVisibile":true,"dialogScrollY":false}; pagina oriz=false; scroller oriz=nessuno; 2D=0; tagliato=nessuno
+finestra scorciatoie: null; pagina oriz=false; scroller oriz=nessuno; 2D=0; tagliato=nessuno
+
+##### 400% (341x192 CSS) #####
+pagina vuota: viewport 342x192; scorrimento orizzontale pagina=false; scroller orizzontali=div.tavolo-scroll 290>271 (anche verticale: 2D); 2D=1; testo tagliato=nessuno; fuori dal bordo destro=nessuno
+pagina con 12 blocchi (quiz selezionato): viewport 342x192; scorrimento orizzontale pagina=false; scroller orizzontali=nessuno; 2D=0; testo tagliato=nessuno; fuori dal bordo destro=nessuno
+pannello proprieta aperto (quiz): viewport 342x192; scorrimento orizzontale pagina=false; scroller orizzontali=nessuno; 2D=0; testo tagliato=nessuno; fuori dal bordo destro=nessuno
+anteprima (12 blocchi): viewport 342x192; scorrimento orizzontale pagina=false; scroller orizzontali=nessuno; 2D=0; testo tagliato=nessuno; fuori dal bordo destro=nessuno
+anteprima smartphone: viewport 342x192; scorrimento orizzontale pagina=false; scroller orizzontali=nessuno; 2D=0; testo tagliato=nessuno; fuori dal bordo destro=nessuno
+finestra libreria: {"w":342,"h":192,"top":0,"left":0,"scroller":["chip-gruppo 64>38","lib-contenuto 1825>16"],"chiudiVisibile":true,"dialogScrollY":false}; pagina oriz=false; scroller oriz=div.chip-gruppo 714>342 (anche verticale: 2D); 2D=1; tagliato=p.solo-lettori "12 blocchi" 65>1
+finestra tema: {"w":308,"h":144,"top":24,"left":17,"scroller":["tema-comandi 2951>24","tema-anteprima 1292>68"],"chiudiVisibile":true,"dialogScrollY":true}; pagina oriz=false; scroller oriz=nessuno; 2D=0; tagliato=nessuno
+finestra scorciatoie: null; pagina oriz=false; scroller oriz=nessuno; 2D=0; tagliato=nessuno
+
+##### reflow 320x256 #####
+pagina vuota: viewport 320x256; scorrimento orizzontale pagina=false; scroller orizzontali=div.tavolo-scroll 290>249 (anche verticale: 2D); 2D=1; testo tagliato=nessuno; fuori dal bordo destro=nessuno
+pagina con 12 blocchi (quiz selezionato): viewport 320x256; scorrimento orizzontale pagina=false; scroller orizzontali=nessuno; 2D=0; testo tagliato=nessuno; fuori dal bordo destro=nessuno
+pannello proprieta aperto (quiz): viewport 320x256; scorrimento orizzontale pagina=false; scroller orizzontali=nessuno; 2D=0; testo tagliato=nessuno; fuori dal bordo destro=nessuno
+anteprima (12 blocchi): viewport 320x256; scorrimento orizzontale pagina=false; scroller orizzontali=nessuno; 2D=0; testo tagliato=nessuno; fuori dal bordo destro=nessuno
+anteprima smartphone: viewport 320x256; scorrimento orizzontale pagina=false; scroller orizzontali=nessuno; 2D=0; testo tagliato=nessuno; fuori dal bordo destro=nessuno
+finestra libreria: {"w":320,"h":256,"top":0,"left":0,"scroller":["lib-contenuto 1823>54"],"chiudiVisibile":true,"dialogScrollY":false}; pagina oriz=false; scroller oriz=div.chip-gruppo 714>320; 2D=0; tagliato=p.solo-lettori "12 blocchi" 65>1
+finestra tema: {"w":286,"h":208,"top":24,"left":17,"scroller":["tema-comandi 3043>57","tema-anteprima 1400>91"],"chiudiVisibile":true,"dialogScrollY":false}; pagina oriz=false; scroller oriz=nessuno; 2D=0; tagliato=nessuno
+finestra scorciatoie: null; pagina oriz=false; scroller oriz=nessuno; 2D=0; tagliato=nessuno

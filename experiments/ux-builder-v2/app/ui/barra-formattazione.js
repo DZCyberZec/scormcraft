@@ -5,7 +5,7 @@
 // Tastiera: Ctrl/Cmd+B, I, K sul testo selezionato; Tab dal testo entra nella barra; frecce tra i pulsanti; Esc o Tab dalla barra
 // riporta nel testo con la selezione. Il testo ricco si ricostruisce nel DOM con scriviTesto (nodi, mai innerHTML).
 import { h, svgStatico } from './dom.js';
-import { leggiTesto, uguali } from './testo-dom.js';
+import { offsetDa, puntoDa } from './testo-dom.js';
 import { trovaBlocco } from '../../core/contenuti.js';
 import { TIPI } from '../../core/tipi-blocco.js';
 import { formatoSelezione, linkValido, testoSemplice } from '../../core/testo-ricco.js';
@@ -21,27 +21,10 @@ function iconaLink() {
   return svg;
 }
 
-// ---------- posizione nel campo: offset del testo semplice <-> punti del DOM ----------
-function offset(el, nodo, off) {
-  const r = document.createRange();
-  r.setStart(el, 0); r.setEnd(nodo, off);
-  const n = r.toString().replace(/​/g, '').length + r.cloneContents().querySelectorAll('br').length; // un <br> vale un a capo
-  return Math.min(n, leggiTesto(el, false).length); // il <br> finale e solo un segnaposto
-}
-function punto(el, n) {
-  let resto = n;
-  const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
-  for (let nodo = w.nextNode(); nodo; nodo = w.nextNode()) {
-    if (nodo.nodeType === Node.TEXT_NODE) { if (resto <= nodo.data.length) return [nodo, resto]; resto -= nodo.data.length; } else if (nodo.nodeName === 'BR') {
-      if (resto === 0) return [nodo.parentNode, [...nodo.parentNode.childNodes].indexOf(nodo)];
-      resto -= 1;
-    }
-  }
-  return [el, el.childNodes.length];
-}
+// ---------- posizione nel campo: offset del testo semplice <-> punti del DOM (la regola e in testo-dom.js) ----------
 function intervallo(el, da, a) {
   const r = document.createRange();
-  r.setStart(...punto(el, da)); r.setEnd(...punto(el, a));
+  r.setStart(...puntoDa(el, da)); r.setEnd(...puntoDa(el, a));
   return r;
 }
 
@@ -73,11 +56,10 @@ export function collega(ctx) {
     const el = radice?.closest('.campo-testo');
     const campo = el?.isConnected && identifica(el);
     if (!campo) return null;
-    const da = offset(el, r.startContainer, r.startOffset), a = offset(el, r.endContainer, r.endOffset);
+    const da = offsetDa(el, r.startContainer, r.startOffset), a = offsetDa(el, r.endContainer, r.endOffset);
     return a > da ? { el, ...campo, da, a } : null;
   }
-  // Il campo del nucleo non e scritto nel DOM: lo si riconosce dal contenuto (solo i campi ricchi del blocco o della voce).
-  // shortcut: con due campi ricchi uguali nello stesso blocco vale l'ordine della pagina; si risolve con un data-campo in campoBlocco/campoVoce.
+  // Il campo del nucleo si legge da data-campo (scritto da campoBlocco/campoVoce); solo i campi ricchi hanno la formattazione.
   function identifica(el) {
     const bloccoEl = el.closest('[data-blocco-id]');
     const p = bloccoEl && trovaBlocco(bu.leggi().contenuti, bloccoEl.dataset.bloccoId);
@@ -85,16 +67,9 @@ export function collega(ctx) {
     const voceEl = el.closest('[data-voce-id]');
     const voce = voceEl && p.blocco.voci?.find((v) => v.id === voceEl.dataset.voceId);
     if (voceEl && !voce) return null;
-    const specs = voce ? TIPI[p.blocco.tipo].voci.campi : TIPI[p.blocco.tipo].campi, oggetto = voce ?? p.blocco;
-    const ricchi = Object.keys(specs).filter((n) => specs[n].tipo === 'testoRicco');
-    const dom = leggiTesto(el, true);
-    const uguale = ricchi.filter((n) => uguali(dom, oggetto[n], true));
-    if (!uguale.length) return null;
-    let campo = uguale[0];
-    if (uguale.length > 1) {
-      const gemelli = [...(voceEl ?? bloccoEl).querySelectorAll('.campo-testo')].filter((x) => uguali(leggiTesto(x, true), dom, true));
-      campo = uguale[Math.min(gemelli.indexOf(el), uguale.length - 1)];
-    }
+    const specs = voce ? TIPI[p.blocco.tipo].voci.campi : TIPI[p.blocco.tipo].campi;
+    const campo = el.dataset.campo;
+    if (specs[campo]?.tipo !== 'testoRicco') return null;
     return { bloccoId: p.blocco.id, voceId: voce?.id ?? null, campo };
   }
   const valoreDi = (s) => {

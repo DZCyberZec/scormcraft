@@ -1,0 +1,36 @@
+/* Adattamenti all'ambiente: contrasto forzato (Windows) e finestre su schermi molto bassi (zoom 400%). Caricato per ultimo. */
+
+/* ---------- contrasto forzato: gli stati acceso/spento si distinguono con i colori di sistema ---------- */
+@media (forced-colors: active) {
+  .int-binario { border-color: CanvasText; }
+  .int-binario i { background: CanvasText; }
+  .interruttore[aria-checked="true"] .int-binario { background: Highlight; border-color: Highlight; }
+  .interruttore[aria-checked="true"] .int-binario i { background: HighlightText; }
+  /* lo stato "scelto" e un contorno spesso + testo in grassetto (un riempimento con testo in colore di sistema viene coperto dal sottofondo del testo) */
+  .segmento.on, .scelta[aria-checked="true"], .chip-cat[aria-pressed="true"], .bf-bottone[aria-pressed="true"] { outline: 3px solid Highlight; outline-offset: -3px; font-weight: 700; }
+  .btn-icona[aria-pressed="true"] { background: Highlight; color: HighlightText; }
+  .segmento, .scelta, .btn-icona[aria-pressed] { border: 1px solid ButtonText; }
+  .preset[aria-pressed="true"] { border: 3px solid Highlight; }
+  .radio::before { border-color: CanvasText; }
+  .radio[aria-checked="true"]::before { background: Highlight; border-color: Highlight; }
+  .quiz-scelta.giusta, .quiz-scelta.sbagliata { border-width: 3px; }
+  .blocco.selezionato { outline: 2px solid Highlight; }
+}
+
+/* ---------- schermi molto bassi (400% su 1366x768 = 341x192 px): la finestra scorre per intero, nessuna barra fissa ---------- */
+@media (max-height: 520px) {
+  .dialogo { max-height: 100dvh; overflow: auto; }
+  .dialogo[open] { display: block; }
+  .dialogo-libreria, .dialogo-tema { height: auto; }
+  .dialogo-libreria .libreria-corpo, .libreria-corpo, .galleria-corpo, .lib-contenuto, .tema-comandi, .tema-anteprima, .scorciatoie-corpo, .cerca-corpo { overflow: visible; max-height: none; }
+  .tema-corpo { display: block; }
+  .tema-barra { position: static; }
+  .tema-anteprima { padding-top: var(--s4); border-bottom: 0; }
+}
+
+/* Barra alta stretta (sotto ~1000 px): lo stato del salvataggio resta come icona (il nome accessibile e nel testo, solo nascosto alla vista) e le briciole,
+   che a quella larghezza si riducono a "N... / C...", lasciano il posto a Modifica | Anteprima (D-8 di COLLAUDO.md). */
+@media (max-width: 1000px) {
+  .salvataggio .testo-btn { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .briciole { display: none; }
+}

@@ -17,7 +17,7 @@ const MODELLI_DATI = [
       ['paragrafo', { testo: 'In questo corso troverai tutto cio che serve per iniziare. Le lezioni sono brevi: puoi seguirle con calma e riprenderle quando vuoi.' }],
       ['titolo', { testo: 'Cosa imparerai', livello: 2 }],
       ['elenco', { stile: 'puntato', voci: voci('Capire gli obiettivi del corso', 'Conoscere gli argomenti principali', 'Sapere come verificare quello che hai imparato') }],
-      ['avviso', { variante: 'suggerimento', titolo: 'Come muoverti', testo: 'Usa il menu del corso per passare da una lezione all\'altra. Il tuo avanzamento viene salvato automaticamente.' }],
+      ['avviso', { variante: 'suggerimento', titolo: 'Come muoverti', testo: 'Usa il menu del corso per passare da una lezione all\'altra. Il corso ricorda a che punto sei arrivato.' }],
       ['separatore', { stile: 'linea' }],
       ['paragrafo', { testo: 'Quando sei pronto, passa alla prossima lezione.' }],
     ],

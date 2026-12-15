@@ -1,0 +1,9 @@
+interfaccia + foglio, preset oceano (modifica): 80 soste; anello min 3px; contrasto anello/fondo min 6.61:1; contrasto MIGLIORE tra anello e alone, minimo 6.61:1 (peggiore: a.salta "Vai al contenuto" anello 6.61 alone 1.20)
+modifica, preset foresta: 62 soste; anello min 3px; contrasto anello/fondo min 6.61:1; contrasto MIGLIORE tra anello e alone, minimo 6.61:1 (peggiore: button.btn-icona "Apri il pannello delle proprietà" anello 6.61 alone 1.20)
+modifica, preset terracotta: 80 soste; anello min 3px; contrasto anello/fondo min 6.61:1; contrasto MIGLIORE tra anello e alone, minimo 6.61:1 (peggiore: a.salta "Vai al contenuto" anello 6.61 alone 1.20)
+modifica, preset notte: 80 soste; anello min 3px; contrasto anello/fondo min 2.00:1; contrasto MIGLIORE tra anello e alone, minimo 6.61:1 (peggiore: button.btn-icona "Apri il pannello delle proprietà" anello 6.61 alone 1.20)
+anteprima, preset oceano: 14 soste; anello min 3px; contrasto anello/fondo min 7.16:1; contrasto MIGLIORE tra anello e alone, minimo 7.16:1 (peggiore: button[radio].segmento.on "Computer" anello 7.16 alone 1.11)
+anteprima, preset foresta: 50 soste; anello min 3px; contrasto anello/fondo min 6.61:1; contrasto MIGLIORE tra anello e alone, minimo 6.61:1 (peggiore: a.salta "Vai al contenuto" anello 6.61 alone 1.20)
+anteprima, preset terracotta: 50 soste; anello min 3px; contrasto anello/fondo min 6.61:1; contrasto MIGLIORE tra anello e alone, minimo 6.61:1 (peggiore: a.salta "Vai al contenuto" anello 6.61 alone 1.20)
+anteprima, preset notte: 50 soste; anello min 3px; contrasto anello/fondo min 2.23:1; contrasto MIGLIORE tra anello e alone, minimo 6.61:1 (peggiore: a.salta "Vai al contenuto" anello 6.61 alone 1.20)
+Campo di testo (contenteditable) col fuoco: anello 3px solid offset 1 colore [31,90,76] focus-visible=true

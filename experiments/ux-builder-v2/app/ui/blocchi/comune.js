@@ -4,21 +4,19 @@ import { icona } from '../icone.js';
 import { campo } from '../campo.js';
 import { trovaBlocco } from '../../../core/contenuti.js';
 
-export const TONI = {
-  info: { nome: 'Informazione', icona: 'info' },
-  suggerimento: { nome: 'Suggerimento', icona: 'bulb' },
-  attenzione: { nome: 'Attenzione', icona: 'warning' },
-  importante: { nome: 'Importante', icona: 'star' },
-};
-
 // Campo legato a un campo del blocco. Restituisce { el, aggiorna(blocco) }.
 export function campoBlocco(ctx, id, nome, opz) {
-  const c = campo({ ...opz, scrivi: (v) => ctx.bu.modificaCampo(id, nome, v), alBlur: () => ctx.bu.chiudiGruppo() });
+  // Un valore rifiutato dal nucleo (es. un indirizzo non ammesso) si dice subito, e uscendo dal campo si torna a quello valido.
+  const c = campo({
+    ...opz, campo: nome,
+    scrivi: (v) => { const r = ctx.bu.modificaCampo(id, nome, v); if (!r.ok) ctx.esito(r); return r; },
+    alBlur: () => { ctx.bu.chiudiGruppo(); const p = trovaBlocco(ctx.bu.leggi().contenuti, id); if (p) c.aggiorna(p.blocco[nome]); },
+  });
   return { el: c.el, aggiorna: (b) => c.aggiorna(b[nome]) };
 }
 // Campo legato a un campo di una voce. Restituisce { el, aggiorna(voce) }.
 export function campoVoce(ctx, id, voceId, nome, opz) {
-  const c = campo({ ...opz, scrivi: (v) => ctx.bu.modificaVoce(id, voceId, nome, v), alBlur: () => ctx.bu.chiudiGruppo() });
+  const c = campo({ ...opz, campo: nome, scrivi: (v) => ctx.bu.modificaVoce(id, voceId, nome, v), alBlur: () => ctx.bu.chiudiGruppo() });
   return { el: c.el, aggiorna: (v) => c.aggiorna(v[nome]) };
 }
 
@@ -104,6 +102,8 @@ export function elencoVoci(ctx, { id, nome, aggiungi, classe = '', creaRiga }) {
         const chiave = `${i}/${voci.length}/${info.selezionato}/${blocco.numera}/${blocco.stile}`;
         if (r.voce !== v || r.chiave !== chiave) {
           r.parte.aggiorna(v, i, blocco, info);
+          // stesso nome su piu righe = indistinguibili: ogni campo dice a quale voce appartiene
+          r.riga.querySelectorAll('.campo-testo').forEach((c) => { c.dataset.base ??= c.getAttribute('aria-label'); c.setAttribute('aria-label', `${c.dataset.base}: ${nome} ${i + 1} di ${voci.length}`); });
           for (const [az, b] of Object.entries(r.bottoni)) b.setAttribute('aria-label', `${ETICHETTE_AZIONE[az]}: ${nome} ${i + 1} di ${voci.length}`);
           r.voce = v; r.chiave = chiave;
         }

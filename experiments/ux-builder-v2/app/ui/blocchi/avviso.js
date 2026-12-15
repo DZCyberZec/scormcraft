@@ -1,7 +1,8 @@
 // Avviso: riquadro con tono (icona + nome del tono, mai solo colore), titolo facoltativo e testo ricco.
 import { h } from '../dom.js';
 import { icona } from '../icone.js';
-import { campoBlocco, TONI } from './comune.js';
+import { campoBlocco } from './comune.js';
+import { TONI } from '../toni.js';
 
 export function monta(ctx, b) {
   const titolo = campoBlocco(ctx, b.id, 'titolo', { etichetta: 'Titolo dell\'avviso', segnaposto: 'Titolo (facoltativo)', classe: 'b-avviso-titolo' });

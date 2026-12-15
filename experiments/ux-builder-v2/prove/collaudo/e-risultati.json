@@ -1,0 +1,1732 @@
+[
+ {
+  "combo": "1366x768 @100%",
+  "css": "1366x768",
+  "vuota": {
+   "vp": {
+    "w": 1366,
+    "h": 768
+   },
+   "docScrollW": 1366,
+   "docClientW": 1366,
+   "docScrollH": 768,
+   "docClientH": 768,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "controlli": {
+    "Annulla": "ok",
+    "Ripristina": "ok",
+    "Tema": "ok",
+    "Modifica": "ok",
+    "Anteprima": "ok",
+    "Proprieta": "ok",
+    "Indice (cassetto)": "non visibile",
+    "Nuovo capitolo": "ok",
+    "Barra blocco: sposta su": "non visibile",
+    "Barra blocco: elimina": "non visibile",
+    "Barra blocco: Trasforma in": "non visibile",
+    "Libreria: chiudi": "non visibile",
+    "Libreria: ricerca": "non visibile",
+    "Libreria: prima tessera": "non visibile",
+    "Parti da zero": "ok"
+   },
+   "piccoli": []
+  },
+  "contenuto": {
+   "vp": {
+    "w": 1366,
+    "h": 768
+   },
+   "docScrollW": 1366,
+   "docClientW": 1366,
+   "docScrollH": 768,
+   "docClientH": 768,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "controlli": {
+    "Annulla": "ok",
+    "Ripristina": "ok",
+    "Tema": "ok",
+    "Modifica": "ok",
+    "Anteprima": "ok",
+    "Proprieta": "ok",
+    "Indice (cassetto)": "non visibile",
+    "Nuovo capitolo": "ok",
+    "Barra blocco: sposta su": "ok",
+    "Barra blocco: elimina": "ok",
+    "Barra blocco: Trasforma in": "ok",
+    "Libreria: chiudi": "non visibile",
+    "Libreria: ricerca": "non visibile",
+    "Libreria: prima tessera": "non visibile",
+    "Parti da zero": "non visibile"
+   },
+   "piccoli": []
+  },
+  "libreria": {
+   "vp": {
+    "w": 1366,
+    "h": 768
+   },
+   "docScrollW": 1366,
+   "docClientW": 1366,
+   "docScrollH": 768,
+   "docClientH": 768,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "dialogoOverflowX": false,
+   "dialogoFuori": {
+    "sopra": false,
+    "sotto": false,
+    "sx": false,
+    "dx": false
+   },
+   "dialogoRect": [
+    880,
+    720
+   ],
+   "controlli": {
+    "Annulla": "COPERTO da DIV.dialogo-testa",
+    "Ripristina": "COPERTO da DIV.dialogo-testa",
+    "Tema": "COPERTO da DIV.dialogo-testa",
+    "Modifica": "COPERTO da DIALOG.dialogo dialogo-libreria",
+    "Anteprima": "COPERTO da DIALOG.dialogo dialogo-libreria",
+    "Proprieta": "COPERTO da DIALOG.dialogo dialogo-libreria",
+    "Indice (cassetto)": "non visibile",
+    "Nuovo capitolo": "COPERTO da DIALOG.dialogo dialogo-libreria",
+    "Barra blocco: sposta su": "COPERTO da rect.[object SVGAnimatedString]",
+    "Barra blocco: elimina": "COPERTO da DIV.lib-griglia",
+    "Barra blocco: Trasforma in": "COPERTO da BUTTON.tessera",
+    "Libreria: chiudi": "ok",
+    "Libreria: ricerca": "ok",
+    "Libreria: prima tessera": "ok",
+    "Parti da zero": "non visibile"
+   },
+   "piccoli": []
+  },
+  "tema": {
+   "vp": {
+    "w": 1366,
+    "h": 768
+   },
+   "docScrollW": 1366,
+   "docClientW": 1366,
+   "docScrollH": 768,
+   "docClientH": 768,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "dialogoOverflowX": false,
+   "dialogoFuori": {
+    "sopra": false,
+    "sotto": false,
+    "sx": false,
+    "dx": false
+   },
+   "dialogoRect": [
+    1120,
+    720
+   ],
+   "controlli": {
+    "Annulla": "COPERTO da DIV.dialogo-testa",
+    "Ripristina": "COPERTO da DIV.dialogo-testa",
+    "Tema": "COPERTO da DIV.dialogo-testa",
+    "Modifica": "COPERTO da DIV.dialogo-testa",
+    "Anteprima": "COPERTO da DIALOG.dialogo dialogo-tema",
+    "Proprieta": "COPERTO da DIALOG.dialogo dialogo-tema",
+    "Indice (cassetto)": "non visibile",
+    "Nuovo capitolo": "COPERTO da DIV.tema-comandi",
+    "Barra blocco: sposta su": "COPERTO da IMG.b-img",
+    "Barra blocco: elimina": "COPERTO da IMG.b-img",
+    "Barra blocco: Trasforma in": "COPERTO da IMG.b-img",
+    "Libreria: chiudi": "ok",
+    "Libreria: ricerca": "non visibile",
+    "Libreria: prima tessera": "non visibile",
+    "Parti da zero": "non visibile"
+   },
+   "piccoli": []
+  }
+ },
+ {
+  "combo": "1366x768 @125%",
+  "css": "1093x614",
+  "vuota": {
+   "vp": {
+    "w": 1093,
+    "h": 614
+   },
+   "docScrollW": 1093,
+   "docClientW": 1093,
+   "docScrollH": 614,
+   "docClientH": 614,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "controlli": {
+    "Annulla": "ok",
+    "Ripristina": "ok",
+    "Tema": "ok",
+    "Modifica": "ok",
+    "Anteprima": "ok",
+    "Proprieta": "ok",
+    "Indice (cassetto)": "non visibile",
+    "Nuovo capitolo": "ok",
+    "Barra blocco: sposta su": "non visibile",
+    "Barra blocco: elimina": "non visibile",
+    "Barra blocco: Trasforma in": "non visibile",
+    "Libreria: chiudi": "non visibile",
+    "Libreria: ricerca": "non visibile",
+    "Libreria: prima tessera": "non visibile",
+    "Parti da zero": "ok"
+   },
+   "piccoli": []
+  },
+  "contenuto": {
+   "vp": {
+    "w": 1093,
+    "h": 614
+   },
+   "docScrollW": 1093,
+   "docClientW": 1093,
+   "docScrollH": 614,
+   "docClientH": 614,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "controlli": {
+    "Annulla": "ok",
+    "Ripristina": "ok",
+    "Tema": "ok",
+    "Modifica": "ok",
+    "Anteprima": "ok",
+    "Proprieta": "ok",
+    "Indice (cassetto)": "non visibile",
+    "Nuovo capitolo": "ok",
+    "Barra blocco: sposta su": "ok",
+    "Barra blocco: elimina": "ok",
+    "Barra blocco: Trasforma in": "ok",
+    "Libreria: chiudi": "non visibile",
+    "Libreria: ricerca": "non visibile",
+    "Libreria: prima tessera": "non visibile",
+    "Parti da zero": "non visibile"
+   },
+   "piccoli": []
+  },
+  "libreria": {
+   "vp": {
+    "w": 1093,
+    "h": 614
+   },
+   "docScrollW": 1093,
+   "docClientW": 1093,
+   "docScrollH": 614,
+   "docClientH": 614,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "dialogoOverflowX": false,
+   "dialogoFuori": {
+    "sopra": false,
+    "sotto": false,
+    "sx": false,
+    "dx": false
+   },
+   "dialogoRect": [
+    880,
+    566
+   ],
+   "controlli": {
+    "Annulla": "COPERTO da DIV.dialogo-testa",
+    "Ripristina": "COPERTO da DIV.dialogo-testa",
+    "Tema": "COPERTO da DIV.dialogo-testa",
+    "Modifica": "COPERTO da DIV.dialogo-testa",
+    "Anteprima": "COPERTO da DIV.dialogo-testa",
+    "Proprieta": "COPERTO da DIALOG.dialogo dialogo-libreria",
+    "Indice (cassetto)": "non visibile",
+    "Nuovo capitolo": "COPERTO da DIV.lib-griglia",
+    "Barra blocco: sposta su": "COPERTO da BUTTON.tessera",
+    "Barra blocco: elimina": "COPERTO da BUTTON.tessera",
+    "Barra blocco: Trasforma in": "COPERTO da BUTTON.tessera",
+    "Libreria: chiudi": "ok",
+    "Libreria: ricerca": "ok",
+    "Libreria: prima tessera": "ok",
+    "Parti da zero": "non visibile"
+   },
+   "piccoli": []
+  },
+  "tema": {
+   "vp": {
+    "w": 1093,
+    "h": 614
+   },
+   "docScrollW": 1093,
+   "docClientW": 1093,
+   "docScrollH": 614,
+   "docClientH": 614,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "dialogoOverflowX": false,
+   "dialogoFuori": {
+    "sopra": false,
+    "sotto": false,
+    "sx": false,
+    "dx": false
+   },
+   "dialogoRect": [
+    1059,
+    566
+   ],
+   "controlli": {
+    "Annulla": "COPERTO da DIV.dialogo-testa",
+    "Ripristina": "COPERTO da DIV.dialogo-testa",
+    "Tema": "COPERTO da DIV.dialogo-testa",
+    "Modifica": "COPERTO da DIV.dialogo-testa",
+    "Anteprima": "COPERTO da DIV.dialogo-testa",
+    "Proprieta": "COPERTO da DIV.dialogo-testa",
+    "Indice (cassetto)": "non visibile",
+    "Nuovo capitolo": "COPERTO da LABEL.",
+    "Barra blocco: sposta su": "COPERTO da IMG.b-img",
+    "Barra blocco: elimina": "COPERTO da IMG.b-img",
+    "Barra blocco: Trasforma in": "COPERTO da IMG.b-img",
+    "Libreria: chiudi": "ok",
+    "Libreria: ricerca": "non visibile",
+    "Libreria: prima tessera": "non visibile",
+    "Parti da zero": "non visibile"
+   },
+   "piccoli": []
+  }
+ },
+ {
+  "combo": "1366x768 @150%",
+  "css": "911x512",
+  "vuota": {
+   "vp": {
+    "w": 911,
+    "h": 512
+   },
+   "docScrollW": 911,
+   "docClientW": 911,
+   "docScrollH": 512,
+   "docClientH": 512,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "controlli": {
+    "Annulla": "ok",
+    "Ripristina": "ok",
+    "Tema": "ok",
+    "Modifica": "ok",
+    "Anteprima": "ok",
+    "Proprieta": "ok",
+    "Indice (cassetto)": "non visibile",
+    "Nuovo capitolo": "ok",
+    "Barra blocco: sposta su": "non visibile",
+    "Barra blocco: elimina": "non visibile",
+    "Barra blocco: Trasforma in": "non visibile",
+    "Libreria: chiudi": "non visibile",
+    "Libreria: ricerca": "non visibile",
+    "Libreria: prima tessera": "non visibile",
+    "Parti da zero": "FUORI SCHERMO (544,880)"
+   },
+   "piccoli": []
+  },
+  "contenuto": {
+   "vp": {
+    "w": 911,
+    "h": 512
+   },
+   "docScrollW": 911,
+   "docClientW": 911,
+   "docScrollH": 512,
+   "docClientH": 512,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "controlli": {
+    "Annulla": "ok",
+    "Ripristina": "ok",
+    "Tema": "ok",
+    "Modifica": "ok",
+    "Anteprima": "ok",
+    "Proprieta": "ok",
+    "Indice (cassetto)": "non visibile",
+    "Nuovo capitolo": "ok",
+    "Barra blocco: sposta su": "ok",
+    "Barra blocco: elimina": "ok",
+    "Barra blocco: Trasforma in": "ok",
+    "Libreria: chiudi": "non visibile",
+    "Libreria: ricerca": "non visibile",
+    "Libreria: prima tessera": "non visibile",
+    "Parti da zero": "non visibile"
+   },
+   "piccoli": []
+  },
+  "libreria": {
+   "vp": {
+    "w": 911,
+    "h": 512
+   },
+   "docScrollW": 911,
+   "docClientW": 911,
+   "docScrollH": 512,
+   "docClientH": 512,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "dialogoOverflowX": false,
+   "dialogoFuori": {
+    "sopra": false,
+    "sotto": false,
+    "sx": false,
+    "dx": false
+   },
+   "dialogoRect": [
+    877,
+    464
+   ],
+   "controlli": {
+    "Annulla": "COPERTO da DIV.dialogo-testa",
+    "Ripristina": "COPERTO da DIV.dialogo-testa",
+    "Tema": "COPERTO da DIV.dialogo-testa",
+    "Modifica": "COPERTO da DIV.dialogo-testa",
+    "Anteprima": "COPERTO da DIV.dialogo-testa",
+    "Proprieta": "COPERTO da DIV.dialogo-testa",
+    "Indice (cassetto)": "non visibile",
+    "Nuovo capitolo": "COPERTO da SPAN.",
+    "Barra blocco: sposta su": "COPERTO da BUTTON.tessera",
+    "Barra blocco: elimina": "COPERTO da BUTTON.tessera",
+    "Barra blocco: Trasforma in": "COPERTO da BUTTON.tessera",
+    "Libreria: chiudi": "ok",
+    "Libreria: ricerca": "ok",
+    "Libreria: prima tessera": "ok",
+    "Parti da zero": "non visibile"
+   },
+   "piccoli": []
+  },
+  "tema": {
+   "vp": {
+    "w": 911,
+    "h": 512
+   },
+   "docScrollW": 911,
+   "docClientW": 911,
+   "docScrollH": 512,
+   "docClientH": 512,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "dialogoOverflowX": false,
+   "dialogoFuori": {
+    "sopra": false,
+    "sotto": false,
+    "sx": false,
+    "dx": false
+   },
+   "dialogoRect": [
+    877,
+    464
+   ],
+   "controlli": {
+    "Annulla": "COPERTO da DIV.dialogo-testa",
+    "Ripristina": "COPERTO da DIV.dialogo-testa",
+    "Tema": "COPERTO da DIV.dialogo-testa",
+    "Modifica": "COPERTO da DIV.dialogo-testa",
+    "Anteprima": "COPERTO da DIV.dialogo-testa",
+    "Proprieta": "COPERTO da DIV.dialogo-testa",
+    "Indice (cassetto)": "non visibile",
+    "Nuovo capitolo": "COPERTO da SPAN.preset-campione",
+    "Barra blocco: sposta su": "COPERTO da IMG.b-img",
+    "Barra blocco: elimina": "COPERTO da IMG.b-img",
+    "Barra blocco: Trasforma in": "COPERTO da IMG.b-img",
+    "Libreria: chiudi": "ok",
+    "Libreria: ricerca": "non visibile",
+    "Libreria: prima tessera": "non visibile",
+    "Parti da zero": "non visibile"
+   },
+   "piccoli": []
+  }
+ },
+ {
+  "combo": "1366x768 @200%",
+  "css": "683x384",
+  "vuota": {
+   "vp": {
+    "w": 683,
+    "h": 384
+   },
+   "docScrollW": 683,
+   "docClientW": 683,
+   "docScrollH": 384,
+   "docClientH": 384,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "controlli": {
+    "Annulla": "ok",
+    "Ripristina": "ok",
+    "Tema": "ok",
+    "Modifica": "ok",
+    "Anteprima": "ok",
+    "Proprieta": "ok",
+    "Indice (cassetto)": "ok",
+    "Nuovo capitolo": "FUORI SCHERMO (-156,312)",
+    "Barra blocco: sposta su": "non visibile",
+    "Barra blocco: elimina": "non visibile",
+    "Barra blocco: Trasforma in": "non visibile",
+    "Libreria: chiudi": "non visibile",
+    "Libreria: ricerca": "non visibile",
+    "Libreria: prima tessera": "non visibile",
+    "Parti da zero": "FUORI SCHERMO (428,451)"
+   },
+   "piccoli": []
+  },
+  "contenuto": {
+   "vp": {
+    "w": 683,
+    "h": 384
+   },
+   "docScrollW": 683,
+   "docClientW": 683,
+   "docScrollH": 384,
+   "docClientH": 384,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "controlli": {
+    "Annulla": "ok",
+    "Ripristina": "ok",
+    "Tema": "ok",
+    "Modifica": "ok",
+    "Anteprima": "ok",
+    "Proprieta": "ok",
+    "Indice (cassetto)": "ok",
+    "Nuovo capitolo": "FUORI SCHERMO (-156,312)",
+    "Barra blocco: sposta su": "ok",
+    "Barra blocco: elimina": "ok",
+    "Barra blocco: Trasforma in": "ok",
+    "Libreria: chiudi": "non visibile",
+    "Libreria: ricerca": "non visibile",
+    "Libreria: prima tessera": "non visibile",
+    "Parti da zero": "non visibile"
+   },
+   "piccoli": []
+  },
+  "libreria": {
+   "vp": {
+    "w": 683,
+    "h": 384
+   },
+   "docScrollW": 683,
+   "docClientW": 683,
+   "docScrollH": 384,
+   "docClientH": 384,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "dialogoOverflowX": false,
+   "dialogoFuori": {
+    "sopra": false,
+    "sotto": false,
+    "sx": false,
+    "dx": false
+   },
+   "dialogoRect": [
+    683,
+    384
+   ],
+   "controlli": {
+    "Annulla": "COPERTO da H2.",
+    "Ripristina": "COPERTO da H2.",
+    "Tema": "COPERTO da H2.",
+    "Modifica": "COPERTO da H2.",
+    "Anteprima": "COPERTO da H2.",
+    "Proprieta": "COPERTO da path.[object SVGAnimatedString]",
+    "Indice (cassetto)": "COPERTO da H2.",
+    "Nuovo capitolo": "FUORI SCHERMO (-156,312)",
+    "Barra blocco: sposta su": "COPERTO da rect.[object SVGAnimatedString]",
+    "Barra blocco: elimina": "COPERTO da rect.[object SVGAnimatedString]",
+    "Barra blocco: Trasforma in": "COPERTO da BUTTON.tessera",
+    "Libreria: chiudi": "ok",
+    "Libreria: ricerca": "ok",
+    "Libreria: prima tessera": "ok",
+    "Parti da zero": "non visibile"
+   },
+   "piccoli": []
+  },
+  "tema": {
+   "vp": {
+    "w": 683,
+    "h": 384
+   },
+   "docScrollW": 683,
+   "docClientW": 683,
+   "docScrollH": 384,
+   "docClientH": 384,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "dialogoOverflowX": false,
+   "dialogoFuori": {
+    "sopra": false,
+    "sotto": false,
+    "sx": false,
+    "dx": false
+   },
+   "dialogoRect": [
+    649,
+    336
+   ],
+   "controlli": {
+    "Annulla": "COPERTO da DIV.dialogo-testa",
+    "Ripristina": "COPERTO da DIV.dialogo-testa",
+    "Tema": "COPERTO da DIV.dialogo-testa",
+    "Modifica": "COPERTO da DIV.dialogo-testa",
+    "Anteprima": "COPERTO da DIV.dialogo-testa",
+    "Proprieta": "COPERTO da DIV.dialogo-testa",
+    "Indice (cassetto)": "COPERTO da DIV.dialogo-testa",
+    "Nuovo capitolo": "FUORI SCHERMO (-156,312)",
+    "Barra blocco: sposta su": "COPERTO da DIALOG.dialogo dialogo-tema",
+    "Barra blocco: elimina": "COPERTO da DIALOG.dialogo dialogo-tema",
+    "Barra blocco: Trasforma in": "COPERTO da DIALOG.dialogo dialogo-tema",
+    "Libreria: chiudi": "ok",
+    "Libreria: ricerca": "non visibile",
+    "Libreria: prima tessera": "non visibile",
+    "Parti da zero": "non visibile"
+   },
+   "piccoli": []
+  }
+ },
+ {
+  "combo": "1440x900 @100%",
+  "css": "1440x900",
+  "vuota": {
+   "vp": {
+    "w": 1440,
+    "h": 900
+   },
+   "docScrollW": 1440,
+   "docClientW": 1440,
+   "docScrollH": 900,
+   "docClientH": 900,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "controlli": {
+    "Annulla": "ok",
+    "Ripristina": "ok",
+    "Tema": "ok",
+    "Modifica": "ok",
+    "Anteprima": "ok",
+    "Proprieta": "ok",
+    "Indice (cassetto)": "non visibile",
+    "Nuovo capitolo": "ok",
+    "Barra blocco: sposta su": "non visibile",
+    "Barra blocco: elimina": "non visibile",
+    "Barra blocco: Trasforma in": "non visibile",
+    "Libreria: chiudi": "non visibile",
+    "Libreria: ricerca": "non visibile",
+    "Libreria: prima tessera": "non visibile",
+    "Parti da zero": "ok"
+   },
+   "piccoli": []
+  },
+  "contenuto": {
+   "vp": {
+    "w": 1440,
+    "h": 900
+   },
+   "docScrollW": 1440,
+   "docClientW": 1440,
+   "docScrollH": 900,
+   "docClientH": 900,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "controlli": {
+    "Annulla": "ok",
+    "Ripristina": "ok",
+    "Tema": "ok",
+    "Modifica": "ok",
+    "Anteprima": "ok",
+    "Proprieta": "ok",
+    "Indice (cassetto)": "non visibile",
+    "Nuovo capitolo": "ok",
+    "Barra blocco: sposta su": "ok",
+    "Barra blocco: elimina": "ok",
+    "Barra blocco: Trasforma in": "ok",
+    "Libreria: chiudi": "non visibile",
+    "Libreria: ricerca": "non visibile",
+    "Libreria: prima tessera": "non visibile",
+    "Parti da zero": "non visibile"
+   },
+   "piccoli": []
+  },
+  "libreria": {
+   "vp": {
+    "w": 1440,
+    "h": 900
+   },
+   "docScrollW": 1440,
+   "docClientW": 1440,
+   "docScrollH": 900,
+   "docClientH": 900,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "controlli": {
+    "Annulla": "ok",
+    "Ripristina": "ok",
+    "Tema": "ok",
+    "Modifica": "ok",
+    "Anteprima": "ok",
+    "Proprieta": "ok",
+    "Indice (cassetto)": "non visibile",
+    "Nuovo capitolo": "ok",
+    "Barra blocco: sposta su": "ok",
+    "Barra blocco: elimina": "ok",
+    "Barra blocco: Trasforma in": "ok",
+    "Libreria: chiudi": "non visibile",
+    "Libreria: ricerca": "non visibile",
+    "Libreria: prima tessera": "non visibile",
+    "Parti da zero": "non visibile"
+   },
+   "piccoli": []
+  },
+  "tema": {
+   "vp": {
+    "w": 1440,
+    "h": 900
+   },
+   "docScrollW": 1440,
+   "docClientW": 1440,
+   "docScrollH": 900,
+   "docClientH": 900,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "dialogoOverflowX": false,
+   "dialogoFuori": {
+    "sopra": false,
+    "sotto": false,
+    "sx": false,
+    "dx": false
+   },
+   "dialogoRect": [
+    1120,
+    820
+   ],
+   "controlli": {
+    "Annulla": "COPERTO da DIALOG.dialogo dialogo-tema",
+    "Ripristina": "COPERTO da DIALOG.dialogo dialogo-tema",
+    "Tema": "COPERTO da DIALOG.dialogo dialogo-tema",
+    "Modifica": "COPERTO da DIALOG.dialogo dialogo-tema",
+    "Anteprima": "COPERTO da DIALOG.dialogo dialogo-tema",
+    "Proprieta": "COPERTO da DIALOG.dialogo dialogo-tema",
+    "Indice (cassetto)": "non visibile",
+    "Nuovo capitolo": "COPERTO da DIALOG.dialogo dialogo-tema",
+    "Barra blocco: sposta su": "COPERTO da P.p-paragrafo",
+    "Barra blocco: elimina": "COPERTO da P.p-paragrafo",
+    "Barra blocco: Trasforma in": "COPERTO da P.p-paragrafo",
+    "Libreria: chiudi": "ok",
+    "Libreria: ricerca": "non visibile",
+    "Libreria: prima tessera": "non visibile",
+    "Parti da zero": "non visibile"
+   },
+   "piccoli": []
+  }
+ },
+ {
+  "combo": "1440x900 @125%",
+  "css": "1152x720",
+  "vuota": {
+   "vp": {
+    "w": 1152,
+    "h": 720
+   },
+   "docScrollW": 1152,
+   "docClientW": 1152,
+   "docScrollH": 720,
+   "docClientH": 720,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "controlli": {
+    "Annulla": "ok",
+    "Ripristina": "ok",
+    "Tema": "ok",
+    "Modifica": "ok",
+    "Anteprima": "ok",
+    "Proprieta": "ok",
+    "Indice (cassetto)": "non visibile",
+    "Nuovo capitolo": "ok",
+    "Barra blocco: sposta su": "non visibile",
+    "Barra blocco: elimina": "non visibile",
+    "Barra blocco: Trasforma in": "non visibile",
+    "Libreria: chiudi": "non visibile",
+    "Libreria: ricerca": "non visibile",
+    "Libreria: prima tessera": "non visibile",
+    "Parti da zero": "ok"
+   },
+   "piccoli": []
+  },
+  "contenuto": {
+   "vp": {
+    "w": 1152,
+    "h": 720
+   },
+   "docScrollW": 1152,
+   "docClientW": 1152,
+   "docScrollH": 720,
+   "docClientH": 720,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "controlli": {
+    "Annulla": "ok",
+    "Ripristina": "ok",
+    "Tema": "ok",
+    "Modifica": "ok",
+    "Anteprima": "ok",
+    "Proprieta": "ok",
+    "Indice (cassetto)": "non visibile",
+    "Nuovo capitolo": "ok",
+    "Barra blocco: sposta su": "ok",
+    "Barra blocco: elimina": "ok",
+    "Barra blocco: Trasforma in": "ok",
+    "Libreria: chiudi": "non visibile",
+    "Libreria: ricerca": "non visibile",
+    "Libreria: prima tessera": "non visibile",
+    "Parti da zero": "non visibile"
+   },
+   "piccoli": []
+  },
+  "libreria": {
+   "vp": {
+    "w": 1152,
+    "h": 720
+   },
+   "docScrollW": 1152,
+   "docClientW": 1152,
+   "docScrollH": 720,
+   "docClientH": 720,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "dialogoOverflowX": false,
+   "dialogoFuori": {
+    "sopra": false,
+    "sotto": false,
+    "sx": false,
+    "dx": false
+   },
+   "dialogoRect": [
+    880,
+    672
+   ],
+   "controlli": {
+    "Annulla": "COPERTO da DIV.dialogo-testa",
+    "Ripristina": "COPERTO da DIV.dialogo-testa",
+    "Tema": "COPERTO da DIV.dialogo-testa",
+    "Modifica": "COPERTO da DIV.dialogo-testa",
+    "Anteprima": "COPERTO da DIALOG.dialogo dialogo-libreria",
+    "Proprieta": "COPERTO da DIALOG.dialogo dialogo-libreria",
+    "Indice (cassetto)": "non visibile",
+    "Nuovo capitolo": "COPERTO da DIALOG.dialogo dialogo-libreria",
+    "Barra blocco: sposta su": "COPERTO da BUTTON.tessera",
+    "Barra blocco: elimina": "COPERTO da BUTTON.tessera",
+    "Barra blocco: Trasforma in": "COPERTO da BUTTON.tessera",
+    "Libreria: chiudi": "ok",
+    "Libreria: ricerca": "ok",
+    "Libreria: prima tessera": "ok",
+    "Parti da zero": "non visibile"
+   },
+   "piccoli": []
+  },
+  "tema": {
+   "vp": {
+    "w": 1152,
+    "h": 720
+   },
+   "docScrollW": 1152,
+   "docClientW": 1152,
+   "docScrollH": 720,
+   "docClientH": 720,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "dialogoOverflowX": false,
+   "dialogoFuori": {
+    "sopra": false,
+    "sotto": false,
+    "sx": false,
+    "dx": false
+   },
+   "dialogoRect": [
+    1118,
+    672
+   ],
+   "controlli": {
+    "Annulla": "COPERTO da DIV.dialogo-testa",
+    "Ripristina": "COPERTO da DIV.dialogo-testa",
+    "Tema": "COPERTO da DIV.dialogo-testa",
+    "Modifica": "COPERTO da DIV.dialogo-testa",
+    "Anteprima": "COPERTO da DIV.dialogo-testa",
+    "Proprieta": "COPERTO da DIV.dialogo-testa",
+    "Indice (cassetto)": "non visibile",
+    "Nuovo capitolo": "COPERTO da DIV.opzione opzione-colore",
+    "Barra blocco: sposta su": "COPERTO da IMG.b-img",
+    "Barra blocco: elimina": "COPERTO da IMG.b-img",
+    "Barra blocco: Trasforma in": "COPERTO da IMG.b-img",
+    "Libreria: chiudi": "ok",
+    "Libreria: ricerca": "non visibile",
+    "Libreria: prima tessera": "non visibile",
+    "Parti da zero": "non visibile"
+   },
+   "piccoli": []
+  }
+ },
+ {
+  "combo": "1440x900 @150%",
+  "css": "960x600",
+  "vuota": {
+   "vp": {
+    "w": 960,
+    "h": 600
+   },
+   "docScrollW": 960,
+   "docClientW": 960,
+   "docScrollH": 600,
+   "docClientH": 600,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "controlli": {
+    "Annulla": "ok",
+    "Ripristina": "ok",
+    "Tema": "ok",
+    "Modifica": "ok",
+    "Anteprima": "ok",
+    "Proprieta": "ok",
+    "Indice (cassetto)": "non visibile",
+    "Nuovo capitolo": "ok",
+    "Barra blocco: sposta su": "non visibile",
+    "Barra blocco: elimina": "non visibile",
+    "Barra blocco: Trasforma in": "non visibile",
+    "Libreria: chiudi": "non visibile",
+    "Libreria: ricerca": "non visibile",
+    "Libreria: prima tessera": "non visibile",
+    "Parti da zero": "FUORI SCHERMO (569,928)"
+   },
+   "piccoli": []
+  },
+  "contenuto": {
+   "vp": {
+    "w": 960,
+    "h": 600
+   },
+   "docScrollW": 960,
+   "docClientW": 960,
+   "docScrollH": 600,
+   "docClientH": 600,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "controlli": {
+    "Annulla": "ok",
+    "Ripristina": "ok",
+    "Tema": "ok",
+    "Modifica": "ok",
+    "Anteprima": "ok",
+    "Proprieta": "ok",
+    "Indice (cassetto)": "non visibile",
+    "Nuovo capitolo": "ok",
+    "Barra blocco: sposta su": "ok",
+    "Barra blocco: elimina": "ok",
+    "Barra blocco: Trasforma in": "ok",
+    "Libreria: chiudi": "non visibile",
+    "Libreria: ricerca": "non visibile",
+    "Libreria: prima tessera": "non visibile",
+    "Parti da zero": "non visibile"
+   },
+   "piccoli": []
+  },
+  "libreria": {
+   "vp": {
+    "w": 960,
+    "h": 600
+   },
+   "docScrollW": 960,
+   "docClientW": 960,
+   "docScrollH": 600,
+   "docClientH": 600,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "dialogoOverflowX": false,
+   "dialogoFuori": {
+    "sopra": false,
+    "sotto": false,
+    "sx": false,
+    "dx": false
+   },
+   "dialogoRect": [
+    880,
+    552
+   ],
+   "controlli": {
+    "Annulla": "COPERTO da DIV.dialogo-testa",
+    "Ripristina": "COPERTO da DIV.dialogo-testa",
+    "Tema": "COPERTO da DIV.dialogo-testa",
+    "Modifica": "COPERTO da DIV.dialogo-testa",
+    "Anteprima": "COPERTO da DIV.dialogo-testa",
+    "Proprieta": "COPERTO da DIALOG.dialogo dialogo-libreria",
+    "Indice (cassetto)": "non visibile",
+    "Nuovo capitolo": "COPERTO da BUTTON.tessera",
+    "Barra blocco: sposta su": "COPERTO da DIV.lib-griglia",
+    "Barra blocco: elimina": "COPERTO da BUTTON.tessera",
+    "Barra blocco: Trasforma in": "COPERTO da BUTTON.tessera",
+    "Libreria: chiudi": "ok",
+    "Libreria: ricerca": "ok",
+    "Libreria: prima tessera": "ok",
+    "Parti da zero": "non visibile"
+   },
+   "piccoli": []
+  },
+  "tema": {
+   "vp": {
+    "w": 960,
+    "h": 600
+   },
+   "docScrollW": 960,
+   "docClientW": 960,
+   "docScrollH": 600,
+   "docClientH": 600,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "dialogoOverflowX": false,
+   "dialogoFuori": {
+    "sopra": false,
+    "sotto": false,
+    "sx": false,
+    "dx": false
+   },
+   "dialogoRect": [
+    926,
+    552
+   ],
+   "controlli": {
+    "Annulla": "COPERTO da DIV.dialogo-testa",
+    "Ripristina": "COPERTO da DIV.dialogo-testa",
+    "Tema": "COPERTO da DIV.dialogo-testa",
+    "Modifica": "COPERTO da DIV.dialogo-testa",
+    "Anteprima": "COPERTO da DIV.dialogo-testa",
+    "Proprieta": "COPERTO da DIV.dialogo-testa",
+    "Indice (cassetto)": "non visibile",
+    "Nuovo capitolo": "COPERTO da SECTION.tema-sezione",
+    "Barra blocco: sposta su": "COPERTO da IMG.b-img",
+    "Barra blocco: elimina": "COPERTO da IMG.b-img",
+    "Barra blocco: Trasforma in": "COPERTO da IMG.b-img",
+    "Libreria: chiudi": "ok",
+    "Libreria: ricerca": "non visibile",
+    "Libreria: prima tessera": "non visibile",
+    "Parti da zero": "non visibile"
+   },
+   "piccoli": []
+  }
+ },
+ {
+  "combo": "1440x900 @200%",
+  "css": "720x450",
+  "vuota": {
+   "vp": {
+    "w": 720,
+    "h": 450
+   },
+   "docScrollW": 720,
+   "docClientW": 720,
+   "docScrollH": 450,
+   "docClientH": 450,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "controlli": {
+    "Annulla": "ok",
+    "Ripristina": "ok",
+    "Tema": "ok",
+    "Modifica": "ok",
+    "Anteprima": "ok",
+    "Proprieta": "ok",
+    "Indice (cassetto)": "ok",
+    "Nuovo capitolo": "FUORI SCHERMO (-156,378)",
+    "Barra blocco: sposta su": "non visibile",
+    "Barra blocco: elimina": "non visibile",
+    "Barra blocco: Trasforma in": "non visibile",
+    "Libreria: chiudi": "non visibile",
+    "Libreria: ricerca": "non visibile",
+    "Libreria: prima tessera": "non visibile",
+    "Parti da zero": "FUORI SCHERMO (456,458)"
+   },
+   "piccoli": []
+  },
+  "contenuto": {
+   "vp": {
+    "w": 720,
+    "h": 450
+   },
+   "docScrollW": 720,
+   "docClientW": 720,
+   "docScrollH": 450,
+   "docClientH": 450,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "controlli": {
+    "Annulla": "ok",
+    "Ripristina": "ok",
+    "Tema": "ok",
+    "Modifica": "ok",
+    "Anteprima": "ok",
+    "Proprieta": "ok",
+    "Indice (cassetto)": "ok",
+    "Nuovo capitolo": "FUORI SCHERMO (-156,378)",
+    "Barra blocco: sposta su": "ok",
+    "Barra blocco: elimina": "ok",
+    "Barra blocco: Trasforma in": "ok",
+    "Libreria: chiudi": "non visibile",
+    "Libreria: ricerca": "non visibile",
+    "Libreria: prima tessera": "non visibile",
+    "Parti da zero": "non visibile"
+   },
+   "piccoli": []
+  },
+  "libreria": {
+   "vp": {
+    "w": 720,
+    "h": 450
+   },
+   "docScrollW": 720,
+   "docClientW": 720,
+   "docScrollH": 450,
+   "docClientH": 450,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "dialogoOverflowX": false,
+   "dialogoFuori": {
+    "sopra": false,
+    "sotto": false,
+    "sx": false,
+    "dx": false
+   },
+   "dialogoRect": [
+    720,
+    450
+   ],
+   "controlli": {
+    "Annulla": "COPERTO da H2.",
+    "Ripristina": "COPERTO da H2.",
+    "Tema": "COPERTO da H2.",
+    "Modifica": "COPERTO da H2.",
+    "Anteprima": "COPERTO da H2.",
+    "Proprieta": "COPERTO da path.[object SVGAnimatedString]",
+    "Indice (cassetto)": "COPERTO da H2.",
+    "Nuovo capitolo": "FUORI SCHERMO (-156,378)",
+    "Barra blocco: sposta su": "COPERTO da rect.[object SVGAnimatedString]",
+    "Barra blocco: elimina": "COPERTO da rect.[object SVGAnimatedString]",
+    "Barra blocco: Trasforma in": "COPERTO da rect.[object SVGAnimatedString]",
+    "Libreria: chiudi": "ok",
+    "Libreria: ricerca": "ok",
+    "Libreria: prima tessera": "ok",
+    "Parti da zero": "non visibile"
+   },
+   "piccoli": []
+  },
+  "tema": {
+   "vp": {
+    "w": 720,
+    "h": 450
+   },
+   "docScrollW": 720,
+   "docClientW": 720,
+   "docScrollH": 450,
+   "docClientH": 450,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "dialogoOverflowX": false,
+   "dialogoFuori": {
+    "sopra": false,
+    "sotto": false,
+    "sx": false,
+    "dx": false
+   },
+   "dialogoRect": [
+    686,
+    402
+   ],
+   "controlli": {
+    "Annulla": "COPERTO da DIV.dialogo-testa",
+    "Ripristina": "COPERTO da DIV.dialogo-testa",
+    "Tema": "COPERTO da DIV.dialogo-testa",
+    "Modifica": "COPERTO da DIV.dialogo-testa",
+    "Anteprima": "COPERTO da DIV.dialogo-testa",
+    "Proprieta": "COPERTO da DIV.dialogo-testa",
+    "Indice (cassetto)": "COPERTO da DIV.dialogo-testa",
+    "Nuovo capitolo": "FUORI SCHERMO (-156,378)",
+    "Barra blocco: sposta su": "COPERTO da SPAN.preset-campione",
+    "Barra blocco: elimina": "COPERTO da SPAN.preset-campione",
+    "Barra blocco: Trasforma in": "COPERTO da SPAN.preset-campione",
+    "Libreria: chiudi": "ok",
+    "Libreria: ricerca": "non visibile",
+    "Libreria: prima tessera": "non visibile",
+    "Parti da zero": "non visibile"
+   },
+   "piccoli": []
+  }
+ },
+ {
+  "combo": "1920x1080 @100%",
+  "css": "1920x1080",
+  "vuota": {
+   "vp": {
+    "w": 1920,
+    "h": 1080
+   },
+   "docScrollW": 1920,
+   "docClientW": 1920,
+   "docScrollH": 1080,
+   "docClientH": 1080,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "controlli": {
+    "Annulla": "ok",
+    "Ripristina": "ok",
+    "Tema": "ok",
+    "Modifica": "ok",
+    "Anteprima": "ok",
+    "Proprieta": "ok",
+    "Indice (cassetto)": "non visibile",
+    "Nuovo capitolo": "ok",
+    "Barra blocco: sposta su": "non visibile",
+    "Barra blocco: elimina": "non visibile",
+    "Barra blocco: Trasforma in": "non visibile",
+    "Libreria: chiudi": "non visibile",
+    "Libreria: ricerca": "non visibile",
+    "Libreria: prima tessera": "non visibile",
+    "Parti da zero": "ok"
+   },
+   "piccoli": []
+  },
+  "contenuto": {
+   "vp": {
+    "w": 1920,
+    "h": 1080
+   },
+   "docScrollW": 1920,
+   "docClientW": 1920,
+   "docScrollH": 1080,
+   "docClientH": 1080,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "controlli": {
+    "Annulla": "ok",
+    "Ripristina": "ok",
+    "Tema": "ok",
+    "Modifica": "ok",
+    "Anteprima": "ok",
+    "Proprieta": "ok",
+    "Indice (cassetto)": "non visibile",
+    "Nuovo capitolo": "ok",
+    "Barra blocco: sposta su": "ok",
+    "Barra blocco: elimina": "ok",
+    "Barra blocco: Trasforma in": "ok",
+    "Libreria: chiudi": "non visibile",
+    "Libreria: ricerca": "non visibile",
+    "Libreria: prima tessera": "non visibile",
+    "Parti da zero": "non visibile"
+   },
+   "piccoli": []
+  },
+  "libreria": {
+   "vp": {
+    "w": 1920,
+    "h": 1080
+   },
+   "docScrollW": 1920,
+   "docClientW": 1920,
+   "docScrollH": 1080,
+   "docClientH": 1080,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "dialogoOverflowX": false,
+   "dialogoFuori": {
+    "sopra": false,
+    "sotto": false,
+    "sx": false,
+    "dx": false
+   },
+   "dialogoRect": [
+    880,
+    760
+   ],
+   "controlli": {
+    "Annulla": "COPERTO da DIALOG.dialogo dialogo-libreria",
+    "Ripristina": "COPERTO da DIALOG.dialogo dialogo-libreria",
+    "Tema": "COPERTO da DIALOG.dialogo dialogo-libreria",
+    "Modifica": "COPERTO da DIALOG.dialogo dialogo-libreria",
+    "Anteprima": "COPERTO da DIALOG.dialogo dialogo-libreria",
+    "Proprieta": "COPERTO da DIALOG.dialogo dialogo-libreria",
+    "Indice (cassetto)": "non visibile",
+    "Nuovo capitolo": "COPERTO da DIALOG.dialogo dialogo-libreria",
+    "Barra blocco: sposta su": "COPERTO da rect.[object SVGAnimatedString]",
+    "Barra blocco: elimina": "COPERTO da DIV.lib-griglia",
+    "Barra blocco: Trasforma in": "COPERTO da BUTTON.tessera",
+    "Libreria: chiudi": "ok",
+    "Libreria: ricerca": "ok",
+    "Libreria: prima tessera": "ok",
+    "Parti da zero": "non visibile"
+   },
+   "piccoli": []
+  },
+  "tema": {
+   "vp": {
+    "w": 1920,
+    "h": 1080
+   },
+   "docScrollW": 1920,
+   "docClientW": 1920,
+   "docScrollH": 1080,
+   "docClientH": 1080,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "dialogoOverflowX": false,
+   "dialogoFuori": {
+    "sopra": false,
+    "sotto": false,
+    "sx": false,
+    "dx": false
+   },
+   "dialogoRect": [
+    1120,
+    820
+   ],
+   "controlli": {
+    "Annulla": "COPERTO da DIALOG.dialogo dialogo-tema",
+    "Ripristina": "COPERTO da DIALOG.dialogo dialogo-tema",
+    "Tema": "COPERTO da DIALOG.dialogo dialogo-tema",
+    "Modifica": "COPERTO da DIALOG.dialogo dialogo-tema",
+    "Anteprima": "COPERTO da DIALOG.dialogo dialogo-tema",
+    "Proprieta": "COPERTO da DIALOG.dialogo dialogo-tema",
+    "Indice (cassetto)": "non visibile",
+    "Nuovo capitolo": "COPERTO da DIALOG.dialogo dialogo-tema",
+    "Barra blocco: sposta su": "COPERTO da P.p-paragrafo",
+    "Barra blocco: elimina": "COPERTO da P.p-paragrafo",
+    "Barra blocco: Trasforma in": "COPERTO da P.p-paragrafo",
+    "Libreria: chiudi": "ok",
+    "Libreria: ricerca": "non visibile",
+    "Libreria: prima tessera": "non visibile",
+    "Parti da zero": "non visibile"
+   },
+   "piccoli": []
+  }
+ },
+ {
+  "combo": "1920x1080 @125%",
+  "css": "1536x864",
+  "vuota": {
+   "vp": {
+    "w": 1536,
+    "h": 864
+   },
+   "docScrollW": 1536,
+   "docClientW": 1536,
+   "docScrollH": 864,
+   "docClientH": 864,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "controlli": {
+    "Annulla": "ok",
+    "Ripristina": "ok",
+    "Tema": "ok",
+    "Modifica": "ok",
+    "Anteprima": "ok",
+    "Proprieta": "ok",
+    "Indice (cassetto)": "non visibile",
+    "Nuovo capitolo": "ok",
+    "Barra blocco: sposta su": "non visibile",
+    "Barra blocco: elimina": "non visibile",
+    "Barra blocco: Trasforma in": "non visibile",
+    "Libreria: chiudi": "non visibile",
+    "Libreria: ricerca": "non visibile",
+    "Libreria: prima tessera": "non visibile",
+    "Parti da zero": "ok"
+   },
+   "piccoli": []
+  },
+  "contenuto": {
+   "vp": {
+    "w": 1536,
+    "h": 864
+   },
+   "docScrollW": 1536,
+   "docClientW": 1536,
+   "docScrollH": 864,
+   "docClientH": 864,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "controlli": {
+    "Annulla": "ok",
+    "Ripristina": "ok",
+    "Tema": "ok",
+    "Modifica": "ok",
+    "Anteprima": "ok",
+    "Proprieta": "ok",
+    "Indice (cassetto)": "non visibile",
+    "Nuovo capitolo": "ok",
+    "Barra blocco: sposta su": "ok",
+    "Barra blocco: elimina": "ok",
+    "Barra blocco: Trasforma in": "ok",
+    "Libreria: chiudi": "non visibile",
+    "Libreria: ricerca": "non visibile",
+    "Libreria: prima tessera": "non visibile",
+    "Parti da zero": "non visibile"
+   },
+   "piccoli": []
+  },
+  "libreria": {
+   "vp": {
+    "w": 1536,
+    "h": 864
+   },
+   "docScrollW": 1536,
+   "docClientW": 1536,
+   "docScrollH": 864,
+   "docClientH": 864,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "controlli": {
+    "Annulla": "ok",
+    "Ripristina": "ok",
+    "Tema": "ok",
+    "Modifica": "ok",
+    "Anteprima": "ok",
+    "Proprieta": "ok",
+    "Indice (cassetto)": "non visibile",
+    "Nuovo capitolo": "ok",
+    "Barra blocco: sposta su": "ok",
+    "Barra blocco: elimina": "ok",
+    "Barra blocco: Trasforma in": "ok",
+    "Libreria: chiudi": "non visibile",
+    "Libreria: ricerca": "non visibile",
+    "Libreria: prima tessera": "non visibile",
+    "Parti da zero": "non visibile"
+   },
+   "piccoli": []
+  },
+  "tema": {
+   "vp": {
+    "w": 1536,
+    "h": 864
+   },
+   "docScrollW": 1536,
+   "docClientW": 1536,
+   "docScrollH": 864,
+   "docClientH": 864,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "dialogoOverflowX": false,
+   "dialogoFuori": {
+    "sopra": false,
+    "sotto": false,
+    "sx": false,
+    "dx": false
+   },
+   "dialogoRect": [
+    1120,
+    816
+   ],
+   "controlli": {
+    "Annulla": "COPERTO da DIV.dialogo-testa",
+    "Ripristina": "COPERTO da DIV.dialogo-testa",
+    "Tema": "COPERTO da DIV.dialogo-testa",
+    "Modifica": "COPERTO da DIV.dialogo-testa",
+    "Anteprima": "COPERTO da DIALOG.dialogo dialogo-tema",
+    "Proprieta": "COPERTO da DIALOG.dialogo dialogo-tema",
+    "Indice (cassetto)": "non visibile",
+    "Nuovo capitolo": "COPERTO da DIALOG.dialogo dialogo-tema",
+    "Barra blocco: sposta su": "COPERTO da P.p-paragrafo",
+    "Barra blocco: elimina": "COPERTO da P.p-paragrafo",
+    "Barra blocco: Trasforma in": "COPERTO da P.p-paragrafo",
+    "Libreria: chiudi": "ok",
+    "Libreria: ricerca": "non visibile",
+    "Libreria: prima tessera": "non visibile",
+    "Parti da zero": "non visibile"
+   },
+   "piccoli": []
+  }
+ },
+ {
+  "combo": "1920x1080 @150%",
+  "css": "1280x720",
+  "vuota": {
+   "vp": {
+    "w": 1280,
+    "h": 720
+   },
+   "docScrollW": 1280,
+   "docClientW": 1280,
+   "docScrollH": 720,
+   "docClientH": 720,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "controlli": {
+    "Annulla": "ok",
+    "Ripristina": "ok",
+    "Tema": "ok",
+    "Modifica": "ok",
+    "Anteprima": "ok",
+    "Proprieta": "ok",
+    "Indice (cassetto)": "non visibile",
+    "Nuovo capitolo": "ok",
+    "Barra blocco: sposta su": "non visibile",
+    "Barra blocco: elimina": "non visibile",
+    "Barra blocco: Trasforma in": "non visibile",
+    "Libreria: chiudi": "non visibile",
+    "Libreria: ricerca": "non visibile",
+    "Libreria: prima tessera": "non visibile",
+    "Parti da zero": "ok"
+   },
+   "piccoli": []
+  },
+  "contenuto": {
+   "vp": {
+    "w": 1280,
+    "h": 720
+   },
+   "docScrollW": 1280,
+   "docClientW": 1280,
+   "docScrollH": 720,
+   "docClientH": 720,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "controlli": {
+    "Annulla": "ok",
+    "Ripristina": "ok",
+    "Tema": "ok",
+    "Modifica": "ok",
+    "Anteprima": "ok",
+    "Proprieta": "ok",
+    "Indice (cassetto)": "non visibile",
+    "Nuovo capitolo": "ok",
+    "Barra blocco: sposta su": "ok",
+    "Barra blocco: elimina": "ok",
+    "Barra blocco: Trasforma in": "ok",
+    "Libreria: chiudi": "non visibile",
+    "Libreria: ricerca": "non visibile",
+    "Libreria: prima tessera": "non visibile",
+    "Parti da zero": "non visibile"
+   },
+   "piccoli": []
+  },
+  "libreria": {
+   "vp": {
+    "w": 1280,
+    "h": 720
+   },
+   "docScrollW": 1280,
+   "docClientW": 1280,
+   "docScrollH": 720,
+   "docClientH": 720,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "dialogoOverflowX": false,
+   "dialogoFuori": {
+    "sopra": false,
+    "sotto": false,
+    "sx": false,
+    "dx": false
+   },
+   "dialogoRect": [
+    880,
+    672
+   ],
+   "controlli": {
+    "Annulla": "COPERTO da DIV.dialogo-testa",
+    "Ripristina": "COPERTO da DIV.dialogo-testa",
+    "Tema": "COPERTO da DIV.dialogo-testa",
+    "Modifica": "COPERTO da DIV.dialogo-testa",
+    "Anteprima": "COPERTO da DIALOG.dialogo dialogo-libreria",
+    "Proprieta": "COPERTO da DIALOG.dialogo dialogo-libreria",
+    "Indice (cassetto)": "non visibile",
+    "Nuovo capitolo": "COPERTO da DIALOG.dialogo dialogo-libreria",
+    "Barra blocco: sposta su": "COPERTO da rect.[object SVGAnimatedString]",
+    "Barra blocco: elimina": "COPERTO da DIV.lib-griglia",
+    "Barra blocco: Trasforma in": "COPERTO da BUTTON.tessera",
+    "Libreria: chiudi": "ok",
+    "Libreria: ricerca": "ok",
+    "Libreria: prima tessera": "ok",
+    "Parti da zero": "non visibile"
+   },
+   "piccoli": []
+  },
+  "tema": {
+   "vp": {
+    "w": 1280,
+    "h": 720
+   },
+   "docScrollW": 1280,
+   "docClientW": 1280,
+   "docScrollH": 720,
+   "docClientH": 720,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "dialogoOverflowX": false,
+   "dialogoFuori": {
+    "sopra": false,
+    "sotto": false,
+    "sx": false,
+    "dx": false
+   },
+   "dialogoRect": [
+    1120,
+    672
+   ],
+   "controlli": {
+    "Annulla": "COPERTO da DIV.dialogo-testa",
+    "Ripristina": "COPERTO da DIV.dialogo-testa",
+    "Tema": "COPERTO da DIV.dialogo-testa",
+    "Modifica": "COPERTO da DIV.dialogo-testa",
+    "Anteprima": "COPERTO da DIV.dialogo-testa",
+    "Proprieta": "COPERTO da DIALOG.dialogo dialogo-tema",
+    "Indice (cassetto)": "non visibile",
+    "Nuovo capitolo": "COPERTO da INPUT.campo-colore",
+    "Barra blocco: sposta su": "COPERTO da IMG.b-img",
+    "Barra blocco: elimina": "COPERTO da IMG.b-img",
+    "Barra blocco: Trasforma in": "COPERTO da IMG.b-img",
+    "Libreria: chiudi": "ok",
+    "Libreria: ricerca": "non visibile",
+    "Libreria: prima tessera": "non visibile",
+    "Parti da zero": "non visibile"
+   },
+   "piccoli": []
+  }
+ },
+ {
+  "combo": "1920x1080 @200%",
+  "css": "960x540",
+  "vuota": {
+   "vp": {
+    "w": 960,
+    "h": 540
+   },
+   "docScrollW": 960,
+   "docClientW": 960,
+   "docScrollH": 540,
+   "docClientH": 540,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "controlli": {
+    "Annulla": "ok",
+    "Ripristina": "ok",
+    "Tema": "ok",
+    "Modifica": "ok",
+    "Anteprima": "ok",
+    "Proprieta": "ok",
+    "Indice (cassetto)": "non visibile",
+    "Nuovo capitolo": "ok",
+    "Barra blocco: sposta su": "non visibile",
+    "Barra blocco: elimina": "non visibile",
+    "Barra blocco: Trasforma in": "non visibile",
+    "Libreria: chiudi": "non visibile",
+    "Libreria: ricerca": "non visibile",
+    "Libreria: prima tessera": "non visibile",
+    "Parti da zero": "FUORI SCHERMO (569,928)"
+   },
+   "piccoli": []
+  },
+  "contenuto": {
+   "vp": {
+    "w": 960,
+    "h": 540
+   },
+   "docScrollW": 960,
+   "docClientW": 960,
+   "docScrollH": 540,
+   "docClientH": 540,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "controlli": {
+    "Annulla": "ok",
+    "Ripristina": "ok",
+    "Tema": "ok",
+    "Modifica": "ok",
+    "Anteprima": "ok",
+    "Proprieta": "ok",
+    "Indice (cassetto)": "non visibile",
+    "Nuovo capitolo": "ok",
+    "Barra blocco: sposta su": "ok",
+    "Barra blocco: elimina": "ok",
+    "Barra blocco: Trasforma in": "ok",
+    "Libreria: chiudi": "non visibile",
+    "Libreria: ricerca": "non visibile",
+    "Libreria: prima tessera": "non visibile",
+    "Parti da zero": "non visibile"
+   },
+   "piccoli": []
+  },
+  "libreria": {
+   "vp": {
+    "w": 960,
+    "h": 540
+   },
+   "docScrollW": 960,
+   "docClientW": 960,
+   "docScrollH": 540,
+   "docClientH": 540,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "dialogoOverflowX": false,
+   "dialogoFuori": {
+    "sopra": false,
+    "sotto": false,
+    "sx": false,
+    "dx": false
+   },
+   "dialogoRect": [
+    880,
+    492
+   ],
+   "controlli": {
+    "Annulla": "COPERTO da DIV.dialogo-testa",
+    "Ripristina": "COPERTO da DIV.dialogo-testa",
+    "Tema": "COPERTO da DIV.dialogo-testa",
+    "Modifica": "COPERTO da DIV.dialogo-testa",
+    "Anteprima": "COPERTO da DIV.dialogo-testa",
+    "Proprieta": "COPERTO da DIALOG.dialogo dialogo-libreria",
+    "Indice (cassetto)": "non visibile",
+    "Nuovo capitolo": "COPERTO da BUTTON.tessera",
+    "Barra blocco: sposta su": "COPERTO da DIV.lib-griglia",
+    "Barra blocco: elimina": "COPERTO da BUTTON.tessera",
+    "Barra blocco: Trasforma in": "COPERTO da BUTTON.tessera",
+    "Libreria: chiudi": "ok",
+    "Libreria: ricerca": "ok",
+    "Libreria: prima tessera": "ok",
+    "Parti da zero": "non visibile"
+   },
+   "piccoli": []
+  },
+  "tema": {
+   "vp": {
+    "w": 960,
+    "h": 540
+   },
+   "docScrollW": 960,
+   "docClientW": 960,
+   "docScrollH": 540,
+   "docClientH": 540,
+   "barraOverflow": false,
+   "tavoloOverflowX": false,
+   "dialogoOverflowX": false,
+   "dialogoFuori": {
+    "sopra": false,
+    "sotto": false,
+    "sx": false,
+    "dx": false
+   },
+   "dialogoRect": [
+    926,
+    492
+   ],
+   "controlli": {
+    "Annulla": "COPERTO da DIV.dialogo-testa",
+    "Ripristina": "COPERTO da DIV.dialogo-testa",
+    "Tema": "COPERTO da DIV.dialogo-testa",
+    "Modifica": "COPERTO da DIV.dialogo-testa",
+    "Anteprima": "COPERTO da DIV.dialogo-testa",
+    "Proprieta": "COPERTO da DIV.dialogo-testa",
+    "Indice (cassetto)": "non visibile",
+    "Nuovo capitolo": "COPERTO da SPAN.preset-campione",
+    "Barra blocco: sposta su": "COPERTO da IMG.b-img",
+    "Barra blocco: elimina": "COPERTO da IMG.b-img",
+    "Barra blocco: Trasforma in": "COPERTO da IMG.b-img",
+    "Libreria: chiudi": "ok",
+    "Libreria: ricerca": "non visibile",
+    "Libreria: prima tessera": "non visibile",
+    "Parti da zero": "non visibile"
+   },
+   "piccoli": []
+  }
+ }
+]

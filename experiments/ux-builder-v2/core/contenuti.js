@@ -2,7 +2,7 @@
 // Ogni operazione restituisce { ok, stato, ... }: ok:false = rifiutata (stato invariato, `errore`);
 // ok:true puo avere `avviso` e `cambiato:false` se non c'era nulla da fare. Non lancia mai.
 import { nuovoId } from './id.js';
-import { TIPI, eTipo, valoreValido, valoreCanonico, validaBlocco, migraBlocco } from './tipi-blocco.js';
+import { TIPI, eTipo, valoreValido, valoreCanonico, erroreValore, validaBlocco, migraBlocco } from './tipi-blocco.js';
 import { formatta } from './testo-ricco.js';
 
 const ok = (stato, extra = {}) => ({ ok: true, stato, ...extra });
@@ -230,7 +230,7 @@ function suBlocco(s, bloccoId, fn) {
 
 export const modificaCampoBlocco = op((s, bloccoId, campo, valore) => suBlocco(s, bloccoId, (b, def) => {
   if (!eStringa(campo) || !Object.hasOwn(def.campi, campo)) return { errore: `Campo non modificabile: ${campo}` };
-  if (!valoreValido(def.campi[campo], valore)) return { errore: `Valore non valido per "${campo}"` };
+  if (!valoreValido(def.campi[campo], valore)) return { errore: erroreValore(def.campi[campo], campo) };
   const v = valoreCanonico(def.campi[campo], valore);
   return { blocco: uguali(b[campo], v) ? b : { ...b, [campo]: v } };
 }));
@@ -282,7 +282,7 @@ export const modificaVoce = op((s, bloccoId, voceId, campo, valore) => suVoci(s,
   const i = posVoce(b, voceId);
   if (i < 0) return { errore: 'Voce non trovata' };
   if (!eStringa(campo) || !Object.hasOwn(spec.campi, campo)) return { errore: `Campo non modificabile: ${campo}` };
-  if (!valoreValido(spec.campi[campo], valore)) return { errore: `Valore non valido per "${campo}"` };
+  if (!valoreValido(spec.campi[campo], valore)) return { errore: erroreValore(spec.campi[campo], campo) };
   const v = valoreCanonico(spec.campi[campo], valore);
   if (uguali(b.voci[i][campo], v)) return { blocco: b };
   return { blocco: { ...b, voci: sostituisci(b.voci, i, { ...b.voci[i], [campo]: v }) } };
@@ -333,13 +333,17 @@ function validaCorsoInterno(corso) {
   const errori = [], visti = new Set();
   const vedi = (id, dove) => { if (typeof id !== 'string' || !id) errori.push(`${dove}: id mancante`); else if (visti.has(id)) errori.push(`${dove}: id duplicato ${id}`); else visti.add(id); };
   if (!eCorso(corso)) return { ok: false, errori: ['Corso non valido'] };
+  const chiavi = (o, ammesse, dove) => { for (const k of Object.keys(o)) if (!ammesse.includes(k)) errori.push(`${dove}: campo non previsto "${k}"`); };
   vedi(corso.id, 'corso');
+  chiavi(corso, ['id', 'titolo', 'capitoli'], 'corso');
   if (!eStringa(corso.titolo)) errori.push('corso: titolo non valido');
   for (const c of corso.capitoli) {
     vedi(c.id, 'capitolo');
+    chiavi(c, ['id', 'titolo', 'lezioni'], 'capitolo');
     if (!eStringa(c.titolo) || !Array.isArray(c.lezioni)) { errori.push(`capitolo ${c.id}: struttura non valida`); continue; }
     for (const l of c.lezioni) {
       vedi(l.id, 'lezione');
+      chiavi(l, ['id', 'titolo', 'blocchi'], 'lezione');
       if (!eStringa(l.titolo) || !Array.isArray(l.blocchi)) { errori.push(`lezione ${l.id}: struttura non valida`); continue; }
       for (const b of l.blocchi) {
         vedi(b.id, 'blocco');

@@ -571,7 +571,7 @@ describe('tema: ogni opzione ha effetto reale', () => {
     }
   });
   it('gli attributi e le variabili elencati sono quelli documentati', () => {
-    assert.deepEqual(Object.keys(T.temaToAttributi(t0)).sort(), ['data-tema-animazioni', 'data-tema-fisarmonica', 'data-tema-pulsanti', 'data-tema-schede']);
+    assert.deepEqual(Object.keys(T.temaToAttributi(t0)).sort(), ['data-tema-animazioni', 'data-tema-fisarmonica', 'data-tema-schede']);
     const v = T.temaToCssVars(t0);
     assert.equal(T.temaToAttributi(T.modificaTema(t0, 'interazioni.schede', 'pillole').tema)['data-tema-schede'], 'pillole');
     assert.equal(T.temaToAttributi(T.modificaTema(t0, 'interazioni.fisarmonica', 'riquadri').tema)['data-tema-fisarmonica'], 'riquadri');

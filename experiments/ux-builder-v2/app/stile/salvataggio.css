@@ -1,0 +1,19 @@
+/* Salvataggio locale: indicatore nella barra e finestra "Salvataggio". */
+.salvataggio { max-width: 22ch; }
+.salvataggio .testo-btn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.salvataggio[data-stato="errore"] { color: var(--terracotta); font-weight: 600; }
+.salvataggio[data-stato="pendente"] { color: var(--inchiostro); }
+
+.dialogo-salvataggio { width: min(540px, calc(100vw - 32px)); }
+.salvataggio-corpo { flex: 1; min-height: 0; display: grid; align-content: start; gap: var(--s4); padding: var(--s4) var(--s5) var(--s5); overflow: auto; font-size: 14px; }
+.salvataggio-corpo p { margin: 0; }
+.salva-stato { font-weight: 600; }
+.salva-stato[data-stato="errore"], .salva-esito[data-errore] { color: var(--terracotta); font-weight: 600; }
+.salva-esito:empty { display: none; }
+.salva-azioni { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.salva-conferma { display: grid; gap: var(--s3); padding: var(--s3) var(--s4); border: 2px solid var(--terracotta); border-radius: var(--r-m); background: var(--terracotta-tinta); }
+.salva-conferma[hidden] { display: none; }
+
+@media (forced-colors: active) {
+  .salva-conferma { border-color: CanvasText; }
+}

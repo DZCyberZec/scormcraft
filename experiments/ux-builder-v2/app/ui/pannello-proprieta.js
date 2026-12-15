@@ -8,8 +8,10 @@
 // Esporta anche `scelte` e `interruttore` (usati dal pannello del tema).
 import { h } from './dom.js';
 import { icona } from './icone.js';
-import { TIPI, campiPannello } from '../../core/tipi-blocco.js';
+import { gruppoRadio } from './gruppo-radio.js';
+import { TIPI, campiPannello, indirizzoAmmesso } from '../../core/tipi-blocco.js';
 import { trovaBlocco, trovaLezione } from '../../core/contenuti.js';
+import { eSegnaposto } from '../../core/segnaposto.js';
 
 // ---------- testi per chi scrive (il nucleo da etichetta e valori; qui solo parole semplici) ----------
 // chiave `tipo.campo`: aiuto = che cosa cambia; anteprima = il foglio mostra tutto aperto, l'effetto si vede solo in anteprima; valori = nome di ogni scelta; etichetta = correzione degli accenti del nucleo.
@@ -22,7 +24,7 @@ const T = {
   'immagine-testo.src': { etichetta: 'Indirizzo dell\'immagine', aiuto: 'Indirizzo web della foto o dell\'illustrazione.' },
   'immagine-testo.alt': { aiuto: 'Lo leggono i lettori di schermo: descrivi in una frase che cosa mostra l\'immagine.', mancante: 'Manca la descrizione: chi non vede l\'immagine non saprà cosa mostra.' },
   'immagine-testo.posizione': { aiuto: 'Da che parte sta l\'immagine rispetto al testo.', valori: { sinistra: 'A sinistra', destra: 'A destra' } },
-  'video.url': { aiuto: 'Indirizzo web del video.', mancante: 'Manca l\'indirizzo del video.' },
+  'video.url': { aiuto: 'Indirizzo web (http o https) del video. L\'anteprima mostra il sito e un link «Apri il video»: il video non si riproduce dentro la lezione.', mancante: 'Manca l\'indirizzo del video.' },
   'video.titolo': { aiuto: 'Il nome del video: lo leggono i lettori di schermo.' },
   'video.didascalia': { aiuto: 'Testo sotto il video. Lascialo vuoto se non serve.' },
   'avviso.variante': { aiuto: 'Cambia colore e icona del riquadro.', valori: { info: 'Informazione', suggerimento: 'Suggerimento', attenzione: 'Attenzione', importante: 'Importante' } },
@@ -44,19 +46,12 @@ const T = {
 export function scelte({ etichetta, opzioni, scegli }) {
   const bottoni = opzioni.map((o) => h('button', { type: 'button', role: 'radio', classe: 'scelta', 'aria-checked': 'false', onClick: () => scegli(o.valore) }, o.testo));
   const el = h('div', { classe: 'scelte', role: 'radiogroup', 'aria-label': etichetta }, bottoni);
-  el.addEventListener('keydown', (e) => {
-    const passo = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-    const i = bottoni.indexOf(document.activeElement);
-    if (!passo || i < 0) return;
-    e.preventDefault();
-    const j = (i + passo + bottoni.length) % bottoni.length;
-    scegli(opzioni[j].valore); bottoni[j].focus();
-  });
+  const g = gruppoRadio(el, bottoni, { scegli: (i) => scegli(opzioni[i].valore) });
   return {
     el,
     imposta(valore) {
-      const on = Math.max(0, opzioni.findIndex((o) => String(o.valore) === String(valore)));
-      bottoni.forEach((b, i) => { b.setAttribute('aria-checked', String(String(opzioni[i].valore) === String(valore))); b.tabIndex = i === on ? 0 : -1; });
+      bottoni.forEach((b, i) => b.setAttribute('aria-checked', String(String(opzioni[i].valore) === String(valore))));
+      g.sincronizza();
     },
   };
 }
@@ -118,18 +113,31 @@ function creaCampo(ctx, tipo, id, spec) {
 
   // testo
   const mancante = avvisoCampo(info.mancante ?? 'Da completare.');
-  const campo = h('input', { type: 'text', id: dom, classe: 'campo-input', autocomplete: 'off', spellcheck: spec.media ? 'false' : 'true', placeholder: spec.nome === 'src' || spec.nome === 'url' ? 'https://…' : null, 'aria-describedby': `${aiutoId}${spec.richiesto ? ` ${dom}-manca` : ''}` });
+  const sbagliato = spec.indirizzo && avvisoCampo(spec.erroreValore);
+  const campo = h('input', { type: 'text', id: dom, classe: 'campo-input', autocomplete: 'off', spellcheck: spec.media ? 'false' : 'true', placeholder: spec.nome === 'src' || spec.nome === 'url' ? 'https://…' : null, 'aria-describedby': `${aiutoId}${spec.richiesto ? ` ${dom}-manca` : ''}${sbagliato ? ` ${dom}-errore` : ''}` });
   mancante.id = `${dom}-manca`;
-  campo.addEventListener('input', () => { mancante.hidden = !spec.richiesto || campo.value.trim() !== ''; if (mancante.hidden) campo.removeAttribute('aria-invalid'); else campo.setAttribute('aria-invalid', 'true'); scrivi(campo.value); });
-  campo.addEventListener('blur', () => bu.chiudiGruppo());
+  if (sbagliato) sbagliato.id = `${dom}-errore`;
+  const errato = () => Boolean(spec.indirizzo) && !indirizzoAmmesso(campo.value, spec.indirizzo);
+  const mostraValore = (v) => { campo.value = eSegnaposto(v) ? '' : v; }; // il segnaposto e un lungo codice: non lo si mostra
+  campo.addEventListener('input', () => {
+    // un indirizzo non ammesso non arriva al nucleo: l'avviso e qui, vicino al campo (non un messaggio a ogni tasto)
+    if (sbagliato) sbagliato.hidden = !errato();
+    mancante.hidden = !spec.richiesto || campo.value.trim() !== '';
+    if (!mancante.hidden || errato()) campo.setAttribute('aria-invalid', 'true'); else campo.removeAttribute('aria-invalid');
+    if (!errato()) scrivi(campo.value);
+  });
+  campo.addEventListener('blur', () => {
+    bu.chiudiGruppo();
+    if (errato()) { mostraValore(visto); if (sbagliato) sbagliato.hidden = true; campo.removeAttribute('aria-invalid'); } // un valore rifiutato non resta nel campo
+  });
   return {
-    el: h('div', { classe: 'campo-pannello' }, nome, campo, aiuto, mancante),
+    el: h('div', { classe: 'campo-pannello' }, nome, campo, aiuto, mancante, sbagliato),
     aggiorna(v) {
-      if (v !== visto) { visto = v; campo.value = v.startsWith('data:') ? '' : v; } // l'immagine di esempio e un lungo codice: non lo si mostra
+      if (v !== visto) { visto = v; if (!(errato() && document.activeElement === campo)) mostraValore(v); }
       const vuoto = spec.richiesto && v.trim() === '';
       mancante.hidden = !vuoto;
-      if (vuoto) campo.setAttribute('aria-invalid', 'true'); else campo.removeAttribute('aria-invalid');
-      if (spec.nome === 'src') aiuto.textContent = v.startsWith('data:') ? 'Ora c\'è un\'immagine di esempio: incolla qui l\'indirizzo della tua.' : info.aiuto;
+      if (vuoto) campo.setAttribute('aria-invalid', 'true'); else if (!errato()) campo.removeAttribute('aria-invalid');
+      if (spec.nome === 'src') aiuto.textContent = eSegnaposto(v) ? 'Ora c\'è un\'immagine di esempio: incolla qui l\'indirizzo della tua.' : info.aiuto;
     },
   };
 }

@@ -13,6 +13,7 @@ export function monta(ctx, b) {
     aggiorna(blocco) {
       el.dataset.livello = blocco.livello;
       el.setAttribute('aria-level', String(blocco.livello));
+      el.setAttribute('aria-label', blocco.testo.trim() || 'Titolo vuoto'); // il nome di un'intestazione non si ricava dal campo che contiene
       t.aggiorna(blocco);
     },
   };

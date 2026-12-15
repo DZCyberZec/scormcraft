@@ -1,0 +1,14 @@
+import { avvia, URL_V2, attesa, st, blocchi, tipi, inserisci, clicCampo, verifica, riepilogo } from './cdp.mjs';
+const b = await avvia({ url: URL_V2 });
+const corso = () => b.js(`JSON.stringify(__builder.bu.leggi().contenuti.capitoli.map(c=>({t:c.titolo,l:c.lezioni.map(l=>l.titolo+':'+l.blocchi.length)})))+' '+__builder.bu.leggi().contenuti.titolo`);
+await b.clicSel('.porta.principale'); await attesa(250);
+await b.clicSel('.tessera[data-tipo="titolo"]'); await attesa(250); await b.scrivi('Prima');
+console.log('1', await corso());
+await b.clicSel('button[aria-label="Azioni: Nuovo corso"]'); await attesa(200);
+await b.shot('e2-menu-corso.png');
+console.log(await b.js(`JSON.stringify([...document.querySelectorAll('[role=menuitem]')].map(x=>x.textContent))`));
+await b.clicTesto('[role=menuitem]', 'Nuovo corso vuoto'); await attesa(300);
+console.log('2', await corso(), await b.js(`document.querySelector('.avvisi, [role=status]')?.textContent`));
+await b.shot('e2-nuovo-corso.png');
+console.log(await b.js(`JSON.stringify([...document.querySelectorAll('button')].filter(x=>x.offsetParent).map(x=>(x.getAttribute('aria-label')||x.textContent).trim().slice(0,40)))`));
+b.chiudi();

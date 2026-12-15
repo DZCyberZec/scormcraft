@@ -5,7 +5,9 @@ import { h, aggiungi } from './dom.js';
 import { icona } from './icone.js';
 import { scriviTesto } from './testo-dom.js';
 import { applicaTema } from './tema-applica.js';
-import { TONI } from './blocchi/comune.js';
+import { TONI } from './toni.js';
+import { gruppoRadio } from './gruppo-radio.js';
+import { infoVideo, linkVideo } from './video-link.js';
 import { trovaLezione } from '../../core/contenuti.js';
 import { ordineVoci, esitoQuiz, vociAperteIniziali, alternaVoce } from '../../core/interazioni.js';
 import { proporzioneImmagine } from '../../core/tema.js';
@@ -27,15 +29,20 @@ const RENDER = {
     h('div', { classe: 'b-it-griglia' }, h('div', { classe: 'b-img-cornice' }, h('img', { classe: 'b-img', src: b.src, alt: b.alt })),
       h('div', { classe: 'b-it-corpo' }, !vuoto(b.titolo) && h('h3', { classe: 'b-it-titolo' }, b.titolo), ricco('p', b.testo, 'b-it-testo')))),
   video(b) {
-    const gioca = h('button', { type: 'button', classe: 'b-video-gioca', 'aria-pressed': 'false', 'aria-label': `Riproduci il video${b.titolo ? `: ${b.titolo}` : ''} (esempio)` }, icona('play'));
-    const poster = h('div', { classe: 'b-video-poster' }, gioca, h('span', { classe: 'b-video-nome' }, b.titolo), h('span', { classe: 'b-video-barra', 'aria-hidden': 'true' }, h('span')));
-    gioca.addEventListener('click', () => {
-      const on = poster.classList.toggle('in-riproduzione');
-      gioca.setAttribute('aria-pressed', String(on));
-      gioca.replaceChildren(on ? icona('close') : icona('play'));
-      gioca.setAttribute('aria-label', on ? 'Ferma il video (esempio)' : 'Riproduci il video (esempio)');
-    });
-    return h('figure', { classe: 'b-video' }, poster, !vuoto(b.didascalia) && h('figcaption', null, b.didascalia));
+    const info = infoVideo(b.url);
+    const poster = h('div', { classe: 'b-video-poster', dati: { host: info?.host ?? '' } }, h('span', { classe: 'b-video-nome' }, b.titolo), h('span', { classe: 'b-video-barra', 'aria-hidden': 'true' }, h('span')));
+    if (info?.host) { poster.setAttribute('role', 'img'); poster.setAttribute('aria-label', `Video${b.titolo ? ` «${b.titolo}»` : ''} su ${info.host}`); poster.append(h('span', { classe: 'b-video-sito' }, info.host)); } else {
+      // senza un indirizzo apribile resta il video dimostrativo: un esempio di come si presenta, non un video vero
+      const gioca = h('button', { type: 'button', classe: 'b-video-gioca', 'aria-pressed': 'false', 'aria-label': `Riproduci il video${b.titolo ? `: ${b.titolo}` : ''} (esempio)` }, icona('play'));
+      gioca.addEventListener('click', () => {
+        const on = poster.classList.toggle('in-riproduzione');
+        gioca.setAttribute('aria-pressed', String(on));
+        gioca.replaceChildren(on ? icona('close') : icona('play'));
+        gioca.setAttribute('aria-label', on ? 'Ferma il video (esempio)' : 'Riproduci il video (esempio)');
+      });
+      poster.prepend(gioca);
+    }
+    return h('figure', { classe: 'b-video' }, poster, linkVideo(info), !vuoto(b.didascalia) && h('figcaption', null, b.didascalia));
   },
   avviso: (b) => h('div', { classe: 'b-avviso', role: 'group', dati: { variante: b.variante }, 'aria-label': `Avviso: ${TONI[b.variante].nome}` },
     h('span', { classe: 'b-avviso-segno' }, icona(TONI[b.variante].icona)),
@@ -60,7 +67,7 @@ const RENDER = {
       });
     });
     mostra(0);
-    return h('div', { classe: 'b-schede p-schede', dati: { orientamento: b.orientamento } }, h('div', { role: 'tablist', classe: 'scheda-lista' }, linguette), h('div', { classe: 'scheda-corpo' }, pannelli));
+    return h('div', { classe: 'b-schede p-schede', dati: { orientamento: b.orientamento } }, h('div', { role: 'tablist', classe: 'scheda-lista', 'aria-label': 'Schede' }, linguette), h('div', { classe: 'scheda-corpo' }, pannelli));
   },
 
   fisarmonica(b) {
@@ -118,23 +125,31 @@ const RENDER = {
           r.corretta && !vuoto(r.spiegazione) && h('p', { classe: 'quiz-spiegazione-letta' }, r.spiegazione)]);
         if (r.corretta) { risolto = true; scelte.forEach((s) => s.el.setAttribute('aria-disabled', 'true')); }
         riprova.hidden = false;
+        gruppo.sincronizza();
       });
       return { el, v };
     });
+    const scelteEl = h('div', { role: 'radiogroup', 'aria-labelledby': `${base}-d`, classe: 'quiz-scelte' }, scelte.map((s) => s.el));
+    const gruppo = gruppoRadio(scelteEl, scelte.map((s) => s.el)); // frecce: spostano il fuoco, la risposta si da con Invio/Spazio
+    gruppo.sincronizza();
     function azzera() {
       scelte.forEach(({ el }) => { el.className = 'quiz-scelta'; el.setAttribute('aria-checked', 'false'); el.removeAttribute('aria-disabled'); el.querySelector('.quiz-verdetto').textContent = ''; el.querySelector('.quiz-segno').replaceChildren(); });
       esito.replaceChildren(); risolto = false;
+      gruppo.sincronizza();
     }
-    riprova.addEventListener('click', () => { azzera(); riprova.hidden = true; });
+    riprova.addEventListener('click', () => { azzera(); riprova.hidden = true; scelte[0].el.focus(); }); // il pulsante sparisce: il fuoco torna alle risposte
     return h('div', { classe: 'b-quiz p-quiz' }, h('p', { classe: 'quiz-domanda', id: `${base}-d` }, b.domanda),
-      h('div', { role: 'radiogroup', 'aria-labelledby': `${base}-d`, classe: 'quiz-scelte' }, scelte.map((s) => s.el)), esito, riprova);
+      scelteEl, esito, riprova);
   },
 };
 
 export function montaAnteprima(ctx, contenitore) {
   let dispositivo = 'computer', ultimo = null;
-  const segmento = (id, ic, testo) => h('button', { type: 'button', role: 'radio', classe: 'segmento', dati: { dispositivo: id }, onClick: () => { dispositivo = id; mostra(); } }, icona(ic, 's'), testo);
-  const segmenti = h('div', { classe: 'segmenti', role: 'radiogroup', 'aria-label': 'Dispositivo' }, segmento('computer', 'desktop', 'Computer'), segmento('smartphone', 'phone', 'Smartphone'));
+  const scegli = (id) => { dispositivo = id; mostra(); };
+  const segmento = (id, ic, testo) => h('button', { type: 'button', role: 'radio', classe: 'segmento', dati: { dispositivo: id }, onClick: () => scegli(id) }, icona(ic, 's'), testo);
+  const bottoniDispositivo = [segmento('computer', 'desktop', 'Computer'), segmento('smartphone', 'phone', 'Smartphone')];
+  const segmenti = h('div', { classe: 'segmenti', role: 'radiogroup', 'aria-label': 'Dispositivo' }, bottoniDispositivo);
+  const gruppoDispositivo = gruppoRadio(segmenti, bottoniDispositivo, { scegli: (i) => scegli(bottoniDispositivo[i].dataset.dispositivo) });
   const pagina = h('article', { classe: 'foglio anteprima-pagina', 'aria-label': 'Anteprima della lezione' });
   const schermo = h('div', { classe: 'anteprima-schermo' }, pagina);
   const barra = h('div', { classe: 'anteprima-barra' }, h('p', null, 'Così vede la lezione chi la segue. Prova schede, fisarmonica, carte e quiz.'), segmenti);
@@ -144,6 +159,7 @@ export function montaAnteprima(ctx, contenitore) {
   function mostra() {
     schermo.dataset.dispositivo = dispositivo;
     segmenti.querySelectorAll('button').forEach((b) => { const on = b.dataset.dispositivo === dispositivo; b.setAttribute('aria-checked', String(on)); b.classList.toggle('on', on); });
+    gruppoDispositivo.sincronizza();
   }
   mostra();
 

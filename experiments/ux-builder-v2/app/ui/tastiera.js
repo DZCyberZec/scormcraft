@@ -2,6 +2,7 @@
 // Canc/frecce/Invio/Esc valgono solo con il fuoco sul blocco stesso (la cornice del blocco), mai mentre si scrive.
 //   Ctrl+Z, Ctrl+Maiusc+Z, Ctrl+Y   annulla / ripristina (storia del nucleo, anche dentro i campi dei blocchi)
 //   Ctrl+K                          "Vai a una lezione"      Ctrl+/   libreria dei blocchi (evento 'apri-libreria')
+//   Ctrl+Alt+T                      tema del corso            Ctrl+Alt+P   alterna Modifica / Anteprima
 //   Ctrl+D                          duplica il blocco        Alt+Su / Alt+Giu   sposta il blocco (annuncia la nuova posizione)
 //   sul blocco: Su/Giu/Inizio/Fine = blocco vicino, Invio = entra, Esc = esce (poi deseleziona), Canc o Ctrl+Backspace = elimina (con "Annulla")
 // Eventi: ascolta 'apri-scorciatoie' (emesso dal pulsante "Scorciatoie" dell'indice); emette 'apri-libreria' { indice, origine }.
@@ -9,6 +10,7 @@ import { h } from './dom.js';
 import { icona } from './icone.js';
 import { apriDialogo } from './dialogo.js';
 import { cercaLezioni } from './navigazione.js';
+import { apriPannelloTema } from './pannello-tema.js';
 import { spostaBloccoAnnunciando } from './trascinamento.js';
 import { trovaLezione } from '../../core/contenuti.js';
 
@@ -29,7 +31,8 @@ const GRUPPI = [
     ['Ctrl+D', 'Duplica la lezione'], ['Alt+Su / Alt+Giù', 'Sposta la lezione o il capitolo'], ['Canc', 'Elimina (con "Annulla")'],
   ]],
   ['Ovunque', [
-    ['Ctrl+Z', 'Annulla'], ['Ctrl+Maiusc+Z o Ctrl+Y', 'Ripristina'], ['Ctrl+K', 'Vai a una lezione per nome'],
+    ['Ctrl+Z', 'Annulla'], ['Ctrl+Maiusc+Z o Ctrl+Y', 'Ripristina'], ['Ctrl+K', 'Vai a una lezione per nome (con del testo selezionato: crea un collegamento)'],
+    ['Ctrl+Alt+T', 'Apri il tema del corso'], ['Ctrl+Alt+P', 'Passa da Modifica ad Anteprima e viceversa'],
     ['Tab', 'Il primo Tab porta a "Vai al contenuto"'], ['Esc', 'Chiude finestre, menu e il cassetto dell\'indice'],
   ]],
 ];
@@ -79,9 +82,8 @@ function apriCercaLezione(ctx) {
 export function collega(ctx) {
   const { bu } = ctx;
   const selezionato = () => bu.leggi().selezione.bloccoId;
-  const bloccoEl = (id) => document.querySelector(`.blocco[data-blocco-id="${CSS.escape(id)}"]`);
   const lezione = () => trovaLezione(bu.leggi().contenuti, bu.leggi().selezione.lezioneId)?.lezione;
-  const focalizzaCornice = (id) => bloccoEl(id)?.focus();
+  const focalizzaCornice = (id) => ctx.focalizzaCornice(id);
   document.getElementById('contenuto')?.setAttribute('tabindex', '-1'); // il link "Vai al contenuto" porta davvero il fuoco nel tavolo
   // Primo accesso a una pagina vuota: il fuoco parte da "Parti da zero" (da soli Tab ne servivano 13 per arrivarci).
   if (document.activeElement === document.body && !lezione()?.blocchi.length) document.querySelector('.porta.principale')?.focus();
@@ -90,6 +92,10 @@ export function collega(ctx) {
     if (e.defaultPrevented || e.isComposing) return;
     if (document.querySelector('dialog[open]')) return; // le finestre sono modali: ci pensa il browser (Esc, Tab)
     const t = e.target, mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+
+    // --- barra alta: il tema e la modalita si raggiungono senza decine di Tab (e.code: con Alt il tasto puo dare un altro carattere) ---
+    if (e.ctrlKey && e.altKey && !e.shiftKey && e.code === 'KeyT') { e.preventDefault(); return apriPannelloTema(ctx); }
+    if (e.ctrlKey && e.altKey && !e.shiftKey && e.code === 'KeyP') { e.preventDefault(); const m = bu.leggi().ui.modalita === 'modifica' ? 'anteprima' : 'modifica'; bu.impostaUi('modalita', m); return ctx.annuncia(m === 'anteprima' ? 'Anteprima.' : 'Modifica.'); }
 
     // --- cronologia: la storia del nucleo (non quella nativa del browser), tranne nei <input> (li' Ctrl+Z e del campo) ---
     if (mod && !e.altKey && k === 'z' && !eTesto(t)) { e.preventDefault(); return e.shiftKey ? ctx.ripristina() : ctx.annulla(); }
@@ -111,7 +117,7 @@ export function collega(ctx) {
     // Esc: dal campo alla cornice del blocco; poi nessun blocco selezionato
     if (e.key === 'Escape' && !mod && !e.altKey) {
       if (eCampo(t) && t.closest('.blocco')) { e.preventDefault(); return focalizzaCornice(t.closest('.blocco').dataset.bloccoId); }
-      if (t instanceof Element && t.matches('.blocco')) { e.preventDefault(); return bu.deseleziona(); }
+      if (t instanceof Element && t.matches('.blocco')) { e.preventDefault(); bu.deseleziona(); return document.getElementById('contenuto')?.focus(); } // il fuoco resta nel foglio, non sulla cornice che non risponde piu
       return;
     }
     if (eCampo(t)) return; // dentro un campo di testo le frecce, Canc e Backspace sono del testo

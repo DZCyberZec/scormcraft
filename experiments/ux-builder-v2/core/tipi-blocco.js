@@ -16,7 +16,7 @@ export const CATEGORIE = [
 // (si perde cambiando tipo, non entra nella ricerca); `effetto` = cosa cambia nel rendering (documentazione verificata dai test).
 const testo = (etichetta, suggerimento, richiesto = false) => ({ tipo: 'testo', etichetta, suggerimento, richiesto });
 const testoRicco = (etichetta, suggerimento, richiesto = false) => ({ tipo: 'testoRicco', etichetta, suggerimento, richiesto });
-const sorgente = (etichetta = 'Immagine') => ({ ...testo(etichetta, ''), media: true, pannello: true, effetto: 'Indirizzo dell\'immagine mostrata' });
+const sorgente = (etichetta = 'Immagine') => ({ ...testo(etichetta, ''), media: true, pannello: true, indirizzo: 'immagine', effetto: 'Indirizzo dell\'immagine mostrata', erroreValore: 'Indirizzo non ammesso: usa http, https, data:image oppure un percorso relativo' });
 const nelPannello = (spec, effetto) => ({ ...spec, pannello: true, effetto });
 // `impost`: impostazione che non ha un posto negli altri tipi (si dichiara tra le perdite se cambia tipo)
 const scelta = (etichetta, valori, predefinito, effetto, impost = false) => ({ tipo: 'scelta', etichetta, valori, predefinito, pannello: true, effetto, ...(impost && { impostazione: true }) });
@@ -24,18 +24,38 @@ const interruttore = (etichetta, effetto, predefinito = false) => ({ tipo: 'inte
 const numero = (etichetta, min, max, predefinito, effetto) => ({ tipo: 'numero', etichetta, min, max, predefinito, pannello: true, impostazione: true, effetto });
 const impostazione = (spec) => ({ ...spec, impostazione: true });
 
+// Indirizzi di immagini e video: http/https, `data:image/` (solo immagini), `demo:` (solo video, il player lo disegna) o percorsi relativi.
+// Mai javascript:, vbscript:, file:, //host o caratteri di controllo (i browser li ignorano dentro lo schema: "java\nscript:").
+const SCHEMI = { immagine: ['http', 'https'], video: ['http', 'https', 'demo'] };
+export function indirizzoAmmesso(v, uso) {
+  const s = v.trim();
+  if (s === '') return true;
+  if (/[\u0000-\u001f\u007f]/.test(s) || /^[\\/]{2}/.test(s)) return false;
+  const schema = /^([a-z][a-z0-9+.-]*):/i.exec(s)?.[1].toLowerCase();
+  if (!schema) return true; // percorso relativo
+  if (schema === 'data') return uso === 'immagine' && /^data:image\//i.test(s);
+  return SCHEMI[uso].includes(schema);
+}
+// Messaggio per un valore rifiutato (i campi con un indirizzo ne hanno uno specifico).
+export const erroreValore = (spec, campo) => spec.erroreValore ?? `Valore non valido per "${campo}"`;
+
 export function valoreValido(spec, v) {
   switch (spec.tipo) {
     case 'scelta': return spec.valori.includes(v);
     case 'interruttore': return typeof v === 'boolean';
     case 'numero': return Number.isInteger(v) && v >= spec.min && v <= spec.max;
     case 'testoRicco': return eTestoRicco(v);
-    default: return typeof v === 'string';
+    default: return typeof v === 'string' && (!spec.indirizzo || indirizzoAmmesso(v, spec.indirizzo));
   }
 }
 // Il valore da memorizzare: i testi ricchi in forma canonica, il resto invariato.
 export const valoreCanonico = (spec, v) => (spec.tipo === 'testoRicco' ? normalizza(v) : v);
 const eTesto = (spec) => spec.tipo === 'testo' || spec.tipo === 'testoRicco';
+
+// Chiavi non dichiarate dal registro = JSON alterato: si rifiutano (un campo estraneo con un tipo sbagliato bloccherebbe i comandi).
+function controllaChiavi(oggetto, ammesse, prefisso, errori) {
+  for (const k of Object.keys(oggetto)) if (!ammesse.includes(k)) errori.push(`${prefisso}Campo non previsto: "${k}"`);
+}
 
 function controllaCampi(campi, oggetto, prefisso, errori, avvisi) {
   for (const [nome, spec] of Object.entries(campi)) {
@@ -100,13 +120,18 @@ function definisci(d) {
       const errori = [], avvisi = [];
       if (!b || typeof b !== 'object' || b.tipo !== d.id) return { ok: false, errori: ['Tipo non coerente'], avvisi };
       if (typeof b.id !== 'string' || !b.id) errori.push('Manca l\'id');
+      controllaChiavi(b, ['id', 'tipo', ...Object.keys(campi), ...(voci ? ['voci'] : [])], '', errori);
       controllaCampi(campi, b, '', errori, avvisi);
       if (voci) {
         if (!Array.isArray(b.voci)) errori.push('Mancano le voci');
         else {
           if (b.voci.length < voci.min) errori.push(`Servono almeno ${voci.min} ${voci.plurale}`);
           if (new Set(b.voci.map((v) => v?.id)).size !== b.voci.length || b.voci.some((v) => !v?.id)) errori.push('Id delle voci mancanti o duplicati');
-          b.voci.forEach((v, i) => v && controllaCampi(voci.campi, v, `${voci.nome} ${i + 1}: `, errori, avvisi));
+          b.voci.forEach((v, i) => {
+            if (!v || typeof v !== 'object') return errori.push(`${voci.nome} ${i + 1}: non valida`);
+            controllaChiavi(v, ['id', ...Object.keys(voci.campi), ...(voci.extra ?? [])], `${voci.nome} ${i + 1}: `, errori);
+            controllaCampi(voci.campi, v, `${voci.nome} ${i + 1}: `, errori, avvisi);
+          });
         }
       }
       if (errori.length === 0) d.controlli?.(b, errori, avvisi);
@@ -170,14 +195,14 @@ const DEFS = [
     parole: ['filmato', 'youtube', 'vimeo', 'dimostrativo'],
     // Nessuna "partenza automatica": i browser la bloccano e toglie il controllo a chi guarda (WCAG 1.4.2): non e un'impostazione.
     campi: {
-      url: nelPannello(testo('Indirizzo del video', 'Incolla l\'indirizzo del video', true), 'Sorgente del video'),
+      url: nelPannello({ ...testo('Indirizzo del video', 'Incolla l\'indirizzo del video', true), indirizzo: 'video', erroreValore: 'Indirizzo non ammesso: usa http o https' }, 'Indirizzo del video: l\'anteprima mostra il sito e un link "Apri il video"'),
       titolo: nelPannello(testo('Titolo', 'Titolo del video'), 'Titolo accessibile del video (title dell\'iframe/video)'),
       didascalia: nelPannello(testo('Didascalia', 'Aggiungi una didascalia'), 'Testo sotto il video (figcaption); vuoto = nessuna didascalia'),
     },
     iniziale: () => ({}),
     testoPrincipale: (b) => b.titolo || b.url,
     controlli: (b, errori, avvisi) => {
-      if (b.url && !/^(https?:\/\/|data:|demo:)/i.test(b.url)) avvisi.push('Indirizzo del video non riconosciuto');
+      if (b.url && !/^\s*(https?:\/\/|demo:)/i.test(b.url)) avvisi.push('Indirizzo del video non riconosciuto: serve un indirizzo http o https');
     },
   }),
   definisci({
@@ -247,7 +272,7 @@ const DEFS = [
       punti: numero('Punti', 0, 100, 10, 'Punti assegnati per la risposta giusta, da 0 a 100 (esitoQuiz); 0 = non valutato'),
     },
     voci: {
-      nome: 'risposta', plurale: 'risposte', min: 2,
+      nome: 'risposta', plurale: 'risposte', min: 2, extra: ['corretta'],
       campi: { testo: testoRicco('Risposta', 'Scrivi la risposta', true) },
       crea: () => ({ testo: '', corretta: false }),
     },

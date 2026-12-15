@@ -26,9 +26,10 @@ const VALORI = {
 };
 const AIUTI = {
   spaziatura: 'Distanza tra i blocchi e dentro i riquadri.',
-  'pulsanti.raggio': 'Con 0 gli angoli sono netti, con 40 il pulsante è tondo.',
+  'pulsanti.raggio': 'Con 0 gli angoli sono netti, con 40 il pulsante è tondo. Vale anche per le risposte del quiz, le schede e la fisarmonica «a riquadro» e le carte.',
+  'pulsanti.stile': 'Si vede nei pulsanti del foglio campione qui accanto e nel pulsante «Riprova» del quiz in anteprima.',
   'interazioni.animazioni': 'Con «Ridotte» le carte e la fisarmonica cambiano senza movimento.',
-  'immagini.proporzione': 'Vale per le immagini che non hanno una forma scelta nel blocco.',
+  'immagini.proporzione': 'Vale per «Immagine e testo» e per le immagini che non hanno una forma scelta nel blocco.',
   'immagini.raggio': 'Con 0 gli angoli sono netti.',
 };
 const leggi = (o, percorso) => percorso.split('.').reduce((x, k) => x?.[k], o);
@@ -42,10 +43,12 @@ export function apriPannelloTema(ctx) {
   const fatti = [], annullati = []; // quanti passi della cronologia vale ogni azione fatta da qui
   const stato = h('p', { classe: 'tema-stato', role: 'status', 'aria-live': 'polite' });
   const dillo = (t) => { stato.textContent = t; };
+  // Si contano i passi NUOVI con il loro riferimento (passoId): la posizione nella pila non serve, e con la pila piena non cambia.
   function esegui(fai) {
-    const prima = bu.leggi().cronologia.passi;
+    let ultimo = bu.leggi().cronologia.passoId, n = 0;
+    const smetti = bu.sottoscrivi((v) => { if (v.cronologia.passoId !== ultimo) { ultimo = v.cronologia.passoId; n++; } });
     fai();
-    const n = bu.leggi().cronologia.passi - prima;
+    smetti();
     if (n > 0) { fatti.push(n); annullati.length = 0; }
     return n;
   }
@@ -73,7 +76,7 @@ export function apriPannelloTema(ctx) {
     });
     dillo(n ? 'Impostazioni predefinite ripristinate. Puoi annullare.' : 'Il tema è già quello predefinito.');
   } }, 'Ripristina predefiniti');
-  const barra = h('div', { classe: 'tema-barra' }, bAnnulla, bRipristina, h('span', { classe: 'spazio' }), bPredefiniti, stato);
+  const barra = h('div', { classe: 'tema-barra' }, bAnnulla, bRipristina, h('span', { classe: 'spazio' }), bPredefiniti); // una sola riga: il messaggio sta sotto, non nella barra fissa
 
   // ---------- colori: preset a tessere ----------
   const tessere = Object.entries(PRESET).map(([pid, p]) => ({ pid, el: h('button', { type: 'button', classe: 'preset', 'aria-pressed': 'false',
@@ -148,13 +151,14 @@ export function apriPannelloTema(ctx) {
     h('p', { classe: 'p-paragrafo' }, 'Un paragrafo di prova con un ', h('a', { href: '#', onClick: (e) => e.preventDefault() }, 'collegamento'), ' e un testo lungo abbastanza da andare a capo.'),
     h('figure', { classe: 'b-immagine' }, cornice, h('figcaption', null, 'Didascalia dell\'immagine')),
     h('div', { classe: 'b-avviso', dati: { variante: 'suggerimento' } }, h('span', { classe: 'b-avviso-segno' }, icona('bulb')), h('div', { classe: 'b-avviso-corpo' }, h('span', { classe: 'b-avviso-tono' }, 'Suggerimento'), h('p', { classe: 'b-avviso-testo' }, 'Un avviso nel colore di accento.'))),
-    h('div', { classe: 'campione-riga' }, h('button', { type: 'button', classe: 'btn-tema' }, 'Continua'), h('button', { type: 'button', classe: 'btn-tema' }, 'Pulsante')),
+    h('div', { classe: 'campione-riga' }, h('button', { type: 'button', classe: 'btn-tema' }, 'Continua'), h('button', { type: 'button', classe: 'btn-tema' }, 'Riprova'),
+      h('button', { type: 'button', classe: 'quiz-scelta campione-scelta' }, h('span', { classe: 'quiz-testo' }, 'Una risposta del quiz'))),
     h('div', { classe: 'b-schede p-schede', dati: { orientamento: 'orizzontale' } }, h('div', { role: 'tablist', classe: 'scheda-lista' }, linguette), h('div', { classe: 'scheda-corpo' }, h('div', { classe: 'scheda-pannello' }, testoScheda))),
     h('div', { classe: 'p-fisarmonica' }, voceFisa('Prima sezione', true), voceFisa('Seconda sezione', false)),
     h('div', { classe: 'p-flashcard' }, carta));
 
   // ---------- finestra ----------
-  const comandi = h('div', { classe: 'tema-comandi' }, barra, sezioniEl);
+  const comandi = h('div', { classe: 'tema-comandi' }, barra, stato, sezioniEl);
   const anteprima = h('div', { classe: 'tema-anteprima' }, h('h3', null, 'Anteprima dal vivo'), campione);
   const corpo = h('div', { classe: 'tema-corpo' }, comandi, anteprima);
 

@@ -1,0 +1,45 @@
+2.5.3 (pagina demo, pannello aperto) etichette non contenute nel nome: 
+  div.riga visibile="1 benvenuti in azienda 3" nome="capitolo 1: benvenuti in azienda, 3 lezioni"
+  div.riga visibile="nuova lezione" nome="aggiungi una lezione a «benvenuti in azienda»"
+  div.riga visibile="2 come lavoriamo 2" nome="capitolo 2: come lavoriamo, 2 lezioni"
+  div.riga visibile="nuova lezione" nome="aggiungi una lezione a «come lavoriamo»"
+  div.riga visibile="3 sicurezza e regole di base 2" nome="capitolo 3: sicurezza e regole di base, 2 lezioni"
+  div.riga visibile="nuova lezione" nome="aggiungi una lezione a «sicurezza e regole di base»"
+  div.riga visibile="4 le prime settimane 1" nome="capitolo 4: le prime settimane, 1 lezione"
+  div.riga visibile="nuova lezione" nome="aggiungi una lezione a «le prime settimane»"
+2.5.3 (finestra Tema): 
+  div.riga visibile="1 benvenuti in azienda 3" nome="capitolo 1: benvenuti in azienda, 3 lezioni"
+  div.riga visibile="nuova lezione" nome="aggiungi una lezione a «benvenuti in azienda»"
+  div.riga visibile="2 come lavoriamo 2" nome="capitolo 2: come lavoriamo, 2 lezioni"
+  div.riga visibile="nuova lezione" nome="aggiungi una lezione a «come lavoriamo»"
+  div.riga visibile="3 sicurezza e regole di base 2" nome="capitolo 3: sicurezza e regole di base, 2 lezioni"
+  div.riga visibile="nuova lezione" nome="aggiungi una lezione a «sicurezza e regole di base»"
+  div.riga visibile="4 le prime settimane 1" nome="capitolo 4: le prime settimane, 1 lezione"
+  div.riga visibile="nuova lezione" nome="aggiungi una lezione a «le prime settimane»"
+2.5.3 (libreria): 
+  div.riga visibile="1 benvenuti in azienda 3" nome="capitolo 1: benvenuti in azienda, 3 lezioni"
+  div.riga visibile="nuova lezione" nome="aggiungi una lezione a «benvenuti in azienda»"
+  div.riga visibile="2 come lavoriamo 2" nome="capitolo 2: come lavoriamo, 2 lezioni"
+  div.riga visibile="nuova lezione" nome="aggiungi una lezione a «come lavoriamo»"
+  div.riga visibile="3 sicurezza e regole di base 2" nome="capitolo 3: sicurezza e regole di base, 2 lezioni"
+  div.riga visibile="nuova lezione" nome="aggiungi una lezione a «sicurezza e regole di base»"
+  div.riga visibile="4 le prime settimane 1" nome="capitolo 4: le prime settimane, 1 lezione"
+  div.riga visibile="nuova lezione" nome="aggiungi una lezione a «le prime settimane»"
+2.5.3 (anteprima): 
+  div.riga visibile="1 benvenuti in azienda 3" nome="capitolo 1: benvenuti in azienda, 3 lezioni"
+  div.riga visibile="nuova lezione" nome="aggiungi una lezione a «benvenuti in azienda»"
+  div.riga visibile="2 come lavoriamo 2" nome="capitolo 2: come lavoriamo, 2 lezioni"
+  div.riga visibile="nuova lezione" nome="aggiungi una lezione a «come lavoriamo»"
+  div.riga visibile="3 sicurezza e regole di base 2" nome="capitolo 3: sicurezza e regole di base, 2 lezioni"
+  div.riga visibile="nuova lezione" nome="aggiungi una lezione a «sicurezza e regole di base»"
+  div.riga visibile="4 le prime settimane 1" nome="capitolo 4: le prime settimane, 1 lezione"
+  div.riga visibile="nuova lezione" nome="aggiungi una lezione a «le prime settimane»"
+
+1.4.12 testo tagliato con spaziatura aumentata (modifica): []
+1.4.12 (anteprima): []
+1.4.12 (finestra Tema): []
+
+2.5.8 maniglie: blocco 28x40; indice 20x28
+  riga-grip indice (visibile al passaggio): 20x28
+  html lang=it; title=ScormCraft · Costruisci una lezione; viewport meta=width=device-width, initial-scale=1
+  intestazioni in modifica: h2:""
