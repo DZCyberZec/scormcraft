@@ -46,8 +46,11 @@ function visita(el, ricco) {
     nodo.childNodes.forEach((f) => rec(f, s));
   };
   el.childNodes.forEach((n) => rec(n, {}));
-  // Un <br> finale e solo il segnaposto dell'ultima riga: non e un a capo scritto dall'utente.
-  if (lista.length && el.lastChild?.nodeName === 'BR' && lista.at(-1).t === '\n') lista.pop();
+  // Un <br> finale e solo il segnaposto dell'ultima riga: non e un a capo scritto dall'utente. Chrome lo mette anche da solo in un
+  // <div>/<p> finale (dopo un incolla che finisce con un a capo): li' e il segnaposto del <div>, non una riga in piu.
+  const ultimo = el.lastChild;
+  const segnaposto = ultimo?.nodeName === 'BR' ? ultimo : (ultimo?.nodeName === 'DIV' || ultimo?.nodeName === 'P') && ultimo.childNodes.length === 1 && ultimo.firstChild.nodeName === 'BR' ? ultimo.firstChild : null;
+  if (segnaposto && lista.at(-1)?.nodo === segnaposto) lista.pop();
   return lista;
 }
 

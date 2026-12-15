@@ -451,7 +451,7 @@ describe('impostazioni dei blocchi: campi registrati', () => {
     let provati = 0;
     for (const tipo of ELENCO_TIPI) for (const c of campiPannello(tipo)) {
       const { bu, id, blocco } = unBlocco(tipo);
-      const ammessi = c.tipo === 'scelta' ? c.valori : c.tipo === 'interruttore' ? [true, false] : c.tipo === 'numero' ? [c.min, c.max, Math.round((c.min + c.max) / 2)] : ['Un testo', '', 'a'.repeat(5000)];
+      const ammessi = c.tipo === 'scelta' ? c.valori : c.tipo === 'interruttore' ? [true, false] : c.tipo === 'numero' ? [c.min, c.max, Math.round((c.min + c.max) / 2)] : tipo === 'video' && c.nome === 'url' ? ['https://esempio.it/v', ''] : ['Un testo', '', 'a'.repeat(5000)]; // l'indirizzo del video vuole uno schema
       for (const v of ammessi) { ok(bu.modificaCampo(id, c.nome, v)); assert.deepEqual(blocco()[c.nome], v, `${tipo}.${c.nome}=${v}`); valido(bu.leggi().contenuti); provati++; }
       const fuori = c.tipo === 'scelta' ? [...HOSTILI.filter((x) => !c.valori.includes(x)), 'valore-non-ammesso']
         : c.tipo === 'interruttore' ? HOSTILI.filter((x) => typeof x !== 'boolean').concat(['true', 'false', 0, 1])

@@ -16,12 +16,12 @@ const UI_AMMESSA = {
 
 const VERSIONE_SALVATAGGIO = 2;
 
-export function creaBuilder({ corso, tema, limiteCronologia = 200, finestraMs, ora } = {}) {
+export function creaBuilder({ corso, tema, limiteCronologia = 200, finestraMs, durataMaxMs, ora } = {}) {
   let contenuti = corso ?? C.nuovoCorso().stato;
   let temaCorrente = tema ?? T.temaPredefinito();
   let selezione = S.riconcilia(S.selezioneVuota(), contenuti);
   let ui = { pannelloProprieta: true, libreria: false, modalita: 'modifica' };
-  const storia = creaCronologia({ contenuti, tema: temaCorrente }, { limite: limiteCronologia, finestraMs, ora });
+  const storia = creaCronologia({ contenuti, tema: temaCorrente }, { limite: limiteCronologia, finestraMs, durataMaxMs, ora });
   const ascoltatori = new Set();
   let vista;
 

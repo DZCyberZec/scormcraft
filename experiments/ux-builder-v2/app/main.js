@@ -23,8 +23,9 @@ import * as trascinamento from './ui/trascinamento.js';
 import * as tastiera from './ui/tastiera.js';
 
 const params = new URLSearchParams(location.search);
-// finestraMs: digitando, una pausa di 1,5 s chiude il passo (un Ctrl+Z toglie l'ultimo pezzo scritto, non l'intero paragrafo).
-const bu = creaBuilder({ finestraMs: 1500, ...(params.has('demo') && { corso: corsoDemo() }) });
+// finestraMs: digitando, una pausa di 1,5 s chiude il passo; durataMaxMs: anche scrivendo di continuo il passo si chiude dopo 4 s dal primo tasto
+// (un Ctrl+Z toglie l'ultimo pezzo scritto, non l'intero paragrafo).
+const bu = creaBuilder({ finestraMs: 1500, durataMaxMs: 4000, ...(params.has('demo') && { corso: corsoDemo() }) });
 if (!params.has('pannello')) bu.impostaUi('pannelloProprieta', false); // primo accesso: foglio e indice, nient'altro
 
 // --- scheletro ---

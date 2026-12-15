@@ -111,6 +111,29 @@ describe('cronologia: finestra di raggruppamento, limite e riferimento stabile',
     assert.equal(senza.info().passi, 1, 'senza finestra tutto in un solo passo (comportamento del nucleo)');
   });
 
+  it('durataMaxMs: 10 s di digitazione continua (un tasto ogni 120 ms) sono piu passi, e un Ctrl+Z non svuota il campo', () => {
+    let adesso = 0;
+    const c = creaCronologia({ testo: '' }, { finestraMs: 1500, durataMaxMs: 4000, ora: () => adesso });
+    let testo = '';
+    for (adesso = 0; adesso <= 10000; adesso += 120) { testo += 'x'; scrivi(c, testo, 'testo:b1'); }
+    assert.ok(c.info().passi >= 3, `passi: ${c.info().passi}`);
+    const r = c.annulla();
+    assert.ok(r.valore.testo.length > 0 && r.valore.testo.length < testo.length, 'un Ctrl+Z toglie solo l\'ultimo pezzo');
+    const senzaTetto = creaCronologia({ testo: '' }, { finestraMs: 1500, ora: () => adesso });
+    testo = '';
+    for (adesso = 0; adesso <= 10000; adesso += 120) { testo += 'x'; scrivi(senzaTetto, testo, 'testo:b1'); }
+    assert.equal(senzaTetto.info().passi, 1, 'senza tetto resta un passo solo (il difetto di prima)');
+  });
+  it('durataMaxMs arriva fino al builder: digitare nel paragrafo per 10 s e annullare lascia il testo scritto prima', () => {
+    let adesso = 0;
+    const bu = creaBuilder({ finestraMs: 1500, durataMaxMs: 4000, ora: () => adesso });
+    const b = ok(bu.inserisciBlocco('paragrafo'));
+    let testo = '';
+    for (adesso = 1000; adesso <= 11000; adesso += 120) { testo += 'x'; ok(bu.modificaCampo(b.id, 'testo', testo)); }
+    ok(bu.annulla());
+    const dopo = bu.leggi().contenuti.capitoli[0].lezioni[0].blocchi[0].testo;
+    assert.ok(typeof dopo === 'string' && dopo.length > 0 && dopo.length < testo.length, `rimasti ${dopo?.length} su ${testo.length}`);
+  });
   it('con la pila piena passoId cambia comunque a ogni passo (passi resta fermo)', () => {
     const c = creaCronologia({ n: 0 }, { limite: 5 });
     const visti = new Set();
@@ -139,11 +162,17 @@ describe('indirizzi di immagini e video', () => {
   const img = (v) => indirizzoAmmesso(v, 'immagine'), vid = (v) => indirizzoAmmesso(v, 'video');
   it('ammessi: http, https, data:image (solo immagini), percorsi relativi, vuoto; demo: solo per il video', () => {
     for (const v of ['https://esempio.it/a.png', 'http://esempio.it/a.png', 'img/a.png', './a.png', '../a.png', '/a.png', 'a b.png', '', 'data:image/png;base64,AAAA']) assert.ok(img(v), v);
-    for (const v of ['https://youtu.be/x', 'http://esempio.it/v.mp4', 'video/v.mp4', 'demo:video-dimostrativo', '']) assert.ok(vid(v), v);
+    for (const v of ['https://youtu.be/x', 'http://esempio.it/v.mp4', 'demo:video-dimostrativo', '']) assert.ok(vid(v), v);
   });
   it('rifiutati: javascript:, vbscript:, file:, data: non immagine, //host, \\\\host, caratteri di controllo, schemi nascosti', () => {
     for (const v of ['javascript:alert(1)', ' JavaScript:alert(1)', 'java\nscript:alert(1)', 'java\tscript:x', 'vbscript:x', 'file:///etc/passwd', 'data:text/html,<script>', 'data:', '//evil.example/a.png', '\\\\evil.example\\a', 'ftp://x/y', 'blob:https://x/y', 'about:blank', '\u0000https://x']) assert.equal(img(v), false, v);
     for (const v of ['javascript:alert(1)', 'data:image/png;base64,AAAA', 'data:text/html,x', 'file:///x', '//evil.example/v', 'demo2:x']) assert.equal(vid(v), false, v);
+  });
+  it('video: un indirizzo senza schema e rifiutato (coerente con "usa http o https"), anche dal nucleo', () => {
+    for (const v of ['evil.com/x', 'video/v.mp4', './v.mp4', '/v.mp4', 'youtu.be/x']) assert.equal(vid(v), false, v);
+    const bu = creaBuilder();
+    const v = ok(bu.inserisciBlocco('video'));
+    assert.match(no(bu.modificaCampo(v.id, 'url', 'evil.com/x')).errore, /usa http o https/);
   });
   it('il nucleo rifiuta il valore con un messaggio chiaro e il blocco resta com\'era', () => {
     const bu = creaBuilder();

@@ -27,7 +27,7 @@ const VALORI = {
 const AIUTI = {
   spaziatura: 'Distanza tra i blocchi e dentro i riquadri.',
   'pulsanti.raggio': 'Con 0 gli angoli sono netti, con 40 il pulsante è tondo. Vale anche per le risposte del quiz, le schede e la fisarmonica «a riquadro» e le carte.',
-  'pulsanti.stile': 'Si vede nei pulsanti del foglio campione qui accanto e nel pulsante «Riprova» del quiz in anteprima.',
+  'pulsanti.stile': 'Si vede su: «Riprova» del quiz in anteprima e pulsanti del campione. Non cambia nient\'altro: né il foglio di modifica né le schede (quelle seguono solo gli angoli).',
   'interazioni.animazioni': 'Con «Ridotte» le carte e la fisarmonica cambiano senza movimento.',
   'immagini.proporzione': 'Vale per «Immagine e testo» e per le immagini che non hanno una forma scelta nel blocco.',
   'immagini.raggio': 'Con 0 gli angoli sono netti.',

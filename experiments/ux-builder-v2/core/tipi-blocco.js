@@ -24,7 +24,8 @@ const interruttore = (etichetta, effetto, predefinito = false) => ({ tipo: 'inte
 const numero = (etichetta, min, max, predefinito, effetto) => ({ tipo: 'numero', etichetta, min, max, predefinito, pannello: true, impostazione: true, effetto });
 const impostazione = (spec) => ({ ...spec, impostazione: true });
 
-// Indirizzi di immagini e video: http/https, `data:image/` (solo immagini), `demo:` (solo video, il player lo disegna) o percorsi relativi.
+// Indirizzi di immagini e video: http/https, `data:image/` (solo immagini), `demo:` (solo video, il player lo disegna) o percorsi relativi (solo immagini:
+// un video senza schema non avrebbe nessun link da aprire, quindi si rifiuta con lo stesso messaggio "usa http o https").
 // Mai javascript:, vbscript:, file:, //host o caratteri di controllo (i browser li ignorano dentro lo schema: "java\nscript:").
 const SCHEMI = { immagine: ['http', 'https'], video: ['http', 'https', 'demo'] };
 export function indirizzoAmmesso(v, uso) {
@@ -32,7 +33,7 @@ export function indirizzoAmmesso(v, uso) {
   if (s === '') return true;
   if (/[\u0000-\u001f\u007f]/.test(s) || /^[\\/]{2}/.test(s)) return false;
   const schema = /^([a-z][a-z0-9+.-]*):/i.exec(s)?.[1].toLowerCase();
-  if (!schema) return true; // percorso relativo
+  if (!schema) return uso !== 'video'; // percorso relativo
   if (schema === 'data') return uso === 'immagine' && /^data:image\//i.test(s);
   return SCHEMI[uso].includes(schema);
 }

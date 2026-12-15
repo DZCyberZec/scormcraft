@@ -4,8 +4,8 @@ import { writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 export const CARTELLA = fileURLToPath(new URL('.', import.meta.url));
 export const SCRATCH = '/private/tmp/claude-501/s/594878210744/scratchpad/f2/';
-export const URL_APP = 'http://127.0.0.1:4195/app/index.html';
-const PORT = 9355;
+export const URL_APP = process.env.BASE_URL ?? 'http://127.0.0.1:4195/app/index.html';
+const PORT = Number(process.env.CDP_PORT ?? 9355);
 export const attesa = (ms) => new Promise((r) => setTimeout(r, ms));
 export async function avvia({ w = 1440, h = 900 } = {}) {
   rmSync(SCRATCH + 'profilo', { recursive: true, force: true }); mkdirSync(SCRATCH + 'profilo', { recursive: true });

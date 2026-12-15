@@ -154,3 +154,7 @@ Testo originale sopra, non modificato. Stesso metodo del collaudo: Chrome headle
 | D-10 | **non corretto** | La barra del blocco copre ancora il "+" sopra il blocco. |
 | D-11 | **non corretto** | I modelli su pagina non vuota si raggiungono ancora solo con "/". |
 | D-12 | **corretto** | Il modello Introduzione dice "Il corso ricorda a che punto sei arrivato." |
+
+### Nota dopo la revisione finale (riga B7)
+
+La riga B7 sopra dice che `pulsanti.stile` "si vede in anteprima e nel campione": e un'esagerazione. Lo stile pieno/contorno cambia solo `.btn-tema` (sfondo, testo e bordo), cioe il pulsante «Riprova» del quiz in anteprima (nascosto finche non si risponde) e i pulsanti del campione nel pannello Tema. Non cambia il foglio di modifica ne le schede, la fisarmonica o le carte, che seguono solo `pulsanti.raggio`. Il pannello Tema ora lo scrive cosi: "Si vede su: «Riprova» del quiz in anteprima e pulsanti del campione. Non cambia nient'altro". La riga resta com'e per non riscrivere la storia del collaudo; vale questa nota (verificata in `prove/collaudo/r-rf-2.mjs`, screenshot `r-rf-5-tema-stile-pulsanti.png`).
