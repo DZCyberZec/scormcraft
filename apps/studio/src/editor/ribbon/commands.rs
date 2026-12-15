@@ -7,6 +7,7 @@
 use scormcraft_core::schema::{ContainerLayout, ShapeKind};
 
 use crate::editor::actions::Layout;
+use crate::editor::interface;
 use crate::i18n::mark;
 use crate::editor::ribbon::home::SHAPES;
 
@@ -508,9 +509,10 @@ pub const TABS: [Tab; 9] = [
     Tab { id: TabId::Help, label: mark("Help"), content: Content::Groups(HELP) },
 ];
 
-/// The tabs on show: all of them, with Format only when something is selected.
-pub fn visible_tabs(has_selection: bool) -> Vec<TabId> {
-    TABS.iter().map(|t| t.id).filter(|&id| id != TabId::Format || has_selection).collect()
+/// The tabs on show: all of them, with Format only when something is selected,
+/// and without the ones the Simple interface hides (see `interface.rs`).
+pub fn visible_tabs(has_selection: bool, simple: bool) -> Vec<TabId> {
+    TABS.iter().map(|t| t.id).filter(|&id| (id != TabId::Format || has_selection) && interface::tab_visible(id, simple)).collect()
 }
 
 /// Where an arrow, Home or End key takes focus from `current`, wrapping at
@@ -533,8 +535,8 @@ pub fn tab_after(tabs: &[TabId], current: TabId, key: &str) -> Option<TabId> {
 
 /// The tab to show: the chosen one, or Home when it has gone (Format after
 /// the selection is cleared).
-pub fn effective_tab(chosen: TabId, has_selection: bool) -> TabId {
-    if visible_tabs(has_selection).contains(&chosen) { chosen } else { TabId::Home }
+pub fn effective_tab(chosen: TabId, has_selection: bool, simple: bool) -> TabId {
+    if visible_tabs(has_selection, simple).contains(&chosen) { chosen } else { TabId::Home }
 }
 
 #[cfg(test)]
@@ -722,16 +724,19 @@ mod tests {
 
     #[test]
     fn format_tab_needs_a_selection() {
-        assert!(!visible_tabs(false).contains(&TabId::Format));
-        assert!(visible_tabs(true).contains(&TabId::Format));
-        assert_eq!(effective_tab(TabId::Format, false), TabId::Home);
-        assert_eq!(effective_tab(TabId::Format, true), TabId::Format);
-        assert_eq!(effective_tab(TabId::View, false), TabId::View);
+        assert!(!visible_tabs(false, false).contains(&TabId::Format));
+        assert!(visible_tabs(true, false).contains(&TabId::Format));
+        assert_eq!(effective_tab(TabId::Format, false, false), TabId::Home);
+        assert_eq!(effective_tab(TabId::Format, true, false), TabId::Format);
+        assert_eq!(effective_tab(TabId::View, false, false), TabId::View);
+        // Simple hides View, so a chosen View falls back to Home.
+        assert_eq!(effective_tab(TabId::View, false, true), TabId::Home);
+        assert!(visible_tabs(true, true).contains(&TabId::Format));
     }
 
     #[test]
     fn arrows_move_between_tabs_and_wrap() {
-        let tabs = visible_tabs(false);
+        let tabs = visible_tabs(false, false);
         assert_eq!(tab_after(&tabs, TabId::Home, "ArrowRight"), Some(TabId::Insert));
         assert_eq!(tab_after(&tabs, TabId::Home, "ArrowLeft"), Some(TabId::Help));
         assert_eq!(tab_after(&tabs, TabId::Help, "ArrowRight"), Some(TabId::Home));
@@ -740,7 +745,7 @@ mod tests {
         assert_eq!(tab_after(&tabs, TabId::Home, "a"), None);
         assert_eq!(tab_after(&[], TabId::Home, "ArrowRight"), None);
         // With a selection the contextual tab sits between Slides and Design.
-        let with = visible_tabs(true);
+        let with = visible_tabs(true, false);
         assert_eq!(tab_after(&with, TabId::Slides, "ArrowRight"), Some(TabId::Format));
         assert_eq!(tab_after(&with, TabId::Format, "ArrowRight"), Some(TabId::Design));
     }

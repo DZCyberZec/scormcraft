@@ -10,6 +10,7 @@ use super::home::{ArrangeMenu, NewSlideButton, ShapeTools, TextTools};
 use super::insert::InsertTools;
 use super::{Divider, MenuItem, Popover, Tool, ToolUpload};
 use crate::editor::actions;
+use crate::editor::interface;
 use crate::editor::canvas::{AlignMenu, FlipTools, GridMenuItems};
 use crate::editor::thumbnails::add_scene;
 use crate::editor::triggers;
@@ -27,6 +28,7 @@ pub fn Toolbar() -> Element {
     let selected = !blocks.is_empty();
     let panel = (ui.panel)();
     let timeline = (ui.timeline)();
+    let simple = interface::simple();
 
     rsx! {
         div { class: "toolbar", role: "toolbar", "aria-label": tr("Tools"),
@@ -53,19 +55,23 @@ pub fn Toolbar() -> Element {
                 span { class: "toolbar-hint", {tr("Select something on the slide to format it")} }
             }
             span { class: "studio-spacer" }
-            Tool { icon: "design", label: tr("Design"), title: tr("Slide size, theme and background"),
-                active: panel == Some(Panel::Design), onclick: move |_| ui.toggle_panel(Panel::Design) }
-            Tool { icon: "transition", label: tr("Transitions"), title: tr("How this slide comes in"),
-                active: panel == Some(Panel::Transitions), onclick: move |_| ui.toggle_panel(Panel::Transitions) }
-            Tool { icon: "animation", label: tr("Animate"), title: tr("Effects, timing and motion paths"),
-                active: (ui.animation_pane)(), onclick: move |_| ui.animation_pane.toggle() }
+            if !simple {
+                Tool { icon: "design", label: tr("Design"), title: tr("Slide size, theme and background"),
+                    active: panel == Some(Panel::Design), onclick: move |_| ui.toggle_panel(Panel::Design) }
+                Tool { icon: "transition", label: tr("Transitions"), title: tr("How this slide comes in"),
+                    active: panel == Some(Panel::Transitions), onclick: move |_| ui.toggle_panel(Panel::Transitions) }
+                Tool { icon: "animation", label: tr("Animate"), title: tr("Effects, timing and motion paths"),
+                    active: (ui.animation_pane)(), onclick: move |_| ui.animation_pane.toggle() }
+            }
             Tool { icon: "mic", label: tr("Voiceover"), title: tr("Narration and subtitles for this slide"),
                 active: (ui.voiceover)(), onclick: move |_| ui.voiceover.set(true) }
-            Tool { icon: "timeline", title: tr("Timeline"), active: timeline, onclick: move |_| ui.timeline.toggle() }
-            Tool { icon: "layers", title: tr("Layers"), active: (ui.layers_pane)(), onclick: move |_| ui.layers_pane.toggle() }
-            Tool { icon: "story", label: tr("Story"), title: tr("Story View: every scene and where it leads"), onclick: move |_| ui.story.set(true) }
-            Tool { icon: "trigger", label: tr("Triggers"), title: tr("Triggers: make the slide react (⌘⇧T)"),
-                active: (ui.triggers_pane)(), onclick: move |_| triggers::toggle_pane(ui) }
+            if !simple {
+                Tool { icon: "timeline", title: tr("Timeline"), active: timeline, onclick: move |_| ui.timeline.toggle() }
+                Tool { icon: "layers", title: tr("Layers"), active: (ui.layers_pane)(), onclick: move |_| ui.layers_pane.toggle() }
+                Tool { icon: "story", label: tr("Story"), title: tr("Story View: every scene and where it leads"), onclick: move |_| ui.story.set(true) }
+                Tool { icon: "trigger", label: tr("Triggers"), title: tr("Triggers: make the slide react (⌘⇧T)"),
+                    active: (ui.triggers_pane)(), onclick: move |_| triggers::toggle_pane(ui) }
+            }
             MoreMenu {}
         }
     }
@@ -90,11 +96,15 @@ fn MoreMenu() -> Element {
             MenuItem { icon: "delete", label: tr("Delete slide"), hint: tr("⌫ in slide list"), onclick: move |_| actions::delete_slide(doc) }
             MenuItem { icon: "scene", label: tr("New scene"), onclick: move |_| add_scene(doc) }
             MenuItem { icon: "settings", label: tr("Slide properties…"), onclick: move |_| { let id = doc.slide.peek().clone(); ui.slide_props.set(Some(id)) } }
-            MenuItem { icon: "story", label: tr("Story View"), onclick: move |_| ui.story.set(true) }
+            if !interface::simple() {
+                MenuItem { icon: "story", label: tr("Story View"), onclick: move |_| ui.story.set(true) }
+            }
             MenuItem { icon: "mic", label: tr("Voiceover and subtitles…"), onclick: move |_| ui.voiceover.set(true) }
             hr {}
             MenuItem { icon: "notes", label: if (ui.notes)() { tr("Hide notes") } else { tr("Show notes") }, onclick: move |_| ui.notes.toggle() }
-            MenuItem { icon: "variable", label: tr("Variables…"), onclick: move |_| ui.variables_dialog.set(true) }
+            if !interface::simple() {
+                MenuItem { icon: "variable", label: tr("Variables…"), onclick: move |_| ui.variables_dialog.set(true) }
+            }
             MenuItem { icon: "settings", label: tr("Appearance…"), onclick: move |_| crate::skin::store::open_appearance() }
             MenuItem { icon: "info", label: tr("About SCORMCraft…"), onclick: move |_| ui.about_dialog.set(true) }
             MenuItem { icon: "format-pane", label: if (ui.format_pane)() { tr("Hide format pane") } else { tr("Show format pane") }, onclick: move |_| ui.format_pane.toggle() }

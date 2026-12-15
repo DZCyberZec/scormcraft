@@ -14,6 +14,7 @@
 use dioxus::prelude::*;
 
 use super::icons::Icon;
+use super::interface::{self, Pane};
 use super::ui::{Popout, Ui};
 use super::Doc;
 use crate::i18n::tr;
@@ -57,8 +58,8 @@ impl Popout {
     fn wanted(self, ui: Ui) -> bool {
         match self {
             Popout::Notes => (ui.notes)(),
-            Popout::Layers => (ui.layers_pane)(),
-            Popout::Timeline => (ui.timeline)(),
+            Popout::Layers => (ui.layers_pane)() && interface::pane_visible(Pane::Layers, (ui.interface)()),
+            Popout::Timeline => (ui.timeline)() && interface::pane_visible(Pane::Timeline, (ui.interface)()),
             Popout::Format => (ui.format_pane)(),
         }
     }

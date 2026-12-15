@@ -29,6 +29,7 @@ mod effects;
 mod flow;
 mod icons;
 mod inspector;
+pub(crate) mod interface;
 mod layers;
 mod notes;
 mod playback;
@@ -330,6 +331,7 @@ fn Workspace(tenant: Id, course: Arc<Course>, revision: u64) -> Element {
 
     let ui = use_context_provider(ui::Ui::new);
     use_context_provider(|| scormcraft_render::components::StatePreview(ui.state_preview));
+    interface::use_sync(ui);
     review::use_review(doc, ui);
     playback::use_playback(doc, ui);
     // Pop-out windows go with the editor.
@@ -338,6 +340,8 @@ fn Workspace(tenant: Id, course: Arc<Course>, revision: u64) -> Element {
     // The Classic skin lays the editor out like an Office app (ribbon, docked
     // side panel); the others float their panels over the canvas.
     let office = ribbon::is_office();
+    let simple = interface::simple();
+    let show = move |p| interface::pane_visible(p, simple);
     rsx! {
         div {
             class: if office { "editor office" } else { "editor" },
@@ -350,10 +354,11 @@ fn Workspace(tenant: Id, course: Arc<Course>, revision: u64) -> Element {
             }
             div { class: "editor-main",
                 thumbnails::Thumbnails {}
-                if (ui.layers_pane)() && !popout::is_out(ui, ui::Popout::Layers) {
+                if show(interface::Pane::Layers) && (ui.layers_pane)() && !popout::is_out(ui, ui::Popout::Layers) {
                     layers::LayersPane {}
                 }
                 div { class: "editor-center",
+                    interface::AdvancedNotice {}
                     if (ui.phone_view)() {
                         phone_view::PhoneCanvas {}
                     } else {
@@ -362,23 +367,23 @@ fn Workspace(tenant: Id, course: Arc<Course>, revision: u64) -> Element {
                     if (ui.notes)() && !popout::is_out(ui, ui::Popout::Notes) {
                         notes::NotesPane {}
                     }
-                    if (ui.timeline)() && !popout::is_out(ui, ui::Popout::Timeline) {
+                    if show(interface::Pane::Timeline) && (ui.timeline)() && !popout::is_out(ui, ui::Popout::Timeline) {
                         timeline::TimelinePane {}
                     }
                 }
                 if office {
                     ribbon::Dock {}
-                    if (ui.story)() {
+                    if show(interface::Pane::Story) && (ui.story)() {
                         story::StoryView {}
                     }
                 } else {
                     if (ui.format_pane)() && !popout::is_out(ui, ui::Popout::Format) {
                         inspector::Inspector {}
                     }
-                    if (ui.animation_pane)() {
+                    if show(interface::Pane::Animation) && (ui.animation_pane)() {
                         animation_pane::AnimationPane {}
                     }
-                    if (ui.triggers_pane)() {
+                    if show(interface::Pane::Triggers) && (ui.triggers_pane)() {
                         triggers::TriggersPane {}
                     }
                     if (ui.review_pane)() {
@@ -390,7 +395,7 @@ fn Workspace(tenant: Id, course: Arc<Course>, revision: u64) -> Element {
             if (ui.backstage)() {
                 backstage::Backstage {}
             }
-            if !office && (ui.story)() {
+            if !office && show(interface::Pane::Story) && (ui.story)() {
                 story::StoryView {}
             }
             slide_props::SlideProps {}
@@ -435,11 +440,11 @@ fn shortcuts(mut doc: Doc, mut ui: ui::Ui, e: KeyboardEvent) {
         // Cmd/Ctrl+Shift+T, or Alt+Shift+T where the browser keeps the first.
         Key::Character(c) if (cmd && e.modifiers().shift() && c.eq_ignore_ascii_case("t")) => {
             e.prevent_default();
-            triggers::toggle_pane(ui);
+            if !interface::simple() { triggers::toggle_pane(ui) }
         }
         _ if e.modifiers().alt() && e.modifiers().shift() && e.code() == Code::KeyT => {
             e.prevent_default();
-            triggers::toggle_pane(ui);
+            if !interface::simple() { triggers::toggle_pane(ui) }
         }
         Key::Character(c) if cmd && c.eq_ignore_ascii_case("z") => {
             e.prevent_default();
