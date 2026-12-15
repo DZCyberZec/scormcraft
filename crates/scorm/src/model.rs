@@ -160,6 +160,16 @@ fn submit_label(locale: &str) -> &'static str {
         "es" => "Enviar",
         "fr" => "Valider",
         "de" => "Absenden",
+        "pt" => "Enviar",
+        "nl" => "Indienen",
+        "id" => "Kirim",
+        "pl" => "Wyślij",
+        "tr" => "Gönder",
+        "ja" => "送信",
+        "ko" => "제출",
+        "zh" => "提交",
+        "vi" => "Gửi",
+        "th" => "ส่ง",
         _ => "Submit",
     }
 }

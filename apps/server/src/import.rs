@@ -79,7 +79,7 @@ pub async fn import_file(State(s): State<AppState>, authed: Authed, Path(tenant)
     } else if scormcraft_story::looks_like_story(&body) {
         storyline(&s, &slot, &tenant, &authed, &body).await?
     } else {
-        scorm(&s, &slot, &tenant, &authed, &body).await?
+        scorm(&s, &slot, &tenant, &authed, &body, chosen.as_ref().map(|l| l.as_str().to_owned()), fallback.as_ref().map(|l| l.as_str().to_owned())).await?
     };
     let target = chosen.or_else(|| fallback.filter(|_| out.format != "scormcraft" && out.course.metadata.language.as_str() == "en"));
     if let Some(to) = target {
@@ -135,11 +135,11 @@ fn json(body: &[u8]) -> ApiResult<Converted> {
 }
 
 /// Convert a SCORM package, upload its files, and point the course at them.
-async fn scorm(s: &AppState, slot: &ImportSlot, tenant: &Id, authed: &Authed, body: &Bytes) -> ApiResult<Converted> {
+async fn scorm(s: &AppState, slot: &ImportSlot, tenant: &Id, authed: &Authed, body: &Bytes, language: Option<String>, default_language: Option<String>) -> ApiResult<Converted> {
     authed.require(s, tenant, Permission::UploadAssets).await?;
     let bytes = body.clone();
     let cap = expanded_cap(s);
-    let imported = slot.run(move || scormcraft_scorm::import_limited(&bytes, cap))
+    let imported = slot.run(move || scormcraft_scorm::import_with_language(&bytes, cap, language.as_deref(), default_language.as_deref()))
         .await?
         .map_err(scorm_error)?;
     let format = match imported.scorm_version {

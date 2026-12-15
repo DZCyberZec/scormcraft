@@ -58,6 +58,19 @@ pub fn import(bytes: &[u8]) -> Result<Imported, ImportError> {
 /// by the caller. A server passes a small multiple of its upload limit; the
 /// desktop app keeps the large default.
 pub fn import_limited(bytes: &[u8], max_expanded: u64) -> Result<Imported, ImportError> {
+    import_with_language(bytes, max_expanded, None, None)
+}
+
+/// Like [`import_limited`], building with a language chosen by the caller so
+/// the labels the importer generates (Submit, ...) are in it. `language`
+/// always applies; `default_language` only when the package declares none
+/// (or `en`).
+pub fn import_with_language(bytes: &[u8], max_expanded: u64, language: Option<&str>, default_language: Option<&str>) -> Result<Imported, ImportError> {
+    let pick = |declared: Option<&str>| match (language, declared) {
+        (Some(l), _) => Some(l.to_owned()),
+        (None, None | Some("en")) => default_language.map(str::to_owned).or_else(|| declared.map(str::to_owned)),
+        (None, Some(d)) => Some(d.to_owned()),
+    };
     if bytes.len() > MAX_INPUT_BYTES {
         return Err(ImportError::TooLarge);
     }
@@ -76,8 +89,9 @@ pub fn import_limited(bytes: &[u8], max_expanded: u64) -> Result<Imported, Impor
     // If that conversion yields nothing or an invalid course, the ordinary manifest path still runs.
     if let Some((path, data)) = rise::detect(&pkg, &mut notes) {
         let manifest = manifest::read(&pkg).ok();
+        let lang = pick(manifest.as_ref().and_then(|m| m.language.as_deref()));
         let scorm_version = manifest.as_ref().map(|m| m.version);
-        if let Ok(built) = rise::build(&pkg, &path, &data, manifest) {
+        if let Ok(built) = rise::build(&pkg, &path, &data, manifest, lang.as_deref()) {
             match Course::from_value(built.course) {
                 Ok(course) => {
                     notes.extend(built.notes);
@@ -87,7 +101,10 @@ pub fn import_limited(bytes: &[u8], max_expanded: u64) -> Result<Imported, Impor
             }
         }
     }
-    let manifest = manifest::read(&pkg)?;
+    let mut manifest = manifest::read(&pkg)?;
+    if let Some(l) = pick(manifest.language.as_deref()) {
+        manifest.language = Some(l);
+    }
     let (built, scorm_version) = (build::build(&pkg, &manifest)?, Some(manifest.version));
     notes.extend(built.notes);
     match Course::from_value(built.course) {

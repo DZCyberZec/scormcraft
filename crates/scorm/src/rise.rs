@@ -104,9 +104,9 @@ fn paragraphs(text: &str) -> Vec<String> {
     out
 }
 
-pub(crate) fn build(pkg: &Package, path: &str, data: &Value, manifest: Option<Manifest>) -> Result<Built, ImportError> {
+pub(crate) fn build(pkg: &Package, path: &str, data: &Value, manifest: Option<Manifest>, language: Option<&str>) -> Result<Built, ImportError> {
     let course = &data["course"];
-    let manifest = manifest.unwrap_or(Manifest {
+    let mut manifest = manifest.unwrap_or(Manifest {
         version: ScormVersion::V12,
         schema_version: None,
         title: None,
@@ -118,6 +118,9 @@ pub(crate) fn build(pkg: &Package, path: &str, data: &Value, manifest: Option<Ma
         mastery: None,
         notes: Vec::new(),
     });
+    if let Some(l) = language {
+        manifest.language = Some(l.into());
+    }
     let mut cx = Ctx {
         pkg,
         manifest: &manifest,
@@ -718,6 +721,22 @@ mod tests {
             vec![("scormcontent/runtime-data.js", &rt), ("imsmanifest.xml", b"<manifest><organizations><organization><title>T</title></organization></organizations></manifest>")];
         files.extend_from_slice(extra);
         crate::import(&zip_of(&files)).unwrap()
+    }
+
+    #[test]
+    fn chosen_language_labels_the_submit_button() {
+        let q = block("knowledgeCheck", "multiple choice", json!([{ "type": "MULTIPLE_CHOICE", "title": "<p>Which?</p>", "answers": [{ "title": "A", "correct": false }, { "title": "B", "correct": true }] }]));
+        let rt = runtime(&one_lesson(vec![q]));
+        let z = zip_of(&[("scormcontent/runtime-data.js", &rt), ("imsmanifest.xml", b"<manifest><organizations><organization><title>T</title></organization></organizations></manifest>")]);
+        let label = |lang: Option<&str>, def: Option<&str>| {
+            let c = crate::import_with_language(&z, u64::MAX, lang, def).unwrap().course;
+            serde_json::to_string(&c).unwrap()
+        };
+        assert!(label(Some("it"), None).contains("\"Invia\""));
+        assert!(label(None, Some("it")).contains("\"Invia\""));
+        assert!(label(Some("pt-BR"), None).contains("\"Enviar\""));
+        let plain = label(None, None);
+        assert!(plain.contains("\"Submit\"") && !plain.contains("Invia"));
     }
 
     fn restricted(mode: Value) -> crate::Imported {
