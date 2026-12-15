@@ -244,6 +244,31 @@ impl Look {
         Look { color, rounded: s(theme, "blockCorners") != "SQUARE", hide_cover, alpha, heading, body, fonts, cover, logo }
     }
 
+    /// Fonts, title colour, picture corners and button colours of blocks.
+    fn style(&self, blocks: &mut [Value]) {
+        for b in blocks {
+            match b["type"].as_str() {
+                Some("text") => {
+                    let is_title = b["style"]["fontSize"].as_f64() == Some(model::TITLE_FONT);
+                    b["style"]["fontFamily"] = if is_title { "var(--pd-font-heading)" } else { "var(--pd-font-body)" }.into();
+                    if is_title {
+                        b["style"]["color"] = self.color.clone().into();
+                    }
+                }
+                // A tab not shown is pale with the accent as its text; the shown tab and Submit are solid.
+                Some("button") => {
+                    let pale = b["name"] == "tab";
+                    b["fill"] = if pale { mix(&self.color, "#ffffff", 0.88) } else { self.color.clone() }.into();
+                    if pale {
+                        b["style"]["color"] = self.color.clone().into();
+                    }
+                }
+                Some("image" | "video") if self.rounded => b["border"] = serde_json::json!({ "width": 0, "color": "#000000", "style": "solid", "radius": 12 }),
+                _ => {}
+            }
+        }
+    }
+
     /// Theme, fonts, cover slide and title/media styling on the built course.
     fn apply(self, cx: &mut Ctx, course: &mut Value, title: &str) {
         let (white, locale) = ("#ffffff", cx.locale.clone());
@@ -255,17 +280,12 @@ impl Look {
         course["fonts"] = Value::Object(self.fonts.clone());
         for scene in course["scenes"].as_array_mut().into_iter().flatten() {
             for slide in scene["slides"].as_array_mut().into_iter().flatten() {
-                for b in slide.get_mut("blocks").and_then(Value::as_array_mut).into_iter().flatten() {
-                    match b["type"].as_str() {
-                        Some("text") => {
-                            let is_title = b["style"]["fontSize"].as_f64() == Some(model::TITLE_FONT);
-                            b["style"]["fontFamily"] = if is_title { "var(--pd-font-heading)" } else { "var(--pd-font-body)" }.into();
-                            if is_title {
-                                b["style"]["color"] = self.color.clone().into();
-                            }
-                        }
-                        Some("image" | "video") if self.rounded => b["border"] = serde_json::json!({ "width": 0, "color": "#000000", "style": "solid", "radius": 12 }),
-                        _ => {}
+                if let Some(blocks) = slide.get_mut("blocks").and_then(Value::as_array_mut) {
+                    self.style(blocks);
+                }
+                for layer in slide.get_mut("layers").and_then(Value::as_array_mut).into_iter().flatten() {
+                    if let Some(blocks) = layer.get_mut("blocks").and_then(Value::as_array_mut) {
+                        self.style(blocks);
                     }
                 }
             }
@@ -456,6 +476,8 @@ impl Lesson<'_, '_> {
                 self.note_split(groups.len());
             }
             groups.iter().fold(false, |got, (g, _)| self.text(&format!("<{tag}>{g}</{tag}>")) | got)
+        } else if self.tabs(b) {
+            return;
         } else {
             let promote = ty == "text" && matches!(variant, "heading" | "subheading" | "heading paragraph");
             items.iter().enumerate().fold(false, |got, (i, it)| self.item(it, promote && i == 0) | got)
@@ -465,6 +487,46 @@ impl Lesson<'_, '_> {
             e.0 += 1;
             e.1 |= got;
         }
+    }
+
+    /// An accordion or tabs block of 2 to 8 items becomes one slide: a button per item and a
+    /// layer per item that its button shows. `false` (nothing changed) when it does not fit that
+    /// shape; the caller then keeps the items as titled text.
+    fn tabs(&mut self, b: &Value) -> bool {
+        let (items, variant) = (arr(b, "items"), s(b, "variant"));
+        if s(b, "type") != "interactive" || !matches!(variant, "accordion" | "tabs") || !(2..=8).contains(&items.len()) {
+            return false;
+        }
+        let (prior, notes) = (std::mem::take(&mut self.cur), self.cx.notes.len());
+        let mut tabs = Vec::new();
+        for it in items {
+            let label = plain(s(it, "title"));
+            self.item(it, false);
+            let pieces = std::mem::take(&mut self.cur);
+            let blocks = (!label.is_empty()).then(|| html::place(&self.cx.locale, pieces, model::TAB_CONTENT_Y)).flatten();
+            match blocks {
+                Some(blocks) => tabs.push(model::Tab { label, blocks }),
+                None => break,
+            }
+        }
+        // The slide's title: the heading just before the block, when nothing else is waiting.
+        let name = if prior.is_empty() { self.cur_title.clone() } else { None };
+        let title = name.clone().unwrap_or_else(|| self.title.clone());
+        let built = (tabs.len() == items.len()).then(|| model::tabs_slide(&self.cx.locale, &title, &title, tabs)).flatten();
+        self.cur = prior;
+        let lesson = model::clip(&self.title, 60);
+        let Some(slide) = built else {
+            self.cx.notes.truncate(notes);
+            self.cx.notes.push(format!("Rise block \"interactive/{variant}\" in \"{lesson}\" has too much text or labels too long for buttons and layers; it was kept as titled sections."));
+            return false;
+        };
+        if name.is_some() {
+            self.cur_title = None;
+        }
+        self.flush();
+        self.slides.push(slide);
+        self.cx.notes.push(format!("Rise block \"interactive/{variant}\" in \"{lesson}\" became a slide with a button and a layer per item."));
+        true
     }
 
     /// A multiple-choice or multiple-response question becomes a quiz slide;
@@ -479,10 +541,16 @@ impl Lesson<'_, '_> {
         let correct = choices.iter().filter(|c| c.correct).count();
         if matches!(s(it, "type"), "MULTIPLE_CHOICE" | "MULTIPLE_RESPONSE") && (2..=50).contains(&choices.len()) && choices.iter().all(|c| !c.text.is_empty()) && correct >= 1 && !prompt.is_empty() {
             let locale = self.cx.locale.clone();
+            let texts: Vec<String> = choices.iter().map(|c| c.text.clone()).collect();
             let q = model::multiple_choice(&Stem { locale: &locale, prompt: &prompt, correct_feedback: None, incorrect_feedback: None }, choices, correct > 1 || s(it, "type") == "MULTIPLE_RESPONSE");
             let name = if self.cur.is_empty() { self.cur_title.take() } else { None };
             self.flush();
-            self.slides.push(model::quiz_slide(&name.unwrap_or_else(|| model::clip(&prompt, 80)), &q));
+            let slide_name = name.clone().unwrap_or_else(|| model::clip(&prompt, 80));
+            let slide = model::placed_quiz_slide(&locale, &slide_name, name.as_deref(), &prompt, &texts, &q).unwrap_or_else(|| {
+                self.cx.notes.push(format!("Rise lesson \"{}\": the question \"{}\" is too long to be asked on the slide; it is in the question panel.", model::clip(&self.title, 60), model::clip(&prompt, 60)));
+                model::quiz_slide(&slide_name, &q)
+            });
+            self.slides.push(slide);
             self.cx.has_quiz = true;
             return;
         }
@@ -496,7 +564,7 @@ impl Lesson<'_, '_> {
 
 #[cfg(test)]
 mod tests {
-    use scormcraft_core::schema::{BlockKind, SlideKind};
+    use scormcraft_core::schema::{BlockKind, SlideKind, TriggerAction, TriggerEvent};
     use serde_json::json;
 
     use super::*;
@@ -585,7 +653,7 @@ mod tests {
 
     #[test]
     fn every_interactive_item_keeps_its_title_text_and_order() {
-        let long = |n: &str| format!("<p>{n} {}</p>", "testo ".repeat(60));
+        let long = |n: &str| format!("<p>{n} {}</p>", "testo ".repeat(200)); // too much for a layer
         let items = json!([
             { "title": "Primo", "description": long("uno"), "media": { "image": { "key": "x.jpg", "sourcedFrom": "DEFAULT" } } },
             { "title": "Secondo", "description": long("due") },
@@ -598,7 +666,103 @@ mod tests {
         assert!(order.windows(2).all(|w| w[0] < w[1]), "{order:?}");
         assert!(!got.notes.iter().any(|n| n.contains("not in the package")), "{:?}", got.notes);
         assert!(got.notes.iter().any(|n| n.contains("titled sections")), "{:?}", got.notes);
+        assert!(got.course.slides().all(|s| s.base.layers.is_empty()));
         assert_eq!(names[1], "L", "{names:?}");
+    }
+
+    fn tabs_block(variant: &str, n: usize) -> Value {
+        let items: Vec<Value> = (1..=n).map(|i| json!({ "title": format!("Voce {i}"), "description": format!("<p>Testo {i}</p>") })).collect();
+        block("interactive", variant, json!(items))
+    }
+
+    #[test]
+    fn accordion_and_tabs_become_buttons_that_show_layers() {
+        for (variant, n) in [("accordion", 3), ("tabs", 8)] {
+            let blocks = vec![block("text", "heading", json!([{ "heading": "<h2>Sezione</h2>" }])), tabs_block(variant, n)];
+            let got = import_of(&one_lesson(blocks), &[]);
+            let slides: Vec<_> = got.course.slides().filter(|s| !s.base.layers.is_empty()).collect();
+            assert_eq!(slides.len(), 1, "{variant}");
+            let s = slides[0];
+            assert_eq!(s.base.name, "Sezione");
+            let buttons: Vec<_> = s.base.blocks.iter().filter(|b| matches!(b.kind, BlockKind::Button { .. })).collect();
+            assert_eq!((buttons.len(), s.base.layers.len(), s.base.triggers.len()), (n, n, n + n * (n - 1)));
+            assert!(s.base.layers.iter().enumerate().all(|(i, l)| l.visible == (i == 0) && l.hide_other_layers));
+            let layer_ids: Vec<_> = s.base.layers.iter().map(|l| l.id.clone()).collect();
+            // Each layer repeats the row (same places as the base buttons, own id), its own button solid.
+            let mut all_ids = std::collections::HashSet::new();
+            for (i, l) in s.base.layers.iter().enumerate() {
+                let row: Vec<_> = l.blocks.iter().filter(|b| matches!(b.kind, BlockKind::Button { .. })).collect();
+                assert_eq!(row.len(), n);
+                for (j, b) in row.iter().enumerate() {
+                    assert_eq!((b.base.position, b.base.size), (buttons[j].base.position, buttons[j].base.size));
+                    assert!(all_ids.insert(b.id().clone()));
+                    assert_eq!(b.base.name.as_deref() == Some("tab-active"), j == i);
+                    if j != i {
+                        let t = s.base.triggers.iter().find(|t| matches!(&t.event, TriggerEvent::Click { target_id } if target_id == b.id())).expect("trigger on layer button");
+                        assert!(matches!(&t.actions[..], [TriggerAction::ShowLayer { layer_id }] if layer_id == &layer_ids[j]));
+                    }
+                }
+            }
+            for (i, b) in buttons.iter().enumerate() {
+                let t = s.base.triggers.iter().find(|t| matches!(&t.event, TriggerEvent::Click { target_id } if target_id == b.id())).expect("trigger on base button");
+                assert!(matches!(&t.actions[..], [TriggerAction::ShowLayer { layer_id }] if layer_id == &layer_ids[i]));
+            }
+            let json = serde_json::to_string(&s.base.layers).unwrap();
+            assert!(json.contains(&format!("Testo {n}")) && json.contains("<strong>Voce 1</strong>"));
+            assert!(got.notes.iter().any(|n| n.contains("a button and a layer per item")), "{:?}", got.notes);
+            // Everything stays on the stage.
+            for b in s.base.blocks.iter().chain(s.base.layers.iter().flat_map(|l| &l.blocks)) {
+                let (p, z) = (b.base.position, b.base.size);
+                assert!(p.x >= 0.0 && p.y >= 0.0 && p.x + z.width <= model::STAGE_W && p.y + z.height <= model::BODY_END + 40.0, "{p:?} {z:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn too_many_or_too_long_items_stay_titled_text() {
+        let nine = import_of(&one_lesson(vec![tabs_block("accordion", 9)]), &[]);
+        assert!(nine.course.slides().all(|s| s.base.layers.is_empty()));
+        assert!(nine.notes.iter().any(|n| n.contains("titled sections")), "{:?}", nine.notes);
+        let long_label = Value::Array(vec![json!({ "title": "Un titolo molto molto lungo che non entra in un pulsante di otto", "description": "<p>x</p>" }); 8]);
+        let got = import_of(&one_lesson(vec![block("interactive", "tabs", long_label)]), &[]);
+        assert!(got.course.slides().all(|s| s.base.layers.is_empty()));
+        assert!(got.notes.iter().any(|n| n.contains("labels too long")), "{:?}", got.notes);
+    }
+
+    #[test]
+    fn a_quiz_is_asked_on_its_slide_below_its_text() {
+        let answers: Vec<Value> = (1..=4).map(|i| json!({ "title": format!("Risposta {i} {}", "lunga ".repeat(i * 4)), "correct": i == 2 })).collect();
+        let mut kc = json!([{ "type": "MULTIPLE_CHOICE", "title": "<p>Quale?</p>", "answers": answers }]);
+        let blocks = vec![block("text", "heading", json!([{ "heading": "<h2>Verifica</h2>" }])), block("knowledgeCheck", "mc", kc.clone())];
+        kc[0]["type"] = "MULTIPLE_RESPONSE".into();
+        let multi = vec![block("knowledgeCheck", "mc", kc)];
+        for blocks in [blocks, multi] {
+            let got = import_of(&one_lesson(blocks), &[]);
+            let s = got.course.slides().find(|s| s.kind != SlideKind::Content).unwrap();
+            let SlideKind::Quiz { question } = &s.kind else { panic!() };
+            let place = question.base.placement.as_ref().expect("placed");
+            assert_eq!(place.choices.len(), 4);
+            let texts: Vec<_> = s.base.blocks.iter().filter(|b| matches!(b.kind, BlockKind::Text { .. })).collect();
+            let text_end = texts.iter().map(|b| b.base.position.y + b.base.size.height).fold(0.0, f64::max);
+            assert!(place.choices[0].position.y >= text_end, "answers start under the question text");
+            for w in place.choices.windows(2) {
+                assert!(w[0].position.y + w[0].size.height <= w[1].position.y, "no overlap");
+            }
+            for c in &place.choices {
+                assert!(c.position.x >= 0.0 && c.position.x + c.size.width <= model::STAGE_W && c.position.y + c.size.height <= model::BODY_END);
+            }
+            let submit = s.base.blocks.iter().find_map(|b| match &b.kind { BlockKind::Button { action, .. } => action.as_ref(), _ => None });
+            assert!(submit.is_some_and(|a| a.kind == scormcraft_core::schema::ButtonActionType::Submit));
+        }
+    }
+
+    #[test]
+    fn a_quiz_too_big_for_the_slide_stays_in_the_panel() {
+        let answers: Vec<Value> = (1..=12).map(|i| json!({ "title": format!("Risposta {i}"), "correct": i == 1 })).collect();
+        let got = import_of(&one_lesson(vec![block("knowledgeCheck", "mc", json!([{ "type": "MULTIPLE_CHOICE", "title": "Q?", "answers": answers }]))]), &[]);
+        let s = got.course.slides().find(|s| s.kind != SlideKind::Content).unwrap();
+        assert!(matches!(&s.kind, SlideKind::Quiz { question } if question.base.placement.is_none()) && s.base.blocks.is_empty());
+        assert!(got.notes.iter().any(|n| n.contains("question panel")), "{:?}", got.notes);
     }
 
     #[test]

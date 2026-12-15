@@ -17,6 +17,7 @@ use serde_json::Value;
 use crate::archive::Package;
 use crate::build::Ctx;
 use crate::model::{self, MediaKind};
+use scormcraft_core::schema::Block;
 use crate::xml;
 
 /// Result of trying to convert one page.
@@ -28,7 +29,7 @@ pub(crate) enum Outcome {
 
 /// Characters per line of body text at the stage width, roughly.
 pub(crate) const CHARS_PER_LINE: usize = 95;
-const LINE_H: f64 = 33.0;
+pub(crate) const LINE_H: f64 = 33.0;
 /// A text block is closed once it would grow past this height.
 const MAX_TEXT_H: f64 = 440.0;
 /// Lines of body text that fit one block (and so, with [`CHARS_PER_LINE`], the size of a text chunk).
@@ -42,7 +43,7 @@ const VIDEO_W: f64 = 720.0;
 const VIDEO_H: f64 = 405.0;
 const AUDIO_W: f64 = 560.0;
 const AUDIO_H: f64 = 64.0;
-const GAP: f64 = 16.0;
+pub(crate) const GAP: f64 = 16.0;
 
 /// Calls and file names that mark a script as plain SCORM plumbing.
 const SCORM_MARKERS: [&str; 10] = ["lmsinitialize", "lmsfinish", "lmscommit", "lmsgetvalue", "lmssetvalue", "api_1484_11", "apiwrapper", "scormfunctions", "pipwerks", "scorm"];
@@ -430,6 +431,36 @@ fn piece_h(p: &Piece) -> f64 {
     }
 }
 
+/// The block of one piece at `y`, `h` tall (media keep their own width).
+fn piece_block(locale: &str, piece: Piece, y: f64, h: f64) -> Option<Block> {
+    match piece {
+        Piece::Text { html, .. } => Some(model::body_block(locale, &html, y, h)),
+        Piece::Image { src, alt } => model::image_block(locale, &src, &alt, y, IMAGE_W * h / IMAGE_H, h),
+        Piece::Media { kind, src } => {
+            let (w, mh) = if matches!(kind, MediaKind::Video) { (VIDEO_W * h / VIDEO_H, h) } else { (AUDIO_W, AUDIO_H) };
+            model::media_block(kind, &src, y, w, mh)
+        }
+    }
+}
+
+/// Lay pieces out in one column from `y`, on a single slide or layer; `None` if they do not fit.
+/// A picture or video that would run off the stage is shrunk to what is left (down to 120 px).
+pub(crate) fn place(locale: &str, pieces: Vec<Piece>, mut y: f64) -> Option<Vec<Block>> {
+    let mut blocks = Vec::new();
+    for piece in pieces {
+        let mut h = piece_h(&piece);
+        if matches!(piece, Piece::Image { .. } | Piece::Media { kind: MediaKind::Video, .. }) {
+            h = h.min(model::BODY_END - y).max(120.0).min(piece_h(&piece));
+        }
+        if y + h > model::BODY_END {
+            return None;
+        }
+        blocks.extend(piece_block(locale, piece, y, h));
+        y += h + GAP;
+    }
+    Some(blocks)
+}
+
 pub(crate) fn layout(locale: &str, title: &str, pieces: Vec<Piece>) -> Vec<Value> {
     let mut slides = Vec::new();
     let mut blocks = Vec::new();
@@ -458,14 +489,7 @@ pub(crate) fn layout(locale: &str, title: &str, pieces: Vec<Piece>) -> Vec<Value
             blocks = vec![model::title_block(locale, &heading(part))];
             y = model::BODY_Y;
         }
-        let block = match piece {
-            Piece::Text { html, .. } => Some(model::body_block(locale, &html, y, h)),
-            Piece::Image { src, alt } => model::image_block(locale, &src, &alt, y, IMAGE_W, IMAGE_H),
-            Piece::Media { kind, src } => {
-                let (w, mh) = if matches!(kind, MediaKind::Video) { (VIDEO_W, VIDEO_H) } else { (AUDIO_W, AUDIO_H) };
-                model::media_block(kind, &src, y, w, mh)
-            }
-        };
+        let block = piece_block(locale, piece, y, h);
         if let Some(b) = block {
             blocks.push(b);
             y += h + GAP;
