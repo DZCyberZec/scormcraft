@@ -1,0 +1,671 @@
+//! Articulate Rise 360 packages.
+//!
+//! Rise draws its pages with its own scripts, so the published HTML holds
+//! nothing to convert. The content itself ships as `runtime-data.js`:
+//! `__jsonp("runtime-data.js","<base64 of JSON>")`. This reads that JSON.
+//!
+//! Each lesson becomes a scene; its blocks become slides, a "continue"
+//! divider closing the slide. Text, lists, images and video become the same
+//! text and media blocks as an HTML page; a multiple-choice or multiple-
+//! response knowledge check becomes a quiz slide. Any other block (accordion,
+//! tabs, ...) keeps its text and media as plain content, and is named in the
+//! notes; a block with nothing to keep is named as left out.
+
+use std::collections::{BTreeMap, HashMap};
+
+use base64::{engine::general_purpose::STANDARD, Engine};
+use regex::Regex;
+use scraper::Html;
+use serde_json::Value;
+
+use crate::archive::Package;
+use crate::assets::AssetSink;
+use crate::build::{self, Built, Ctx, Kind};
+use crate::error::ImportError;
+use crate::html::{self, Piece};
+use crate::manifest::{Manifest, ScormVersion};
+use crate::model::{self, Choice, MediaKind, Stem};
+
+/// The most characters of HTML one text block takes; html.rs drops more.
+const MAX_CHUNK: usize = 4000;
+
+/// Titles longer than this stay in the body of the slide.
+const MAX_TITLE_CHARS: usize = 80;
+
+/// The Rise course data in the package, if it has any: its path and JSON.
+pub(crate) fn detect(pkg: &Package, notes: &mut Vec<String>) -> Option<(String, Value)> {
+    let rx = Regex::new(r#"(?s)^\s*__jsonp\(\s*"[^"]*"\s*,\s*"([^"]*)""#).expect("static regex");
+    for p in pkg.paths().filter(|p| p.rsplit('/').next().is_some_and(|n| n.eq_ignore_ascii_case("runtime-data.js"))) {
+        let Some(bytes) = pkg.get(p) else { continue };
+        if bytes.len() as u64 > build::MAX_CONVERT_BYTES {
+            notes.push(format!("{p} is too large to read and was skipped."));
+            continue;
+        }
+        let text = String::from_utf8_lossy(bytes);
+        let Some(c) = rx.captures(&text) else {
+            continue;
+        };
+        let b64: String = c[1].chars().filter(|c| !c.is_whitespace()).collect();
+        let data = STANDARD.decode(b64).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).filter(|d| d["course"]["lessons"].is_array());
+        match data {
+            Some(d) => return Some((p.to_owned(), d)),
+            None => notes.push(format!("{p} looks like Rise 360 course data but could not be read.")),
+        }
+    }
+    None
+}
+
+/// The file name of a Rise image inside `assets/`.
+fn image_key(img: &Value) -> &str {
+    ["src", "key"].iter().map(|k| s(img, k)).find(|k| !k.is_empty() && !k.starts_with("rise/")).unwrap_or_else(|| s(img, "crushedKey"))
+}
+
+fn s<'v>(v: &'v Value, key: &str) -> &'v str {
+    v[key].as_str().unwrap_or("")
+}
+
+fn arr<'v>(v: &'v Value, key: &str) -> &'v [Value] {
+    v[key].as_array().map_or(&[], Vec::as_slice)
+}
+
+/// The text of some HTML, on one line.
+fn plain(html: &str) -> String {
+    if scormcraft_core::html_nests_too_deeply(html) {
+        return String::new();
+    }
+    let text: String = Html::parse_fragment(html).root_element().text().collect();
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Sentences of `text`, escaped, grouped into `<p>` blocks of under [`MAX_CHUNK`].
+fn paragraphs(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    for sentence in text.split_inclusive(['.', '!', '?']) {
+        let chars: Vec<char> = sentence.chars().collect();
+        for part in chars.chunks(600) {
+            let part = model::escape(&part.iter().collect::<String>());
+            if cur.len() + part.len() > MAX_CHUNK - 40 && !cur.is_empty() {
+                out.push(format!("<p>{}</p>", std::mem::take(&mut cur)));
+            }
+            cur.push_str(&part);
+        }
+    }
+    if !cur.trim().is_empty() {
+        out.push(format!("<p>{}</p>", cur.trim()));
+    }
+    out
+}
+
+pub(crate) fn build(pkg: &Package, path: &str, data: &Value, manifest: Option<Manifest>) -> Result<Built, ImportError> {
+    let course = &data["course"];
+    let manifest = manifest.unwrap_or(Manifest {
+        version: ScormVersion::V12,
+        schema_version: None,
+        title: None,
+        description: None,
+        language: None,
+        items: Vec::new(),
+        resources: HashMap::new(),
+        resource_order: Vec::new(),
+        mastery: None,
+        notes: Vec::new(),
+    });
+    let mut cx = Ctx {
+        pkg,
+        manifest: &manifest,
+        locale: manifest.language.as_deref().map_or_else(|| "en".into(), model::locale_or_en),
+        assets: AssetSink::default(),
+        notes: Vec::new(),
+        pools: Vec::new(),
+        has_quiz: false,
+        parsed: Vec::new(),
+        parses: 0,
+        work: 0,
+        work_said: false,
+    };
+    if manifest.language.is_none() {
+        cx.notes.push("Language not detected: set it in the course settings.".into());
+    }
+    let course_title = plain(s(course, "title"));
+    let mut scenes = Vec::new();
+    let mut total = 0;
+    for lesson in arr(course, "lessons") {
+        if scenes.len() >= build::MAX_SCENES || total >= build::MAX_IMPORT_SLIDES {
+            cx.notes.push(format!("Import stopped at {} scenes and {total} slides; the remaining lessons were left out.", scenes.len()));
+            break;
+        }
+        let lesson_title = plain(s(lesson, "title"));
+        if s(lesson, "type") != "blocks" {
+            if !arr(lesson, "items").is_empty() {
+                cx.notes.push(format!("Rise lesson \"{}\" is a {} lesson, which is not supported, and was left out.", model::clip(&lesson_title, 60), s(lesson, "type")));
+            }
+            continue;
+        }
+        let mut b = Lesson { cx: &mut cx, from: path, title: lesson_title.clone(), slides: Vec::new(), cur: Vec::new(), cur_title: None, unmapped: BTreeMap::new(), n: 0, block_no: 0 };
+        for block in arr(lesson, "items") {
+            if total + b.slides.len() >= build::MAX_IMPORT_SLIDES {
+                break;
+            }
+            b.block_no += 1;
+            b.block(block);
+        }
+        b.flush();
+        let Lesson { mut slides, unmapped, .. } = b;
+        slides.truncate(build::MAX_IMPORT_SLIDES - total);
+        total += slides.len();
+        for (kind, (count, kept)) in unmapped {
+            let lesson = model::clip(&lesson_title, 60);
+            cx.notes.push(match kept {
+                true if kind.starts_with("interactive/") => format!("Rise block \"{kind}\" (x{count}) in \"{lesson}\" was kept as titled sections: all its text is there, without the interaction."),
+                true => format!("Rise block \"{kind}\" (x{count}) in \"{lesson}\" has no native equivalent; its text and media were kept as plain content."),
+                false => format!("Rise block \"{kind}\" (x{count}) in \"{lesson}\" has no native equivalent; it was left out."),
+            });
+        }
+        build::push_scene(&mut cx.notes, &mut scenes, &lesson_title, slides);
+    }
+    if scenes.is_empty() {
+        return Err(ImportError::Empty);
+    }
+    let look = Look::read(&mut cx, path, data);
+    cx.notes.push(
+        "Rise lessons scroll vertically; here each lesson is a set of fixed slides cut at the \"continue\" dividers, so the page rhythm differs. Navigation, \"continue\" gating, completion rules, block animations and per-block backgrounds are not reproduced.".into(),
+    );
+    let description = Some(plain(s(course, "description")));
+    let mut course = model::course(model::Draft { title: course_title.clone(), description, locale: cx.locale.clone(), scenes, pools: Vec::new(), pass_percent: None, has_quiz: cx.has_quiz });
+    look.apply(&mut cx, &mut course, &course_title);
+    Ok(Built { course, assets: cx.assets.into_assets(), notes: cx.notes })
+}
+
+/// The Rise course's look: colour, fonts, cover and logo.
+struct Look {
+    /// `#rrggbb`.
+    color: String,
+    rounded: bool,
+    hide_cover: bool,
+    /// Percent of the cover picture covered by the colour veil.
+    alpha: f64,
+    heading: String,
+    body: String,
+    /// Font registry entries of the two typefaces.
+    fonts: serde_json::Map<String, Value>,
+    cover: Option<String>,
+    logo: Option<(String, f64, f64)>,
+}
+
+impl Look {
+    fn read(cx: &mut Ctx, from: &str, data: &Value) -> Self {
+        let course = &data["course"];
+        let theme = &course["theme"];
+        let hex = |c: &str| Some(c.trim()).filter(|c| c.len() == 7 && c.starts_with('#') && c[1..].chars().all(|d| d.is_ascii_hexdigit())).map(str::to_ascii_lowercase);
+        let color = hex(s(theme, "colorAccent")).or_else(|| hex(s(course, "color"))).unwrap_or_else(|| "#0066cc".into());
+        let mut fonts = serde_json::Map::new();
+        let mut face = |cx: &mut Ctx, name: &str| -> String {
+            let mut got = false;
+            for f in arr(data, "fonts").iter().filter(|f| s(f, "name") == name) {
+                let Some(url) = Package::resolve_ref(from, &format!("lib/fonts/{}", s(f, "key"))).and_then(|p| cx.assets.intern(cx.pkg, &p)) else { continue };
+                let weight = s(f, "weight").parse::<u16>().ok().filter(|w| (100..=900).contains(w) && w % 100 == 0).unwrap_or(400);
+                let italic = s(f, "style") == "italic";
+                let key: String = format!("{name}-{weight}{}", if italic { "-italic" } else { "" }).chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '-' }).take(80).collect();
+                let entry = serde_json::json!({ "id": model::new_id("font"), "family": name, "source": "uploaded", "weights": [weight.to_string()], "italic": italic, "url": url, "fallback": "sans-serif" });
+                fonts.insert(key, entry);
+                got = true;
+            }
+            if !got && !name.is_empty() {
+                cx.notes.push(format!("Font {name} not available in the package, used Inter."));
+            }
+            if got { name.to_owned() } else { "Inter".to_owned() }
+        };
+        let heading = face(cx, s(course, "headingTypeface"));
+        let body = if s(course, "bodyTypeface") == s(course, "headingTypeface") { heading.clone() } else { face(cx, s(course, "bodyTypeface")) };
+        let mut lesson = Lesson { cx, from, title: String::new(), slides: Vec::new(), cur: Vec::new(), cur_title: None, unmapped: BTreeMap::new(), n: 0, block_no: 0 };
+        let cover_img = &course["coverImage"]["media"]["image"];
+        let cover = cover_img.is_object().then(|| lesson.asset(image_key(cover_img), "Cover image", Kind::Image)).flatten();
+        let logo_img = &course["media"]["image"];
+        let logo = logo_img.is_object().then(|| lesson.asset(image_key(logo_img), "Logo", Kind::Image)).flatten().map(|src| {
+            let (w, h) = (logo_img["width"].as_f64().unwrap_or(140.0), logo_img["height"].as_f64().unwrap_or(105.0));
+            let scale = (140.0 / w.max(1.0)).min(90.0 / h.max(1.0));
+            (src, (w * scale).round().max(1.0), (h * scale).round().max(1.0))
+        });
+        let alpha = theme["coverImageAlpha"].as_f64().or_else(|| course["coverImage"]["alpha"].as_f64()).unwrap_or(50.0).clamp(0.0, 100.0);
+        Look { color, rounded: s(theme, "blockCorners") != "SQUARE", hide_cover: theme["hideCoverPage"].as_bool().unwrap_or(false), alpha, heading, body, fonts, cover, logo }
+    }
+
+    /// Theme, fonts, cover slide and title/media styling on the built course.
+    fn apply(self, cx: &mut Ctx, course: &mut Value, title: &str) {
+        let (white, locale) = ("#ffffff", cx.locale.clone());
+        course["theme"] = serde_json::json!({
+            "id": "rise-import", "name": "Rise",
+            "colors": { "primary": self.color, "accent": self.color, "secondary": mix(&self.color, "#000000", 0.35), "background": white, "surface": mix(&self.color, white, 0.93), "text": "#333333", "textLight": "#666666" },
+            "fonts": { "heading": self.heading, "body": self.body },
+        });
+        course["fonts"] = Value::Object(self.fonts.clone());
+        for scene in course["scenes"].as_array_mut().into_iter().flatten() {
+            for slide in scene["slides"].as_array_mut().into_iter().flatten() {
+                for b in slide.get_mut("blocks").and_then(Value::as_array_mut).into_iter().flatten() {
+                    match b["type"].as_str() {
+                        Some("text") => {
+                            let is_title = b["style"]["fontSize"].as_f64() == Some(model::TITLE_FONT);
+                            b["style"]["fontFamily"] = if is_title { "var(--pd-font-heading)" } else { "var(--pd-font-body)" }.into();
+                            if is_title {
+                                b["style"]["color"] = self.color.clone().into();
+                            }
+                        }
+                        Some("image" | "video") if self.rounded => b["border"] = serde_json::json!({ "width": 0, "color": "#000000", "style": "solid", "radius": 12 }),
+                        _ => {}
+                    }
+                }
+            }
+        }
+        if self.hide_cover {
+            return;
+        }
+        let mut blocks = Vec::new();
+        let mut t = model::centered(model::title_block(&locale, title));
+        t.base.position = scormcraft_core::schema::Position { x: model::MARGIN, y: 200.0 };
+        t.base.size = scormcraft_core::schema::Size { width: model::CONTENT_W, height: 320.0 };
+        if let scormcraft_core::schema::BlockKind::Text { style, .. } = &mut t.kind {
+            style.font_size = 56.0;
+            style.color = scormcraft_core::Color::hex(white);
+            style.vertical_align = scormcraft_core::schema::VerticalAlign::Center;
+            style.font_family = "var(--pd-font-heading)".into();
+        }
+        blocks.push(t);
+        if let Some(b) = self.logo.as_ref().and_then(|(src, w, h)| model::image_block(&locale, src, "Logo", 40.0, *w, *h)) {
+            let mut b = b;
+            b.base.position.x = model::MARGIN / 2.0;
+            b.base.fill = Some(scormcraft_core::Color::hex(white));
+            blocks.push(b);
+        }
+        let mut layers = Vec::new();
+        if let Some(src) = &self.cover {
+            layers.push(serde_json::json!({ "kind": "image", "src": src, "fit": "cover" }));
+        }
+        layers.push(serde_json::json!({ "kind": "color", "value": self.color, "opacity": if self.cover.is_some() { self.alpha / 100.0 } else { 1.0 } }));
+        let mut slide = model::content_slide(title, &blocks, None);
+        slide["backgroundStack"] = serde_json::json!({ "layers": layers, "mode": "replace" });
+        if let Some(first) = course["scenes"][0]["slides"].as_array_mut() {
+            first.insert(0, slide);
+        }
+        if self.cover.is_none() {
+            cx.notes.push("The course has no cover picture: the cover slide is the plain main colour.".into());
+        }
+    }
+}
+
+/// `a` moved `t` of the way towards `b`, as `#rrggbb`.
+fn mix(a: &str, b: &str, t: f64) -> String {
+    let ch = |h: &str, i: usize| f64::from(u8::from_str_radix(&h[1 + 2 * i..3 + 2 * i], 16).unwrap_or(0));
+    format!("#{}", (0..3).map(|i| format!("{:02x}", (ch(a, i) + (ch(b, i) - ch(a, i)) * t).round() as u8)).collect::<String>())
+}
+
+/// Blocks of one lesson, gathered into slides.
+struct Lesson<'c, 'a> {
+    cx: &'c mut Ctx<'a>,
+    /// The data file, which media paths are relative to.
+    from: &'c str,
+    title: String,
+    slides: Vec<Value>,
+    cur: Vec<Piece>,
+    cur_title: Option<String>,
+    /// Rise block kind to how many were seen and whether anything was kept.
+    unmapped: BTreeMap<String, (usize, bool)>,
+    /// Content slides closed so far, for their names.
+    n: usize,
+    /// The block being read, counted from 1, for notes.
+    block_no: usize,
+}
+
+impl Lesson<'_, '_> {
+    /// Close the slide being built.
+    fn flush(&mut self) {
+        if self.cur.is_empty() && self.cur_title.is_none() {
+            return;
+        }
+        self.n += 1;
+        let name = self.cur_title.take().unwrap_or_else(|| if self.n == 1 { self.title.clone() } else { format!("{} {}", self.title, self.n) });
+        let pieces = std::mem::take(&mut self.cur);
+        self.slides.extend(html::layout(&self.cx.locale, &name, pieces));
+    }
+
+    fn text(&mut self, html: &str) -> bool {
+        let notes = self.cx.notes.len();
+        let mut pieces = html::fragment(self.cx, self.from, html);
+        let plain_text = plain(html);
+        if pieces.is_empty() && plain_text.len() > MAX_CHUNK / 2 && self.cx.notes[notes..].iter().any(|n| n.contains("too long")) {
+            // shortcut: a text too long for one block loses its inline formatting.
+            self.cx.notes.truncate(notes);
+            let parts = paragraphs(&plain_text);
+            self.note_split(parts.len());
+            pieces = parts.iter().flat_map(|p| html::fragment(self.cx, self.from, p)).collect();
+        }
+        let got = !pieces.is_empty();
+        self.cur.extend(pieces);
+        got
+    }
+
+    fn note_split(&mut self, parts: usize) {
+        self.cx.notes.push(format!("Rise lesson \"{}\", block {}: a long text was split into {parts} text blocks.", model::clip(&self.title, 60), self.block_no));
+    }
+
+    /// Keep a file of the lesson's `assets/` folder, of the `want` kind; its placeholder.
+    fn asset(&mut self, key: &str, what: &str, want: Kind) -> Option<String> {
+        if key.trim().is_empty() {
+            return None;
+        }
+        let dir = self.from.rsplit_once('/').map_or(String::new(), |(d, _)| format!("{d}/"));
+        let found = Package::resolve_ref(self.from, &format!("assets/{key}"))
+            .filter(|p| p.starts_with(&format!("{dir}assets/")) && build::classify_path(p) == want)
+            .and_then(|p| self.cx.assets.intern(self.cx.pkg, &p));
+        if found.is_none() {
+            self.cx.notes.push(format!("{what} \"{}\" is not in the package and was left out.", model::clip(key, 80)));
+        }
+        found
+    }
+
+    /// An item's picture, video or audio.
+    fn media(&mut self, media: &Value) -> bool {
+        let mut got = false;
+        if let Some(img) = media.get("image") {
+            let key = image_key(img);
+            // Rise's stock picture (sourcedFrom DEFAULT) is a placeholder: nothing to carry over, no note.
+            let src = (!key.is_empty() && s(img, "sourcedFrom") != "DEFAULT").then(|| self.asset(key, "Image", Kind::Image)).flatten();
+            if let Some(src) = src {
+                self.cur.push(Piece::Image { src, alt: String::new() });
+                got = true;
+            }
+        }
+        for (field, kind, want) in [("video", MediaKind::Video, Kind::Video), ("audio", MediaKind::Audio, Kind::Audio)] {
+            let Some(m) = media.get(field) else { continue };
+            if let Some(src) = self.asset(s(m, "key"), "Media file", want) {
+                self.cur.push(Piece::Media { kind, src });
+                got = true;
+            }
+        }
+        got
+    }
+
+    /// One entry of a block. `promote`: its heading may become the slide's title.
+    fn item(&mut self, it: &Value, promote: bool) -> bool {
+        // Interactive items (accordion, tabs...) read title, text, then picture.
+        let media_last = !promote && it["description"].is_string();
+        let mut got = false;
+        if let Some(h) = ["heading", "title"].iter().map(|k| (*k, s(it, k))).find(|(_, h)| !plain(h).is_empty()) {
+            let text = plain(h.1);
+            if promote && self.cur.is_empty() && self.cur_title.is_none() && text.chars().count() <= MAX_TITLE_CHARS {
+                self.cur_title = Some(text);
+                got = true;
+            } else if h.0 == "title" {
+                got |= self.text(&format!("<p><strong>{}</strong></p>", model::escape(&text)));
+            } else {
+                got |= self.text(h.1);
+            }
+        }
+        if it["media"].is_object() && !media_last {
+            got |= self.media(&it["media"]);
+        }
+        for key in ["paragraph", "quote", "description", "caption", "author"] {
+            got |= self.text(s(it, key));
+        }
+        if it["media"].is_object() && media_last {
+            got |= self.media(&it["media"]);
+        }
+        got
+    }
+
+    fn block(&mut self, b: &Value) {
+        let (ty, variant) = (s(b, "type"), s(b, "variant"));
+        let items = arr(b, "items");
+        match (ty, variant) {
+            ("divider", "continue") => return self.flush(),
+            ("divider", _) => return,
+            ("knowledgeCheck", _) => return items.iter().for_each(|it| self.knowledge(it)),
+            _ => {}
+        }
+        let got = if ty == "list" {
+            let tag = if variant.contains("number") { "ol" } else { "ul" };
+            let lis: Vec<String> = items.iter().map(|it| plain(s(it, "paragraph"))).filter(|t| !t.is_empty()).map(|t| format!("<li>{}</li>", model::escape(&model::clip(&t, 600)))).collect();
+            let mut groups: Vec<String> = Vec::new();
+            for li in &lis {
+                match groups.last_mut() {
+                    Some(g) if g.len() + li.len() < MAX_CHUNK => g.push_str(li),
+                    _ => groups.push(li.clone()),
+                }
+            }
+            if groups.len() > 1 {
+                self.note_split(groups.len());
+            }
+            groups.iter().fold(false, |got, g| self.text(&format!("<{tag}>{g}</{tag}>")) | got)
+        } else {
+            let promote = ty == "text" && matches!(variant, "heading" | "subheading" | "heading paragraph");
+            items.iter().enumerate().fold(false, |got, (i, it)| self.item(it, promote && i == 0) | got)
+        };
+        if !got || !matches!(ty, "text" | "multimedia" | "list" | "quote" | "image") {
+            let e = self.unmapped.entry(format!("{ty}/{variant}")).or_default();
+            e.0 += 1;
+            e.1 |= got;
+        }
+    }
+
+    /// A multiple-choice or multiple-response question becomes a quiz slide;
+    /// any other kind keeps its prompt and answers as text.
+    fn knowledge(&mut self, it: &Value) {
+        let prompt = plain(s(it, "title"));
+        let answers = arr(it, "answers");
+        let choices: Vec<Choice> = answers
+            .iter()
+            .map(|a| Choice { text: plain(s(a, "title")), correct: a["correct"].as_bool().unwrap_or(false), feedback: Some(plain(s(a, "feedback"))).filter(|f| !f.is_empty()) })
+            .collect();
+        let correct = choices.iter().filter(|c| c.correct).count();
+        if matches!(s(it, "type"), "MULTIPLE_CHOICE" | "MULTIPLE_RESPONSE") && (2..=50).contains(&choices.len()) && choices.iter().all(|c| !c.text.is_empty()) && correct >= 1 && !prompt.is_empty() {
+            let locale = self.cx.locale.clone();
+            let q = model::multiple_choice(&Stem { locale: &locale, prompt: &prompt, correct_feedback: None, incorrect_feedback: None }, choices, correct > 1);
+            let name = if self.cur.is_empty() { self.cur_title.take() } else { None };
+            self.flush();
+            self.slides.push(model::quiz_slide(&name.unwrap_or_else(|| model::clip(&prompt, 80)), &q));
+            self.cx.has_quiz = true;
+            return;
+        }
+        let list: String = choices.iter().map(|c| format!("<li>{}</li>", model::escape(&c.text))).collect();
+        let kept = self.text(&format!("<p>{}</p><ul>{list}</ul>", model::escape(&prompt)));
+        let e = self.unmapped.entry(format!("knowledgeCheck/{}", s(it, "type"))).or_default();
+        e.0 += 1;
+        e.1 |= kept;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use scormcraft_core::schema::{BlockKind, SlideKind};
+    use serde_json::json;
+
+    use super::*;
+    use crate::archive::testing::zip_of;
+
+    fn runtime(data: &Value) -> Vec<u8> {
+        format!("__jsonp(\"runtime-data.js\",\"{}\")", STANDARD.encode(serde_json::to_vec(data).unwrap())).into_bytes()
+    }
+
+    fn block(ty: &str, variant: &str, items: Value) -> Value {
+        json!({ "id": "b", "type": ty, "family": ty, "variant": variant, "items": items })
+    }
+
+    #[test]
+    fn a_rise_package_becomes_slides_a_quiz_and_media() {
+        let blocks = vec![
+            block(
+                "text",
+                "heading paragraph",
+                json!([{ "heading": "<div><p><strong>Intro</strong></p></div>", "paragraph": "<div><p style=\"color:red\">Hello <em>there</em></p><script>x()</script></div>" }]),
+            ),
+            block("multimedia", "video", json!([{ "media": { "video": { "key": "my%20clip.mp4" } }, "caption": "<p>Watch</p>" }])),
+            block("list", "numbered", json!([{ "paragraph": "<p>one</p>" }, { "paragraph": "<p>two</p>" }])),
+            block("divider", "continue", json!([{ "type": "completeBlock" }])),
+            block("interactive", "accordion", json!([{ "title": "Open", "description": "<p>Inside</p>" }])),
+            block(
+                "knowledgeCheck",
+                "multiple choice",
+                json!([{ "type": "MULTIPLE_CHOICE", "title": "<p>Which?</p>", "answers": [
+                { "title": "A", "correct": false, "feedback": "no" }, { "title": "B", "correct": true, "feedback": "" }] }]),
+            ),
+            block("gallery", "carousel", json!([{ "nothing": 1 }])),
+        ];
+        let data = json!({ "labelSet": { "iso639Code": "it" }, "course": { "title": "Corso", "description": "<p>Desc</p>",
+            "lessons": [{ "type": "blocks", "title": "Lezione", "items": blocks }, { "type": "section", "title": "Sec", "items": [] }] } });
+        let z = zip_of(&[
+            ("scormcontent/runtime-data.js", &runtime(&data)),
+            ("scormcontent/assets/my clip.mp4", b"video"),
+            ("imsmanifest.xml", b"<manifest><organizations><organization><title>T</title></organization></organizations></manifest>"),
+        ]);
+        let got = crate::import(&z).unwrap();
+        assert_eq!(got.course.metadata.language.as_str(), "en");
+        assert!(got.notes.iter().any(|n| n.contains("Language not detected")));
+        assert_eq!(got.assets.len(), 1);
+        assert_eq!(got.assets[0].mime_type, "video/mp4");
+        let slides: Vec<_> = got.course.slides().collect();
+        assert_eq!(slides.iter().filter(|s| s.kind != SlideKind::Content).count(), 1, "one quiz slide");
+        assert_eq!(slides[1].base.name, "Intro");
+        assert!(slides[1].base.blocks.iter().any(|b| matches!(b.kind, BlockKind::Video { .. })));
+        let json = serde_json::to_string(&got.course).unwrap();
+        assert!(json.contains("<li>two</li>") && json.contains("Inside") && !json.contains("<script") && !json.contains("color:red"), "{json}");
+        let notes = got.notes.join("\n");
+        assert!(notes.contains("interactive/accordion") && notes.contains("gallery/carousel") && notes.contains("it was left out"), "{notes}");
+    }
+
+    #[test]
+    fn the_rise_look_becomes_theme_fonts_and_a_cover() {
+        let data = json!({ "fonts": [{ "name": "Oswald", "key": "Oswald-Bold.woff", "style": "normal", "weight": "700" }], "course": { "title": "Corso", "color": "#285f9f", "headingTypeface": "Oswald", "bodyTypeface": "Comic",
+            "theme": { "colorAccent": "#285f9f", "blockCorners": "ROUNDED", "coverImageAlpha": 50 },
+            "media": { "image": { "key": "rise/x/l.png", "crushedKey": "logo%201.png", "width": 93, "height": 70 } },
+            "coverImage": { "media": { "image": { "key": "rise/x/c.jpg", "crushedKey": "cover.jpg" } } },
+            "lessons": [{ "type": "blocks", "title": "L", "items": [block("text", "heading paragraph", json!([{ "heading": "<p>Hi</p>", "paragraph": "<p>x</p>" }]))] }] } });
+        let got = import_of(&data, &[("scormcontent/lib/fonts/Oswald-Bold.woff", b"f"), ("scormcontent/assets/logo 1.png", b"l"), ("scormcontent/assets/cover.jpg", b"c")]);
+        let json = serde_json::to_string(&got.course).unwrap();
+        assert!(json.contains("#285f9f") && json.contains("\"heading\":\"Oswald\"") && json.contains("\"body\":\"Inter\""), "{json}");
+        let notes = got.notes.join("\n");
+        assert!(notes.contains("Comic not available") && notes.contains("vertically"), "{notes}");
+        let slides: Vec<_> = got.course.slides().collect();
+        assert_eq!(slides[0].base.name, "Corso", "cover first");
+        assert!(slides[0].base.background_stack.is_some() && slides[1].base.name == "Hi");
+        assert_eq!(got.assets.len(), 3, "font, logo, cover: nothing pending");
+        assert!(got.assets.iter().all(|a| json.contains(&a.placeholder)));
+    }
+
+    fn one_lesson(blocks: Vec<Value>) -> Value {
+        json!({ "course": { "title": "C", "lessons": [{ "type": "blocks", "title": "L", "items": blocks }] } })
+    }
+
+    fn import_of(data: &Value, extra: &[(&str, &[u8])]) -> crate::Imported {
+        let rt = runtime(data);
+        let mut files: Vec<(&str, &[u8])> =
+            vec![("scormcontent/runtime-data.js", &rt), ("imsmanifest.xml", b"<manifest><organizations><organization><title>T</title></organization></organizations></manifest>")];
+        files.extend_from_slice(extra);
+        crate::import(&zip_of(&files)).unwrap()
+    }
+
+    #[test]
+    fn every_interactive_item_keeps_its_title_text_and_order() {
+        let long = |n: &str| format!("<p>{n} {}</p>", "testo ".repeat(60));
+        let items = json!([
+            { "title": "Primo", "description": long("uno"), "media": { "image": { "key": "x.jpg", "sourcedFrom": "DEFAULT" } } },
+            { "title": "Secondo", "description": long("due") },
+            { "title": "Terzo", "description": long("tre") }]);
+        let got = import_of(&one_lesson(vec![block("interactive", "accordion", items)]), &[]);
+        let names: Vec<_> = got.course.slides().map(|s| s.base.name.to_string()).collect();
+        let json = serde_json::to_string(&got.course).unwrap();
+        let at = |k: &str| json.find(k).unwrap_or_else(|| panic!("{k} missing: {json}"));
+        let order = ["<strong>Primo</strong>", "uno testo", "<strong>Secondo</strong>", "due testo", "<strong>Terzo</strong>", "tre testo"].map(at);
+        assert!(order.windows(2).all(|w| w[0] < w[1]), "{order:?}");
+        assert!(!got.notes.iter().any(|n| n.contains("not in the package")), "{:?}", got.notes);
+        assert!(got.notes.iter().any(|n| n.contains("titled sections")), "{:?}", got.notes);
+        assert_eq!(names[1], "L", "{names:?}");
+    }
+
+    #[test]
+    fn long_lists_and_paragraphs_are_split_not_dropped() {
+        let items: Vec<Value> = (0..300).map(|i| json!({ "paragraph": format!("<p>item number {i} with some padding text</p>") })).collect();
+        let long = "Una frase abbastanza lunga. ".repeat(400);
+        let got = import_of(&one_lesson(vec![block("list", "bullet", json!(items)), block("text", "paragraph", json!([{ "paragraph": format!("<p>{long}</p>") }]))]), &[]);
+        let json = serde_json::to_string(&got.course).unwrap();
+        assert!(json.contains("item number 299") && json.contains("Una frase"), "dropped");
+        assert!(got.notes.iter().any(|n| n.contains("\"L\", block 1") && n.contains("split")), "{:?}", got.notes);
+        assert!(got.notes.iter().any(|n| n.contains("block 2") && n.contains("split")), "{:?}", got.notes);
+    }
+
+    #[test]
+    fn quiz_takes_pending_title_and_slides_are_numbered_without_gaps() {
+        let q = |t: &str, answers: Value| block("knowledgeCheck", "mc", json!([{ "type": "MULTIPLE_CHOICE", "title": t, "answers": answers }]));
+        let ok = json!([{ "title": "A", "correct": true }, { "title": "B", "correct": false }]);
+        let blocks = vec![
+            block("text", "heading", json!([{ "heading": "<h2>Quiz time</h2>" }])),
+            q("Which?", ok.clone()),
+            block("text", "paragraph", json!([{ "paragraph": "<p>a</p>" }])),
+            block("divider", "continue", json!([{}])),
+            block("text", "paragraph", json!([{ "paragraph": "<p>b</p>" }])),
+            q("Empty answer?", json!([{ "title": "", "correct": true }, { "title": "B", "correct": false }])),
+        ];
+        let got = import_of(&one_lesson(blocks), &[]);
+        let names: Vec<_> = got.course.slides().map(|s| s.base.name.to_string()).collect();
+        assert_eq!(names.len(), 4, "{names:?}");
+        assert!(names[0] == "C" && names[1].contains("Quiz time") && names[2] == "L" && names[3] == "L 2", "{names:?}");
+    }
+
+    #[test]
+    fn assets_outside_the_folder_or_of_the_wrong_kind_are_refused() {
+        let blocks = vec![
+            block("text", "paragraph", json!([{ "paragraph": "<p>x</p>" }])),
+            block("multimedia", "video", json!([{ "media": { "video": { "key": "../secret.mp4" } } }, { "media": { "video": { "key": "pic.png" } } }, { "media": { "video": { "key": "" } } }])),
+        ];
+        let got = import_of(&one_lesson(blocks), &[("scormcontent/secret.mp4", b"x"), ("scormcontent/assets/pic.png", b"x")]);
+        assert!(got.assets.is_empty(), "{:?}", got.assets.len());
+    }
+
+    #[test]
+    fn manifest_language_is_used_and_scenes_are_capped() {
+        let lessons: Vec<Value> = (0..105).map(|i| json!({ "type": "blocks", "title": format!("L{i}"), "items": [block("text", "paragraph", json!([{ "paragraph": "<p>x</p>" }]))] })).collect();
+        let data = json!({ "course": { "title": "C", "lessons": lessons } });
+        let got = import_of(&data, &[]);
+        assert_eq!(got.course.scenes.len(), 100);
+        assert!(got.notes.iter().any(|n| n.contains("Import stopped")), "{:?}", got.notes);
+    }
+
+    #[test]
+    fn an_empty_rise_course_falls_back_to_the_manifest_path() {
+        let rt = runtime(&json!({ "course": { "title": "C", "lessons": [] } }));
+        let z = crate::build::tests::package(&[("a.html", b"<p>a</p>"), ("b.html", b"<p>b</p>"), ("scormcontent/runtime-data.js", &rt)]);
+        assert!(crate::import(&z).unwrap().course.slides().count() > 0);
+    }
+
+    #[test]
+    fn undecodable_rise_data_is_said_and_conversion_carries_on() {
+        let z = crate::build::tests::package(&[("a.html", b"<p>a</p>"), ("b.html", b"<p>b</p>"), ("scormcontent/runtime-data.js", b"__jsonp(\"runtime-data.js\",\"!!\")")]);
+        let got = crate::import(&z).unwrap();
+        assert!(got.notes.iter().any(|n| n.contains("could not be read")), "{:?}", got.notes);
+    }
+
+    /// The two published example packages in the repo root, when present.
+    #[test]
+    fn real_rise_exports_import_with_their_video() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        for prefix in ["16-", "22-"] {
+            let files: Vec<_> = std::fs::read_dir(&root)
+                .unwrap()
+                .flatten()
+                .map(|e| e.path())
+                .filter(|p| p.extension().is_some_and(|e| e == "zip") && p.file_name().is_some_and(|n| n.to_string_lossy().starts_with(prefix)))
+                .collect();
+            for file in files {
+                let got = crate::import(&std::fs::read(&file).unwrap()).unwrap();
+                assert!(got.course.slides().count() > 0);
+                assert!(got.assets.iter().any(|a| a.mime_type == "video/mp4"));
+                if file.to_string_lossy().contains("ddRBkRan") {
+                    let text: String = got.course.slides().filter(|s| s.base.name.starts_with("Quando un infortunio")).map(|s| serde_json::to_string(&s.base.blocks).unwrap()).collect();
+                    let at = |k: &str| text.find(k).unwrap_or_else(|| panic!("{k} missing"));
+                    let order = ["Tragitto tra casa e lavoro", "Percorso tra due luoghi di lavoro", "Tragitto per consumazione dei pasti"].map(at);
+                    assert!(order.windows(2).all(|w| w[0] < w[1]), "{order:?}");
+                    assert!(!got.notes.iter().any(|n| n.contains("paraglide")), "{:?}", got.notes);
+                }
+            }
+        }
+    }
+}

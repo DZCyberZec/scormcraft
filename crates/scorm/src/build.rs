@@ -19,7 +19,7 @@ use crate::preserve;
 use crate::qti;
 
 /// The most scenes a course may hold.
-const MAX_SCENES: usize = 100;
+pub(crate) const MAX_SCENES: usize = 100;
 
 /// The most slides an import converts. Past this the remaining items are left
 /// out, so a manifest with thousands of items costs no more than one with
@@ -66,19 +66,8 @@ impl<'a> Ctx<'a> {
 
 pub fn build(pkg: &Package, manifest: &Manifest) -> Result<Built, ImportError> {
     let locale = model::locale_or_en(manifest.language.as_deref().unwrap_or(""));
-    let mut cx = Ctx {
-        pkg,
-        manifest,
-        locale,
-        assets: AssetSink::default(),
-        notes: manifest.notes.clone(),
-        pools: Vec::new(),
-        has_quiz: false,
-        parsed: Vec::new(),
-        parses: 0,
-        work: 0,
-        work_said: false,
-    };
+    let mut cx =
+        Ctx { pkg, manifest, locale, assets: AssetSink::default(), notes: manifest.notes.clone(), pools: Vec::new(), has_quiz: false, parsed: Vec::new(), parses: 0, work: 0, work_said: false };
     let course_title = manifest.title.clone().unwrap_or_default();
 
     let mut scenes: Vec<Value> = Vec::new();
@@ -131,7 +120,7 @@ fn flush_loose(scenes: &mut Vec<Value>, loose: &mut Vec<Value>, course_title: &s
     }
 }
 
-fn push_scene(notes: &mut Vec<String>, scenes: &mut Vec<Value>, name: &str, slides: Vec<Value>) {
+pub(crate) fn push_scene(notes: &mut Vec<String>, scenes: &mut Vec<Value>, name: &str, slides: Vec<Value>) {
     if slides.is_empty() {
         return;
     }
@@ -359,12 +348,7 @@ pub(crate) mod tests {
     #[test]
     fn interactive_pages_are_embedded_and_unknown_files_kept() {
         let manifest = MANIFEST.replace(r#"href="b.html""#, r#"href="b.swf""#);
-        let z = zip_of(&[
-            ("imsmanifest.xml", manifest.as_bytes()),
-            ("a.html", b"<body><script>run()</script><img src=\"i.png\"></body>"),
-            ("i.png", b"p"),
-            ("b.swf", b"f"),
-        ]);
+        let z = zip_of(&[("imsmanifest.xml", manifest.as_bytes()), ("a.html", b"<body><script>run()</script><img src=\"i.png\"></body>"), ("i.png", b"p"), ("b.swf", b"f")]);
         let got = crate::import(&z).unwrap();
         let json = serde_json::to_string(&got.course).unwrap();
         assert!(json.contains("\"embed\""));

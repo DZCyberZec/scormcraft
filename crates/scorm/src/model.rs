@@ -26,7 +26,7 @@ pub const BODY_Y: f64 = 160.0;
 /// Content must end above this y.
 pub const BODY_END: f64 = STAGE_H - 40.0;
 
-const TITLE_FONT: f64 = 40.0;
+pub const TITLE_FONT: f64 = 40.0;
 pub const BODY_FONT: f64 = 22.0;
 
 pub fn new_id(prefix: &str) -> String {

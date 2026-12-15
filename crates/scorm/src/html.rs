@@ -43,20 +43,9 @@ const AUDIO_H: f64 = 64.0;
 const GAP: f64 = 16.0;
 
 /// Calls and file names that mark a script as plain SCORM plumbing.
-const SCORM_MARKERS: [&str; 10] = [
-    "lmsinitialize",
-    "lmsfinish",
-    "lmscommit",
-    "lmsgetvalue",
-    "lmssetvalue",
-    "api_1484_11",
-    "apiwrapper",
-    "scormfunctions",
-    "pipwerks",
-    "scorm",
-];
+const SCORM_MARKERS: [&str; 10] = ["lmsinitialize", "lmsfinish", "lmscommit", "lmsgetvalue", "lmssetvalue", "api_1484_11", "apiwrapper", "scormfunctions", "pipwerks", "scorm"];
 
-enum Piece {
+pub(crate) enum Piece {
     Text { html: String, height: f64 },
     Image { src: String, alt: String },
     Media { kind: MediaKind, src: String },
@@ -336,7 +325,8 @@ impl Walk<'_, '_> {
             },
             "img" => self.image(el),
             "video" | "audio" => self.media(el),
-            "div" | "section" | "article" | "main" | "header" | "footer" | "aside" | "nav" | "center" | "blockquote" | "figure" | "figcaption" | "pre" | "dl" | "dt" | "dd" | "form" | "body" | "html" => {
+            "div" | "section" | "article" | "main" | "header" | "footer" | "aside" | "nav" | "center" | "blockquote" | "figure" | "figcaption" | "pre" | "dl" | "dt" | "dd" | "form" | "body"
+            | "html" => {
                 self.line_break();
                 self.walk(el);
                 self.line_break();
@@ -378,7 +368,9 @@ impl Walk<'_, '_> {
     }
 
     fn image(&mut self, el: ElementRef) {
-        let Some(src) = el.value().attr("src") else { return };
+        let Some(src) = el.value().attr("src") else {
+            return;
+        };
         if let Some(src) = self.resolve(src, "Image") {
             self.flush();
             self.pieces.push(Piece::Image { src, alt: el.value().attr("alt").unwrap_or("").to_owned() });
@@ -387,9 +379,10 @@ impl Walk<'_, '_> {
 
     fn media(&mut self, el: ElementRef) {
         let v = el.value();
-        let src = v.attr("src").map(str::to_owned).or_else(|| {
-            el.descendants().filter_map(ElementRef::wrap).find(|s| s.value().name() == "source" && s.value().attr("src").is_some()).and_then(|s| s.value().attr("src").map(str::to_owned))
-        });
+        let src = v
+            .attr("src")
+            .map(str::to_owned)
+            .or_else(|| el.descendants().filter_map(ElementRef::wrap).find(|s| s.value().name() == "source" && s.value().attr("src").is_some()).and_then(|s| s.value().attr("src").map(str::to_owned)));
         let Some(src) = src else { return };
         if let Some(src) = self.resolve(&src, "Media file") {
             self.flush();
@@ -397,6 +390,25 @@ impl Walk<'_, '_> {
             self.pieces.push(Piece::Media { kind, src });
         }
     }
+}
+
+/// Text pieces for a loose HTML fragment (a Rise text block), cleaned to the
+/// same allow-list as a page; `from` is the file its references are relative to. Nesting that deep is left out, with a note.
+pub(crate) fn fragment(cx: &mut Ctx, from: &str, src: &str) -> Vec<Piece> {
+    if scormcraft_core::html_nests_too_deeply(src) {
+        cx.notes.push("A text block nests its elements too deeply and was left out.".into());
+        return Vec::new();
+    }
+    let doc = Html::parse_fragment(src);
+    let mut w = Walk { cx, path: from, title: "", html: String::new(), chars: 0, blocks: 0, open: 0, nest: 0, pieces: Vec::new(), notes: Vec::new(), too_long: false };
+    w.walk(doc.root_element());
+    w.flush();
+    let Walk { pieces, notes, too_long, cx, .. } = w;
+    cx.notes.extend(notes);
+    if too_long {
+        cx.notes.push("A block of text was too long to lay out and was left out.".into());
+    }
+    pieces
 }
 
 fn is_safe_link(href: &str) -> bool {
@@ -409,7 +421,16 @@ fn strip_strong(s: &str) -> String {
     s.replace("<strong>", "").replace("</strong>", "")
 }
 
-fn layout(locale: &str, title: &str, pieces: Vec<Piece>) -> Vec<Value> {
+fn piece_h(p: &Piece) -> f64 {
+    match p {
+        Piece::Text { height, .. } => *height,
+        Piece::Image { .. } => IMAGE_H,
+        Piece::Media { kind: MediaKind::Video, .. } => VIDEO_H,
+        Piece::Media { kind: MediaKind::Audio, .. } => AUDIO_H,
+    }
+}
+
+pub(crate) fn layout(locale: &str, title: &str, pieces: Vec<Piece>) -> Vec<Value> {
     let mut slides = Vec::new();
     let mut blocks = Vec::new();
     let mut y = model::BODY_Y;
@@ -423,14 +444,15 @@ fn layout(locale: &str, title: &str, pieces: Vec<Piece>) -> Vec<Value> {
         }
     };
     blocks.push(model::title_block(locale, &heading(1)));
-    for piece in pieces {
-        let h = match &piece {
-            Piece::Text { height, .. } => *height,
-            Piece::Image { .. } => IMAGE_H,
-            Piece::Media { kind: MediaKind::Video, .. } => VIDEO_H,
-            Piece::Media { kind: MediaKind::Audio, .. } => AUDIO_H,
+    let heights: Vec<f64> = pieces.iter().map(piece_h).collect();
+    for (i, piece) in pieces.into_iter().enumerate() {
+        let h = heights[i];
+        // A bold item title stays with what follows it, never alone at a slide's foot.
+        let need = match (&piece, heights.get(i + 1)) {
+            (Piece::Text { html, .. }, Some(next)) if html.starts_with("<p><strong>") => h + GAP + *next,
+            _ => h,
         };
-        if y + h > model::BODY_END && y > model::BODY_Y {
+        if y + need > model::BODY_END && y > model::BODY_Y {
             slides.push(model::content_slide(&heading(part), &blocks, None));
             part += 1;
             blocks = vec![model::title_block(locale, &heading(part))];
@@ -516,13 +538,7 @@ mod tests {
 
     #[test]
     fn interactive_or_empty_pages_are_preserved() {
-        for body in [
-            "<script>document.write('x')</script><p>hi</p>",
-            "<iframe src='x.html'></iframe>",
-            "<p>q</p><input type='text'>",
-            "<canvas></canvas><p>hi</p>",
-            "<div></div>",
-        ] {
+        for body in ["<script>document.write('x')</script><p>hi</p>", "<iframe src='x.html'></iframe>", "<p>q</p><input type='text'>", "<canvas></canvas><p>hi</p>", "<div></div>"] {
             let (out, _) = run(&[("a.html", &format!("<body>{body}</body>"))], "a.html", "T");
             assert!(matches!(out, Outcome::Preserve(_)), "{body}");
         }
