@@ -3698,6 +3698,10 @@
         "showProgress": {
           "default": true,
           "type": "boolean"
+        },
+        "videoGuard": {
+          "$ref": "#/$defs/VideoGuard",
+          "description": "Added in 1.6.0."
         }
       },
       "type": "object"
@@ -7656,6 +7660,23 @@
       ],
       "type": "object"
     },
+    "VideoGuard": {
+      "description": "Where Next, and the LMS's completed status, wait for a video's whole\nlength to pass on the clock after it appears (the \"video guard\"). Playing\nfaster, skipping or pausing doesn't shorten the wait.",
+      "oneOf": [
+        {
+          "enum": [
+            "off",
+            "always"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "mobile",
+          "description": "Only on phones and tablets.",
+          "type": "string"
+        }
+      ]
+    },
     "VideoProvider": {
       "enum": [
         "youtube",
@@ -8026,7 +8047,7 @@
       ]
     }
   },
-  "$id": "urn:scormcraft:course:1.5.0",
+  "$id": "urn:scormcraft:course:1.6.0",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "properties": {
     "a11y": {
@@ -8120,7 +8141,7 @@
       "type": "array"
     },
     "schemaVersion": {
-      "default": "1.5.0",
+      "default": "1.6.0",
       "description": "Format version the document was written in. A document without one\nis read as the current version, which is only right while there has\nnever been a second version.",
       "type": "string"
     },
@@ -8186,6 +8207,6 @@
     "metadata",
     "scenes"
   ],
-  "title": "SCORMCraft course, format 1.5.0",
+  "title": "SCORMCraft course, format 1.6.0",
   "type": "object"
 }
