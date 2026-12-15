@@ -24,15 +24,16 @@
 .riga-corso { padding-left: var(--s2); }
 .riga-corso .riga-testo { font: 600 17px/1.2 var(--serif); }
 .riga-corso .i { color: var(--abete); }
-.riga-cap { padding-left: 2px; font-weight: 600; }
+.riga-cap { padding-left: 24px; font-weight: 600; } /* oltre la maniglia (2-22px): non copre la freccia */
 .riga-cap .nav-voce { gap: var(--s1); }
 .riga-chev { transition: none; }
 .riga-cap[aria-expanded="true"] .riga-chev { transform: rotate(90deg); }
 .riga-num { flex: none; min-width: 20px; height: 20px; padding: 0 4px; display: inline-grid; place-items: center; border-radius: var(--r-pill); background: var(--incavo); border: 1px solid var(--linea); font-size: 12px; color: var(--inchiostro-2); }
 .riga-conta { flex: none; margin-left: auto; padding-right: var(--s1); font-size: 12px; font-weight: 500; color: var(--inchiostro-2); }
 .riga-cap.contiene-corrente .riga-num { background: var(--abete); border-color: var(--abete); color: var(--foglio); }
-.riga-lez, .riga-nuova { padding-left: var(--s5); }
+.riga-lez, .riga-nuova { padding-left: 26px; }
 .riga-lez .nav-voce { padding: 0 var(--s2) 0 var(--s2); border-radius: var(--r-m); }
+.riga-lez .lezione-voce:hover, .riga-lez.corrente .lezione-voce { background: transparent; box-shadow: none; } /* lo sfondo e della riga, non della voce (interfaccia.css li ridisegnava a meta) */
 .riga-nuova .nav-voce { padding-left: var(--s3); color: var(--inchiostro-2); font-size: 13px; }
 .riga-nuova:hover .nav-voce { color: var(--inchiostro); }
 .riga-nuova .i { color: var(--abete); }
@@ -45,8 +46,7 @@
 /* maniglia e menu: compaiono al passaggio, sul fuoco, sulla riga corrente e sempre con il touch */
 .riga-grip, .maniglia { flex: none; width: 14px; height: 28px; border-radius: var(--r-s); cursor: grab; opacity: 0; touch-action: none;
   background: radial-gradient(circle, var(--inchiostro-2) 1.4px, transparent 1.7px) 0 0 / 7px 8px; background-position: center; }
-.riga-grip { position: absolute; left: 4px; }
-.riga-lez .riga-grip { left: 8px; }
+.riga-grip { position: absolute; left: 2px; width: 20px; } /* fuori da .nav-voce: con il dito il tocco non viene "corretto" sulla voce */
 .riga:hover > .riga-grip, .riga:focus-within > .riga-grip, .riga.corrente > .riga-grip { opacity: .75; }
 .riga-menu { flex: none; width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--r-m); background: transparent; color: var(--inchiostro-2); opacity: 0; }
 .riga:hover > .riga-menu, .riga:focus-within > .riga-menu, .riga.corrente > .riga-menu, .riga-menu[aria-expanded="true"] { opacity: 1; }

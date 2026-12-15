@@ -1,8 +1,8 @@
 // Pannello proprieta a destra: contestuale, richiudibile. I controlli nascono SOLO da campiPannello(tipo) del nucleo
 // (scelta -> segmenti o menu, interruttore, numero, testo); ognuno chiama bu.modificaCampo, quindi lo stato cambia davvero e
 // foglio e anteprima si ridisegnano da soli. Senza blocco scelto mostra le proprieta della lezione (il titolo).
-// Si apre: pulsante "Proprieta" (barra alta o binario), doppio clic sul blocco (fuori dal testo), Invio sul blocco senza testo
-// (nei blocchi con testo Invio entra a scrivere, vedi tastiera.js).
+// Si apre: pulsante "Proprieta" (barra alta o binario), doppio clic sul blocco (fuori dal testo), Invio sulla cornice di un blocco senza testo,
+// Alt+Invio su qualunque blocco (nei blocchi con testo Invio semplice entra a scrivere, vedi tastiera.js).
 // Esc lo chiude e rende il fuoco al blocco. Sotto i 1100 px e sovrapposto (vedi pannelli.css) e non si apre mai da solo.
 // Contratto: montaPannello(ctx, contenitore) -> { aggiorna(vista) }; contenitore e <aside class="pannello">.
 // Esporta anche `scelte` e `interruttore` (usati dal pannello del tema).
@@ -149,7 +149,8 @@ export function montaPannello(ctx, contenitore) {
   function chiudiEFocalizza() {
     const { selezione } = bu.leggi();
     bu.impostaUi('pannelloProprieta', false);
-    if (selezione.bloccoId) ctx.focalizzaBlocco(selezione.bloccoId); else ctx.focalizzaTitolo();
+    const cornice = selezione.bloccoId && document.querySelector(`.blocco[data-blocco-id="${CSS.escape(selezione.bloccoId)}"]`);
+    if (cornice) cornice.focus(); else ctx.focalizzaTitolo(); // la cornice, non il testo: da li Invio entra a scrivere
   }
   function apriEFocalizza() {
     bu.impostaUi('pannelloProprieta', true);
@@ -159,7 +160,11 @@ export function montaPannello(ctx, contenitore) {
 
   // Invio sul blocco (non dentro un campo) e doppio clic fuori dal testo aprono il pannello.
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && e.target.matches?.('.blocco') && !e.target.querySelector('[contenteditable]')) { e.preventDefault(); apriEFocalizza(); }
+    if (e.key !== 'Enter' || e.ctrlKey || e.metaKey || e.shiftKey || e.defaultPrevented) return;
+    const blocco = e.target.closest?.('.blocco[data-blocco-id]');
+    if (!blocco) return;
+    // Invio sulla cornice di un blocco senza testo; Alt+Invio ("Proprieta", come in Esplora risorse) anche dove Invio serve a scrivere.
+    if (e.altKey || (e.target === blocco && !blocco.querySelector('[contenteditable]'))) { e.preventDefault(); if (bu.leggi().selezione.bloccoId !== blocco.dataset.bloccoId) bu.seleziona(blocco.dataset.bloccoId); apriEFocalizza(); }
   });
   document.addEventListener('dblclick', (e) => {
     const blocco = e.target.closest?.('.blocco[data-blocco-id]');

@@ -104,7 +104,7 @@ export function collega(ctx) {
   });
   elenco.addEventListener('pointerup', (e) => { if (drag && e.pointerId === drag.pointerId) fine(true); });
   elenco.addEventListener('pointercancel', () => fine(false));
-  elenco.addEventListener('lostpointercapture', () => { if (drag?.attivo) fine(false); });
+  elenco.addEventListener('lostpointercapture', (e) => { if (drag?.attivo && e.target === drag.maniglia) fine(false); });
 
   return { scollega() { osservatore.disconnect(); fine(false); } };
 }

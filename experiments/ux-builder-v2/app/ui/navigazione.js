@@ -473,7 +473,7 @@ export function montaNavigazione(ctx, contenitore) {
   });
   albero.addEventListener('pointerup', (e) => { if (drag && e.pointerId === drag.id) fineDrag(true); });
   albero.addEventListener('pointercancel', () => fineDrag(false));
-  albero.addEventListener('lostpointercapture', () => { if (drag?.attivo) fineDrag(false); });
+  albero.addEventListener('lostpointercapture', (e) => { if (drag?.attivo && e.target === albero) fineDrag(false); }); // con il dito la cattura implicita passa all'albero: il suo 'lost' sulla maniglia non e una fine
 
   // ---------- cassetto sotto i 900 px: fuoco dentro, trappola, Esc, clic fuori ----------
   const cassettoAperto = () => stretto.matches && app.classList.contains('indice-aperto');

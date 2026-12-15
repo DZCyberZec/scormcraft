@@ -21,7 +21,7 @@ const RENDER = {
   titolo: (b) => h(`h${b.livello}`, { classe: 'p-titolo', dati: { livello: b.livello } }, b.testo),
   paragrafo: (b) => ricco('p', b.testo, 'p-paragrafo'),
   immagine: (b, tema) => h('figure', { classe: 'b-immagine' },
-    h('div', { classe: 'b-img-cornice', stile: `aspect-ratio:${proporzioneImmagine(tema, b.proporzione)}` }, h('img', { classe: 'b-img', src: b.src, alt: b.alt })),
+    h('div', { classe: 'b-img-cornice', style: `aspect-ratio:${proporzioneImmagine(tema, b.proporzione)}` }, h('img', { classe: 'b-img', src: b.src, alt: b.alt })),
     !vuoto(b.didascalia) && h('figcaption', null, b.didascalia)),
   'immagine-testo': (b) => h('div', { classe: 'b-imgtesto', dati: { posizione: b.posizione } },
     h('div', { classe: 'b-it-griglia' }, h('div', { classe: 'b-img-cornice' }, h('img', { classe: 'b-img', src: b.src, alt: b.alt })),

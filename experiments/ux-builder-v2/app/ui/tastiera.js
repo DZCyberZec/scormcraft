@@ -21,7 +21,7 @@ const GRUPPI = [
     ['Invio', 'Entra nel blocco e scrivi'], ['Esc', 'Esci dal blocco; ancora Esc: nessun blocco selezionato'],
     ['Alt+Su / Alt+Giù', 'Sposta il blocco (si può annullare)'], ['Ctrl+D', 'Duplica il blocco'],
     ['Canc o Ctrl+Backspace', 'Elimina il blocco (con "Annulla"; non dentro un campo di testo)'],
-    ['Ctrl+/', 'Apri la libreria dei blocchi'],
+    ['Alt+Invio', 'Apri le proprietà del blocco'], ['Ctrl+/', 'Apri la libreria dei blocchi'],
   ]],
   ['Indice del corso', [
     ['Su / Giù, Inizio / Fine', 'Muoviti tra capitoli e lezioni'], ['Destra / Sinistra', 'Apri o richiudi un capitolo'],
