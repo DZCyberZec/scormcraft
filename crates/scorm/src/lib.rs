@@ -15,6 +15,7 @@ mod manifest;
 mod model;
 mod preserve;
 mod qti;
+mod rise;
 mod xml;
 
 pub use assets::{mime_for, resolve, ImportAsset, PLACEHOLDER_PREFIX};
@@ -71,11 +72,26 @@ pub fn import_limited(bytes: &[u8], max_expanded: u64) -> Result<Imported, Impor
         lossless::Embedded::Unusable(why) => notes.push(why),
         lossless::Embedded::Absent => {}
     }
+    // Rise 360 draws its pages with scripts, so its course data is read directly.
+    // If that conversion yields nothing or an invalid course, the ordinary manifest path still runs.
+    if let Some((path, data)) = rise::detect(&pkg, &mut notes) {
+        let manifest = manifest::read(&pkg).ok();
+        let scorm_version = manifest.as_ref().map(|m| m.version);
+        if let Ok(built) = rise::build(&pkg, &path, &data, manifest) {
+            match Course::from_value(built.course) {
+                Ok(course) => {
+                    notes.extend(built.notes);
+                    return Ok(Imported { course, assets: built.assets, notes, kind: ImportKind::Converted, scorm_version });
+                }
+                Err(error) => notes.push(format!("The Rise course data failed validation ({error}); the package's own pages were converted instead.")),
+            }
+        }
+    }
     let manifest = manifest::read(&pkg)?;
-    let built = build::build(&pkg, &manifest)?;
+    let (built, scorm_version) = (build::build(&pkg, &manifest)?, Some(manifest.version));
     notes.extend(built.notes);
     match Course::from_value(built.course) {
-        Ok(course) => Ok(Imported { course, assets: built.assets, notes, kind: ImportKind::Converted, scorm_version: Some(manifest.version) }),
+        Ok(course) => Ok(Imported { course, assets: built.assets, notes, kind: ImportKind::Converted, scorm_version }),
         Err(error) => {
             notes.push("The converted course failed validation.".into());
             Err(ImportError::Invalid { error, notes })
