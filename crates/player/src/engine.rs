@@ -578,7 +578,9 @@ impl Player {
         self.chain_actions = 0;
         self.chain_conditions = 0;
         self.chain_stopped = false;
+        // Before the input, so a Next after the wait sees the unlock the end brings.
         self.release_held_ends(&mut queue);
+        self.run_triggers(&mut queue, &mut fx);
         self.clear_guard();
         match input {
             Input::Start => {

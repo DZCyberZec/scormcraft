@@ -42,7 +42,7 @@ async fn videos() -> Vec<(Id, Media)> {
     use web_sys::HtmlMediaElement as M;
     let mut out = Vec::new();
     let Some(doc) = web_sys::window().and_then(|w| w.document()) else { return out };
-    let Ok(list) = doc.query_selector_all(".scormcraft-stage video") else { return out };
+    let Ok(list) = doc.query_selector_all(".scormcraft-player .scormcraft-stage video") else { return out };
     for i in 0..list.length() {
         let Some(m) = list.item(i).and_then(|n| n.dyn_into::<M>().ok()) else { continue };
         let length = m.duration();
@@ -64,7 +64,7 @@ async fn videos() -> Vec<(Id, Media)> {
 #[cfg(not(target_arch = "wasm32"))]
 async fn videos() -> Vec<(Id, Media)> {
     // [id, length (0 if unknown), state: 0 loading, 1 broken]
-    let script = "return [...document.querySelectorAll('.scormcraft-stage video')].map(v => { const b = v.closest('[data-id]'); const ok = isFinite(v.duration) && v.duration > 0; return [b ? b.dataset.id : '', ok ? v.duration : 0, (ok || (!v.error && v.networkState !== 3 && v.readyState < 1)) ? 0 : 1]; }).filter(x => x[0]);";
+    let script = "return [...document.querySelectorAll('.scormcraft-player .scormcraft-stage video')].map(v => { const b = v.closest('[data-id]'); const ok = isFinite(v.duration) && v.duration > 0; return [b ? b.dataset.id : '', ok ? v.duration : 0, (ok || (!v.error && v.networkState !== 3 && v.readyState < 1)) ? 0 : 1]; }).filter(x => x[0]);";
     let found = scormcraft_platform::eval::<Vec<(String, f64, u8)>>(script).await.unwrap_or_default();
     found
         .into_iter()

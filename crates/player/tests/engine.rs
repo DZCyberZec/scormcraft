@@ -1589,6 +1589,49 @@ fn completed_and_media_complete_wait_for_the_timer() {
     assert!(fx.iter().any(|e| matches!(e, Effect::Status { completed: true, .. })));
 }
 
+/// The Rise gate (lock Next on slide start, unlock on the video's end) under the guard, the video ended early.
+fn rise_player() -> Player {
+    let gate = json!([
+        { "id": id(40), "event": { "type": "slideStart" }, "conditions": [{ "variableId": id(50), "operator": "==", "value": false }],
+          "actions": [{ "type": "lockNavigation", "direction": "next" }] },
+        { "id": id(41), "event": { "type": "mediaComplete", "objectId": id(30) },
+          "actions": [{ "type": "unlockNavigation", "direction": "next" }, { "type": "setVariable", "variableId": id(50), "value": true }] }
+    ]);
+    let vars = json!({ "variables": [{ "id": id(50), "name": "done-1", "type": "boolean", "defaultValue": false }], "navigation": { "videoGuard": "always" } });
+    let mut p = Player::new(course(vec![slide(10, json!({ "blocks": [guard_video(30)], "triggers": gate })), slide(11, json!({}))], vars), 1);
+    p.set_wall_clock(0.0);
+    p.handle(Input::Start);
+    p.handle(Input::MediaSeen { block_id: iid(30), duration_sec: 235.0 });
+    p
+}
+
+fn rise_guarded() -> Player {
+    let mut p = rise_player();
+    at(&mut p, 10_000.0, Input::MediaEnded { block_id: iid(30) });
+    assert_eq!(refused(&at(&mut p, 11_000.0, Input::Next)), Some(Refusal::VideoGuard));
+    p
+}
+
+#[test]
+fn a_rise_gate_opens_on_next_once_the_early_end_is_let_through() {
+    let mut p = rise_guarded();
+    assert_eq!(entered(&at(&mut p, 240_000.0, Input::Next)), [iid(11)]);
+}
+
+#[test]
+fn a_rise_gate_opens_on_a_tick_once_the_early_end_is_let_through() {
+    let mut p = rise_guarded();
+    at(&mut p, 240_000.0, Input::Tick { ms: 50.0 });
+    assert_eq!(entered(&at(&mut p, 240_050.0, Input::Next)), [iid(11)]);
+}
+
+#[test]
+fn a_rise_gate_opens_when_the_video_ends_after_the_timer_ran_out() {
+    let mut p = rise_player();
+    at(&mut p, 236_000.0, Input::MediaEnded { block_id: iid(30) });
+    assert_eq!(entered(&at(&mut p, 237_000.0, Input::Next)), [iid(11)]);
+}
+
 /// Slides 10, 11 and 12 with the guard on; `videos` of slide 11 (and slide 10's own `extra`).
 fn guard_course(slide10: Value, video_on_11: bool, extra: Value) -> Arc<Course> {
     let blocks: Vec<Value> = if video_on_11 { vec![guard_video(30)] } else { vec![] };
