@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alternativa A - Lezione continua</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="con-pannello">
+
+<!-- Icone locali, una sola volta -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-su" viewBox="0 0 20 20"><path d="M10 16V4m0 0L5 9m5-5l5 5"/></symbol>
+    <symbol id="i-giu" viewBox="0 0 20 20"><path d="M10 4v12m0 0l-5-5m5 5l5-5"/></symbol>
+    <symbol id="i-duplica" viewBox="0 0 20 20"><rect x="7" y="7" width="9" height="9" rx="2"/><path d="M13 7V5a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2"/></symbol>
+    <symbol id="i-cestino" viewBox="0 0 20 20"><path d="M4 6h12M8 6V4h4v2m-6 0l.7 9.5a1 1 0 001 .9h4.6a1 1 0 001-.9L14 6M8.5 9v4m3-4v4"/></symbol>
+    <symbol id="i-bold" viewBox="0 0 20 20"><path d="M6 4h4.5a3 3 0 010 6H6zm0 6h5.5a3 3 0 010 6H6z"/></symbol>
+    <symbol id="i-italic" viewBox="0 0 20 20"><path d="M8 4h6M6 16h6M11.5 4l-3 12"/></symbol>
+    <symbol id="i-link" viewBox="0 0 20 20"><path d="M8.5 11.5a3 3 0 004.2 0l2.5-2.5a3 3 0 00-4.2-4.2L10 5.8m1.5 2.7a3 3 0 00-4.2 0L4.8 11a3 3 0 004.2 4.2L10 14.2"/></symbol>
+    <symbol id="i-lista" viewBox="0 0 20 20"><path d="M7 5h10M7 10h10M7 15h10M3.5 5h.01M3.5 10h.01M3.5 15h.01"/></symbol>
+    <symbol id="i-occhio" viewBox="0 0 20 20"><path d="M1.5 10S4.5 4.5 10 4.5 18.5 10 18.5 10 15.5 15.5 10 15.5 1.5 10 1.5 10z"/><circle cx="10" cy="10" r="2.5"/></symbol>
+    <symbol id="i-scarica" viewBox="0 0 20 20"><path d="M10 3v10m0 0l-4-4m4 4l4-4M4 16h12"/></symbol>
+    <symbol id="i-annulla" viewBox="0 0 20 20"><path d="M7 4L3.5 7.5 7 11M4 7.5h7.5a4.5 4.5 0 010 9H8"/></symbol>
+    <symbol id="i-ripristina" viewBox="0 0 20 20"><path d="M13 4l3.5 3.5L13 11M16 7.5H8.5a4.5 4.5 0 000 9H12"/></symbol>
+    <symbol id="i-cerca" viewBox="0 0 20 20"><circle cx="9" cy="9" r="5.5"/><path d="M13 13l4 4"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 20 20"><path d="M5 7.5l5 5 5-5"/></symbol>
+    <symbol id="i-piu" viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></symbol>
+    <symbol id="i-matita" viewBox="0 0 20 20"><path d="M12.5 4.5l3 3M4 16l.7-3.3L13.5 3.9a1.4 1.4 0 012 0l.6.6a1.4 1.4 0 010 2l-8.8 8.8z"/></symbol>
+    <symbol id="i-chiudi" viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></symbol>
+    <symbol id="i-info" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v4.5M10 6.5h.01"/></symbol>
+    <symbol id="i-schede" viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="12" rx="2"/><path d="M3 8h14M9 4v4"/></symbol>
+    <symbol id="i-quiz" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5"/><path d="M8 8a2 2 0 113 1.7c-.6.4-1 .8-1 1.5M10 14h.01"/></symbol>
+    <symbol id="i-video" viewBox="0 0 20 20"><rect x="2.5" y="4.5" width="15" height="11" rx="2"/><path d="M8.5 7.8v4.4l3.6-2.2z"/></symbol>
+    <symbol id="i-blocco" viewBox="0 0 20 20"><rect x="3.5" y="3.5" width="13" height="13" rx="2.5"/><path d="M7 8h6M7 12h4"/></symbol>
+  </defs>
+</svg>
+
+<div class="app">
+
+  <!-- Intestazione -->
+  <header class="testata">
+    <div class="marchio">
+      <svg class="marchio-logo" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#1D4ED8"/><path d="M8 8.5L5.5 12 8 15.5M16 8.5l2.5 3.5-2.5 3.5M13 7l-2 10" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>ScormCraft</span>
+    </div>
+    <div class="corso">
+      <span class="marca-corso" aria-hidden="true"></span>
+      <h1 class="nome-corso">Accoglienza in azienda</h1>
+      <span class="stato" title="Le modifiche restano solo in questa sessione">
+        <svg class="ico" aria-hidden="true"><use href="#i-matita"/></svg>Modifiche nella demo
+      </span>
+    </div>
+    <div class="azioni-testata">
+      <button class="ib" aria-label="Annulla"><svg class="ico"><use href="#i-annulla"/></svg></button>
+      <button class="ib" aria-label="Ripristina" aria-disabled="true"><svg class="ico"><use href="#i-ripristina"/></svg></button>
+      <div class="modo" role="group" aria-label="Modalità di modifica">
+        <button id="m-semplice" aria-pressed="true">Semplice</button>
+        <button id="m-avanzata" aria-pressed="false" aria-describedby="nota-avanzata">Avanzata<small>illustrativa</small></button>
+      </div>
+      <button class="bt sec"><svg class="ico" aria-hidden="true"><use href="#i-occhio"/></svg>Anteprima</button>
+      <button class="bt prim"><svg class="ico" aria-hidden="true"><use href="#i-scarica"/></svg>Esporta SCORM</button>
+    </div>
+    <p id="nota-avanzata" class="nota-avanzata" role="status" hidden>Avanzata è solo illustrativa in questa demo: nessuna impostazione cambia.</p>
+  </header>
+
+  <div class="corpo">
+
+    <!-- Indice -->
+    <nav class="indice" aria-label="Indice del corso">
+      <div class="cerca">
+        <svg class="ico" aria-hidden="true"><use href="#i-cerca"/></svg>
+        <input type="search" placeholder="Cerca nel corso" aria-label="Cerca nel corso">
+      </div>
+      <details class="cap">
+        <summary><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg>1. Benvenuto</summary>
+        <ul>
+          <li><a href="#"><span class="t">Messaggio di benvenuto</span><span class="k">Video</span></a></li>
+          <li><a href="#"><span class="t">La nostra storia</span><span class="k">Testo</span></a></li>
+          <li><a href="#"><span class="t">Come funziona il corso</span><span class="k">Testo</span></a></li>
+        </ul>
+      </details>
+      <details class="cap" open>
+        <summary><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg>2. Il primo giorno</summary>
+        <ul>
+          <li><a href="#" aria-current="page"><span class="t">Il primo giorno</span><span class="k">Lezione · pagina 4</span></a></li>
+          <li><a href="#"><span class="t">La tua postazione</span><span class="k">Testo</span></a></li>
+          <li><a href="#"><span class="t">Chi incontrerai</span><span class="k">Schede</span></a></li>
+        </ul>
+      </details>
+      <details class="cap">
+        <summary><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg>3. Sicurezza</summary>
+        <ul>
+          <li><a href="#"><span class="t">Percorsi di emergenza</span><span class="k">Immagine</span></a></li>
+          <li><a href="#"><span class="t">Regole in sede</span><span class="k">Testo</span></a></li>
+          <li><a href="#"><span class="t">Verifica di sicurezza</span><span class="k">Quiz</span></a></li>
+        </ul>
+      </details>
+      <details class="cap">
+        <summary><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg>4. Strumenti e contatti</summary>
+        <ul>
+          <li><a href="#"><span class="t">Accessi e password</span><span class="k">Testo</span></a></li>
+          <li><a href="#"><span class="t">A chi scrivere</span><span class="k">Testo</span></a></li>
+          <li><a href="#"><span class="t">Verifica finale</span><span class="k">Quiz</span></a></li>
+        </ul>
+      </details>
+    </nav>
+
+    <!-- Pagina -->
+    <main class="scorrimento" id="scorrimento">
+      <article class="pagina" aria-label="Pagina 4 di 12: Il primo giorno">
+        <div class="colonna">
+
+          <p class="percorso"><span class="marca-corso" aria-hidden="true"></span>Capitolo 2 · Pagina 4 di 12</p>
+
+          <!-- Barra contestuale: un solo elemento, spostato sul blocco selezionato -->
+          <div class="barra" role="toolbar" aria-label="Strumenti del blocco selezionato" hidden>
+            <div class="formato" role="group" aria-label="Formattazione del testo">
+              <button class="ib" aria-label="Grassetto"><svg class="ico"><use href="#i-bold"/></svg></button>
+              <button class="ib" aria-label="Corsivo"><svg class="ico"><use href="#i-italic"/></svg></button>
+              <button class="ib" aria-label="Collegamento"><svg class="ico"><use href="#i-link"/></svg></button>
+              <button class="ib" aria-label="Elenco puntato"><svg class="ico"><use href="#i-lista"/></svg></button>
+              <span class="sep" aria-hidden="true"></span>
+            </div>
+            <div class="blocchi-azioni" role="group" aria-label="Azioni sul blocco">
+              <button class="bt ghost"><svg class="ico" aria-hidden="true"><use href="#i-su"/></svg>Sposta su</button>
+              <button class="bt ghost"><svg class="ico" aria-hidden="true"><use href="#i-giu"/></svg>Sposta giù</button>
+              <button class="bt ghost"><svg class="ico" aria-hidden="true"><use href="#i-duplica"/></svg>Duplica</button>
+              <button class="bt ghost pericolo"><svg class="ico" aria-hidden="true"><use href="#i-cestino"/></svg>Rimuovi</button>
+            </div>
+          </div>
+
+          <div class="blocco titolo" id="titolo" data-tipo="titolo" data-etichetta="Titolo" data-testo>
+            <h2 contenteditable="true" spellcheck="false" aria-label="Titolo della pagina">Il primo giorno</h2>
+          </div>
+
+          <div class="blocco immagine" id="immagine" data-tipo="immagine" data-etichetta="Immagine" tabindex="0" aria-label="Immagine: un visitatore con il badge temporaneo alla reception">
+            <img src="assets/illustrazione.svg" alt="Un visitatore con il badge temporaneo alla reception">
+          </div>
+
+          <div class="blocco testo" id="paragrafo" data-tipo="paragrafo" data-etichetta="Paragrafo" data-testo>
+            <p contenteditable="true" spellcheck="false" aria-label="Paragrafo">Il primo giorno in azienda serve a conoscere le persone e i luoghi. Alla reception ricevi il badge temporaneo, che ti permette di entrare e muoverti nelle aree comuni. Poi incontri il tuo referente, che ti accompagna alla postazione.</p>
+          </div>
+
+          <div class="inserisci"><button class="aggiungi"><svg class="ico" aria-hidden="true"><use href="#i-piu"/></svg>Aggiungi contenuto</button></div>
+
+          <!-- Schede -->
+          <div class="blocco" id="tabs" data-tipo="tabs" data-etichetta="Schede" data-testo>
+            <div class="schede" role="tablist" aria-label="Schede del primo giorno">
+              <button class="scheda" role="tab" id="s1" aria-controls="p1" aria-selected="true">Prima di arrivare</button>
+              <button class="scheda" role="tab" id="s2" aria-controls="p2" aria-selected="false" tabindex="-1">All'ingresso</button>
+              <button class="scheda" role="tab" id="s3" aria-controls="p3" aria-selected="false" tabindex="-1">A chi rivolgersi per ricevere il badge temporaneo</button>
+            </div>
+            <div class="scheda-corpo" role="tabpanel" id="p1" aria-labelledby="s1" contenteditable="true" spellcheck="false">
+              <p>Il giorno prima ricevi un'e-mail con l'orario di arrivo e il nome del tuo referente. Porta un documento d'identità valido: serve per preparare il badge.</p>
+            </div>
+            <div class="scheda-corpo" role="tabpanel" id="p2" aria-labelledby="s2" contenteditable="true" spellcheck="false" hidden>
+              <p>Presentati alla reception e di' il tuo nome. Il badge temporaneo ti viene consegnato dopo il controllo del documento.</p>
+            </div>
+            <div class="scheda-corpo" role="tabpanel" id="p3" aria-labelledby="s3" contenteditable="true" spellcheck="false" hidden>
+              <p>Per il badge temporaneo rivolgiti alla reception. Se è chiusa, chiama il numero interno 100 e aspetta all'ingresso.</p>
+            </div>
+          </div>
+
+          <div class="inserisci"><button class="aggiungi"><svg class="ico" aria-hidden="true"><use href="#i-piu"/></svg>Aggiungi contenuto</button></div>
+
+          <!-- Fisarmonica -->
+          <div class="blocco" id="fisarmonica" data-tipo="fisarmonica" data-etichetta="Fisarmonica" data-testo>
+            <div class="fisa">
+              <h3><button class="fisa-testa" aria-expanded="false" aria-controls="f1">Cosa portare con sé<svg class="ico chev" aria-hidden="true"><use href="#i-chevron"/></svg></button></h3>
+              <div class="fisa-corpo" id="f1" hidden><p>Documento d'identità, codice fiscale e IBAN per l'amministrazione.</p></div>
+              <h3><button class="fisa-testa" aria-expanded="true" aria-controls="f2">Dove parcheggiare<svg class="ico chev" aria-hidden="true"><use href="#i-chevron"/></svg></button></h3>
+              <div class="fisa-corpo" id="f2" contenteditable="true" spellcheck="false"><p>Il parcheggio visitatori è davanti all'ingresso principale ed è gratuito il primo giorno. Dal secondo giorno il badge definitivo apre il parcheggio dei dipendenti, nel cortile sul retro.</p></div>
+              <h3><button class="fisa-testa" aria-expanded="false" aria-controls="f3">Orari e pause<svg class="ico chev" aria-hidden="true"><use href="#i-chevron"/></svg></button></h3>
+              <div class="fisa-corpo" id="f3" hidden><p>Si entra tra le 8:30 e le 9:30. La pausa pranzo è alle 13:00, nella mensa al primo piano.</p></div>
+            </div>
+          </div>
+
+          <div class="inserisci"><button class="aggiungi"><svg class="ico" aria-hidden="true"><use href="#i-piu"/></svg>Aggiungi contenuto</button></div>
+
+          <!-- Quiz: domanda e risposte prima dei punti -->
+          <div class="blocco quiz" id="quiz" data-tipo="quiz" data-etichetta="Quiz">
+            <p class="tipo-blocco"><svg class="ico" aria-hidden="true"><use href="#i-quiz"/></svg>Quiz · una sola risposta corretta</p>
+            <h3 class="domanda" contenteditable="true" spellcheck="false" aria-label="Domanda">Dove ritiri il badge?</h3>
+            <ul class="risposte" aria-label="Risposte">
+              <li><input type="radio" name="corretta" id="r1" checked aria-label="Segna come corretta: In reception"><span class="risp" contenteditable="true" spellcheck="false" aria-label="Risposta 1">In reception</span><span class="esito">Corretta</span></li>
+              <li><input type="radio" name="corretta" id="r2" aria-label="Segna come corretta: Nell'ufficio del personale"><span class="risp" contenteditable="true" spellcheck="false" aria-label="Risposta 2">Nell'ufficio del personale</span></li>
+              <li><input type="radio" name="corretta" id="r3" aria-label="Segna come corretta: Al parcheggio"><span class="risp" contenteditable="true" spellcheck="false" aria-label="Risposta 3">Al parcheggio</span></li>
+            </ul>
+            <div class="punti"><label for="punti">Punti</label><input id="punti" type="text" inputmode="numeric" value="1"></div>
+          </div>
+
+          <div class="inserisci"><button class="aggiungi"><svg class="ico" aria-hidden="true"><use href="#i-piu"/></svg>Aggiungi contenuto</button></div>
+
+          <!-- Video -->
+          <div class="blocco video" id="video" data-tipo="video" data-etichetta="Video">
+            <p class="tipo-blocco"><svg class="ico" aria-hidden="true"><use href="#i-video"/></svg>Video dimostrativo</p>
+            <div class="poster" role="img" aria-label="Anteprima del video: ritiro del badge alla reception">
+              <span class="play"><svg class="ico" aria-hidden="true"><use href="#i-video"/></svg></span>
+              <span class="durata">5:00</span>
+            </div>
+            <p class="didascalia"><span>Come si ritira il badge alla reception</span><span class="attesa-stato" id="attesa-stato">Attesa prima di proseguire: disattivata</span></p>
+          </div>
+
+          <div class="inserisci"><button class="aggiungi"><svg class="ico" aria-hidden="true"><use href="#i-piu"/></svg>Aggiungi contenuto</button></div>
+
+        </div>
+      </article>
+    </main>
+
+    <!-- Proprietà: solo con un blocco selezionato -->
+    <aside class="proprieta" id="proprieta" aria-label="Proprietà del blocco" hidden>
+      <div class="pr-testa">
+        <svg class="ico" aria-hidden="true"><use href="#i-blocco"/></svg>
+        <h2 id="pannello-titolo">Schede</h2>
+        <button class="ib" id="chiudi-pannello" aria-label="Chiudi pannello"><svg class="ico"><use href="#i-chiudi"/></svg></button>
+      </div>
+
+      <!-- Schede -->
+      <div data-pannello="tabs">
+        <h3>Schede (3)</h3>
+        <ol class="voci">
+          <li><button aria-pressed="true" data-vai="s1"><b>1</b><span>Prima di arrivare</span></button></li>
+          <li><button aria-pressed="false" data-vai="s2"><b>2</b><span>All'ingresso</span></button></li>
+          <li><button aria-pressed="false" data-vai="s3"><b>3</b><span>A chi rivolgersi per ricevere il badge temporaneo</span></button></li>
+        </ol>
+        <div class="riga-azioni">
+          <button class="bt sec"><svg class="ico" aria-hidden="true"><use href="#i-matita"/></svg>Modifica titolo</button>
+          <button class="bt ghost pericolo"><svg class="ico" aria-hidden="true"><use href="#i-cestino"/></svg>Rimuovi scheda</button>
+        </div>
+        <label class="campo" for="disp">Disposizione</label>
+        <select id="disp"><option>Schede affiancate</option><option>Elenco verticale</option></select>
+        <p class="aiuto">Sul telefono le schede diventano un elenco verticale.</p>
+      </div>
+
+      <!-- Quiz -->
+      <div data-pannello="quiz" hidden>
+        <h3>Domanda e risposte</h3>
+        <p class="aiuto">Scrivi domanda e risposte direttamente nella pagina. Il pallino a sinistra indica la risposta corretta.</p>
+        <p class="avviso"><svg class="ico" aria-hidden="true"><use href="#i-info"/></svg>Serve almeno una risposta corretta.</p>
+        <div class="riga-azioni"><button class="bt sec"><svg class="ico" aria-hidden="true"><use href="#i-piu"/></svg>Aggiungi risposta</button></div>
+        <h3>Punteggio</h3>
+        <label class="campo" for="punti2">Punti per la risposta corretta</label>
+        <input id="punti2" type="text" inputmode="numeric" value="1">
+      </div>
+
+      <!-- Video -->
+      <div data-pannello="video" hidden>
+        <h3>Attesa prima di proseguire</h3>
+        <dl class="ambito"><dt>Ambito</dt><dd>Intero corso</dd></dl>
+        <fieldset class="opzioni">
+          <legend class="vh">Dispositivi con attesa</legend>
+          <label><input type="radio" name="attesa" value="disattivata" checked>Disattivata</label>
+          <label><input type="radio" name="attesa" value="solo smartphone e tablet">Solo smartphone e tablet</label>
+          <label><input type="radio" name="attesa" value="tutti i dispositivi">Tutti i dispositivi</label>
+        </fieldset>
+        <p class="aiuto"><svg class="ico" aria-hidden="true"><use href="#i-info"/></svg>Il timer continua in pausa e non attesta la visione. Non cambia le regole di completamento.</p>
+        <p class="aiuto esempio">Esempio con durata nota, 5 minuti: il video dura 5:00 e l'attesa è di 5 minuti.</p>
+      </div>
+
+      <!-- Altri blocchi -->
+      <div data-pannello="altro" hidden>
+        <p class="aiuto">Modifica direttamente nella pagina. In Semplice non compaiono impostazioni tecniche.</p>
+      </div>
+
+      <p class="pr-piede">Altre impostazioni: modalità Avanzata (solo illustrativa).</p>
+    </aside>
+
+  </div>
+</div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const barra = $('.barra'), prop = $('#proprieta');
+let corrente = null;
+
+function seleziona(b) {
+  if (b === corrente) return;
+  corrente = b;
+  $$('.blocco').forEach(x => x.removeAttribute('data-selezionato'));
+  document.body.classList.toggle('con-pannello', !!b);
+  prop.hidden = barra.hidden = !b;
+  if (!b) return;
+  b.setAttribute('data-selezionato', '');
+  b.prepend(barra);
+  $('.formato', barra).hidden = !b.hasAttribute('data-testo');
+  const tipo = ['tabs', 'quiz', 'video'].includes(b.dataset.tipo) ? b.dataset.tipo : 'altro';
+  $$('[data-pannello]').forEach(p => p.hidden = p.dataset.pannello !== tipo);
+  $('#pannello-titolo').textContent = b.dataset.etichetta;
+}
+document.addEventListener('focusin', e => { const b = e.target.closest('.blocco'); if (b) seleziona(b); });
+document.addEventListener('click', e => {
+  const b = e.target.closest('.blocco');
+  if (b) seleziona(b);
+  else if (!e.target.closest('.proprieta, .testata, .indice, .inserisci')) seleziona(null);
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') seleziona(null); });
+$('#chiudi-pannello').addEventListener('click', () => seleziona(null));
+
+// Schede: clic, frecce, e voci del pannello
+const schede = $$('.scheda');
+function vaiScheda(i) {
+  schede.forEach((s, k) => {
+    s.setAttribute('aria-selected', k === i);
+    s.tabIndex = k === i ? 0 : -1;
+    $('#' + s.getAttribute('aria-controls')).hidden = k !== i;
+  });
+  $$('[data-vai]').forEach((v, k) => v.setAttribute('aria-pressed', k === i));
+}
+schede.forEach((s, i) => {
+  s.addEventListener('click', () => vaiScheda(i));
+  s.addEventListener('keydown', e => {
+    const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (!d) return;
+    const n = (i + d + schede.length) % schede.length;
+    vaiScheda(n); schede[n].focus();
+  });
+});
+$$('[data-vai]').forEach((v, i) => v.addEventListener('click', () => vaiScheda(i)));
+
+// Fisarmonica
+$$('.fisa-testa').forEach(b => b.addEventListener('click', () => {
+  const aperto = b.getAttribute('aria-expanded') === 'true';
+  b.setAttribute('aria-expanded', !aperto);
+  document.getElementById(b.getAttribute('aria-controls')).hidden = aperto;
+}));
+
+// Attesa video: la didascalia segue la scelta
+$$('input[name=attesa]').forEach(r => r.addEventListener('change', () => {
+  $('#attesa-stato').textContent = 'Attesa prima di proseguire: ' + r.value;
+}));
+
+// Semplice / Avanzata (Avanzata è solo illustrativa)
+$$('.modo button').forEach(b => b.addEventListener('click', () => {
+  const av = b.id === 'm-avanzata';
+  $('#m-avanzata').setAttribute('aria-pressed', av);
+  $('#m-semplice').setAttribute('aria-pressed', !av);
+  $('#nota-avanzata').hidden = !av;
+}));
+
+// Stato iniziale: blocco scelto con ?sel=video (utile per le schermate), altrimenti le schede
+seleziona(document.getElementById(new URLSearchParams(location.search).get('sel') || 'tabs'));
+</script>
+</body>
+</html>
