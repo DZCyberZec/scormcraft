@@ -4,6 +4,7 @@ pub mod components;
 pub mod css;
 pub mod flow;
 pub mod html;
+pub mod icons;
 pub mod motion;
 #[cfg(not(target_arch = "wasm32"))]
 mod native;

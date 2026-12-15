@@ -14,13 +14,14 @@ use scormcraft_core::schema::{
     ScalarValue, ScrollDirection, ShapeKind, SlotFill, TextStyle, VideoChapter, VideoProvider,
 };
 use scormcraft_core::schema::expand::Expansion;
-use scormcraft_core::{CaptionSrc, Id, LocaleKey, MediaSrc, SafeKey};
+use scormcraft_core::{CaptionSrc, Color, Id, LocaleKey, MediaSrc, SafeKey};
 
 use super::video::{AudioPlayer, VideoPlayer};
 use super::{BlockEvent, BlockView, Env};
 use crate::css;
 use crate::flow::FlowParent;
 use crate::html;
+use crate::icons;
 
 #[component]
 pub(super) fn BlockContent(
@@ -41,8 +42,8 @@ pub(super) fn BlockContent(
         BlockKind::Audio { src, autoplay, show_on_canvas, captions, .. } => {
             audio(env, &block, src, *autoplay, show_on_canvas.unwrap_or(false), captions)
         }
-        BlockKind::Shape { shape, .. } => shape_content(*shape),
-        BlockKind::Button { label, style, .. } => button(&env, label, style.as_ref()),
+        BlockKind::Shape { shape, icon_id, color } => shape_content(*shape, icon_id.as_deref(), color.as_ref()),
+        BlockKind::Button { label, style, icon, .. } => button(&env, label, style.as_ref(), icon.as_deref()),
         BlockKind::Hotspot { shape, feedback, .. } => hotspot(&env, &block, *shape, feedback.as_ref()),
         BlockKind::Embed { html } => embed(html),
         BlockKind::Slider { min, max, step, default_value, variable_id, label, show_value, fill_color, .. } => rsx! {
@@ -211,21 +212,44 @@ fn audio(env: Env, block: &Block, src: &MediaSrc, autoplay: bool, visible: bool,
 
 /// A shape is its box: `css::block_box` paints it and gives it the shape's
 /// outline, so there is nothing to draw inside.
-fn shape_content(_shape: ShapeKind) -> Element {
-    rsx! {}
+fn shape_content(_shape: ShapeKind, icon_id: Option<&str>, color: Option<&Color>) -> Element {
+    let Some(inner) = icon_id.and_then(icons::markup) else { return rsx! {} };
+    let color = color.map(|c| format!("color:{c};")).unwrap_or_default();
+    rsx! {
+        svg {
+            style: "position:absolute;inset:0;margin:auto;width:60%;height:60%;{color}",
+            view_box: "0 0 24 24", fill: "none", stroke: "currentColor", stroke_width: "2",
+            stroke_linecap: "round", stroke_linejoin: "round", "aria-hidden": "true",
+            dangerous_inner_html: inner,
+        }
+    }
 }
 
 /// Text style for a button with no style of its own: centred white label.
 const DEFAULT_BUTTON_TEXT: &str =
     "color:#fff;font:600 16px system-ui,sans-serif;display:flex;align-items:center;justify-content:center;width:100%;height:100%;";
 
-fn button(env: &Env, label: &BlockLocalizedString, style: Option<&TextStyle>) -> Element {
+fn button(env: &Env, label: &BlockLocalizedString, style: Option<&TextStyle>, icon: Option<&str>) -> Element {
     let text_css = style.map(css::text).unwrap_or_else(|| DEFAULT_BUTTON_TEXT.into());
+    let text = html::plain(&env.text(label));
+    // Inline, so the button's own text alignment still places icon and label together.
+    let icon = icon.and_then(icons::markup).map(|inner| rsx! {
+        svg {
+            style: "display:inline-block;width:1.1em;height:1.1em;margin-right:8px;vertical-align:-.2em;",
+            view_box: "0 0 24 24", fill: "none", stroke: "currentColor", stroke_width: "2",
+            stroke_linecap: "round", stroke_linejoin: "round", "aria-hidden": "true",
+            dangerous_inner_html: inner,
+        }
+    });
     rsx! {
         button {
             r#type: "button",
             style: "all:unset;box-sizing:border-box;cursor:pointer;width:100%;height:100%;{text_css}",
-            "{html::plain(&env.text(label))}"
+            if let Some(icon) = icon {
+                span { style: "display:block;", {icon} "{text}" }
+            } else {
+                "{text}"
+            }
         }
     }
 }

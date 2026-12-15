@@ -56,6 +56,8 @@ pub(crate) enum Piece {
     Text { html: String, height: f64, center: bool },
     Image { src: String, alt: String },
     Media { kind: MediaKind, src: String },
+    /// A file to download: its name and asset path.
+    Download { name: String, src: String },
 }
 
 /// A parsed page, kept so items that share a launch file parse it once.
@@ -444,6 +446,7 @@ fn piece_h(p: &Piece) -> f64 {
         Piece::Image { .. } => IMAGE_H,
         Piece::Media { kind: MediaKind::Video, .. } => VIDEO_H,
         Piece::Media { kind: MediaKind::Audio, .. } => AUDIO_H,
+        Piece::Download { .. } => model::FILE_BUTTON_H,
     }
 }
 
@@ -455,6 +458,7 @@ fn piece_block(locale: &str, piece: Piece, y: f64, h: f64) -> Option<Block> {
             Some(if center { model::centered(b) } else { b })
         }
         Piece::Image { src, alt } => model::image_block(locale, &src, &alt, y, IMAGE_W * h / IMAGE_H, h),
+        Piece::Download { name, src } => model::file_button(locale, &name, &src, y),
         Piece::Media { kind, src } => {
             let (w, mh) = if matches!(kind, MediaKind::Video) { (VIDEO_W * h / VIDEO_H, h) } else { (AUDIO_W, AUDIO_H) };
             model::media_block(kind, &src, y, w, mh)

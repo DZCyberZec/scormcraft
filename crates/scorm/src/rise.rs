@@ -698,6 +698,7 @@ impl Lesson<'_, '_> {
                 "Cover image" => "immagine di copertina",
                 "Image" => "immagine",
                 "Media file" => "file multimediale",
+                "Attachment" => "allegato",
                 other => other,
             };
             self.cx.notes.push(say(&loc, format!("Manca nel pacchetto ed è escluso: {noun} \"{key}\"."), format!("{what} \"{key}\" is not in the package and was left out.")));
@@ -717,6 +718,9 @@ impl Lesson<'_, '_> {
                 got = true;
             }
         }
+        if let Some(a) = media.get("attachment") {
+            got |= self.attachment(a);
+        }
         for (field, kind, want) in [("video", MediaKind::Video, Kind::Video), ("audio", MediaKind::Audio, Kind::Audio)] {
             let Some(m) = media.get(field) else { continue };
             if let Some(src) = self.asset(s(m, "key"), "Media file", want) {
@@ -725,6 +729,24 @@ impl Lesson<'_, '_> {
             }
         }
         got
+    }
+
+    /// A file attached to the lesson (a PDF...): kept as a course file with a "Download" button.
+    /// Only the kinds the asset store takes (PDF, pictures, video, audio) are kept; any other is named in the notes.
+    fn attachment(&mut self, a: &Value) -> bool {
+        let key = s(a, "key");
+        let name = [s(a, "originalUrl"), key].into_iter().map(|n| n.rsplit('/').next().unwrap_or("")).find(|n| !n.is_empty()).unwrap_or("file").to_owned();
+        let mime = crate::assets::mime_for(key);
+        let (loc, lesson) = (self.cx.locale.clone(), model::clip(&self.title, 60));
+        let shown = model::clip(&name, 80);
+        if mime != "application/pdf" && !["image/", "video/", "audio/"].iter().any(|p| mime.starts_with(p)) {
+            self.cx.notes.push(say(&loc, format!("Allegato \"{shown}\" in \"{lesson}\" non importato: aggiungilo di nuovo come file."), format!("Attachment \"{shown}\" in \"{lesson}\" was not imported: add it again as a file.")));
+            return false;
+        }
+        let Some(src) = self.asset(key, "Attachment", build::classify_path(key)) else { return false };
+        self.cur.push(Piece::Download { name, src });
+        self.cx.notes.push(say(&loc, format!("Allegato \"{shown}\" in \"{lesson}\": importato come file del corso, con il pulsante \"Scarica\"."), format!("Attachment \"{shown}\" in \"{lesson}\" was imported as a course file with a \"Download\" button.")));
+        true
     }
 
     /// One entry of a block. `promote`: its heading may become the slide's title.
@@ -852,12 +874,33 @@ impl Lesson<'_, '_> {
     /// and a layer per item that its button shows. `false` (nothing changed) when it does not fit
     /// that shape; the caller then keeps the items as titled text.
     fn tabs(&mut self, b: &Value) -> bool {
-        let (items, variant) = (arr(b, "items"), s(b, "variant"));
+        let (ty, variant) = (s(b, "type"), s(b, "variant"));
+        let items: Vec<&Value> = arr(b, "items").iter().filter(|it| it["isHidden"].as_bool() != Some(true)).collect();
         let cards = !items.is_empty() && items.iter().all(|it| it.get("front").is_some() && it.get("back").is_some());
-        if s(b, "type") != "interactive" || !(cards || matches!(variant, "accordion" | "tabs" | "labeledgraphic")) || !(2..=8).contains(&items.len()) {
+        let (process, gallery) = (variant == "process", ty == "gallery" && variant == "carousel");
+        let known = ty == "interactive" && (cards || matches!(variant, "accordion" | "tabs" | "labeledgraphic" | "timeline" | "process"));
+        if !(known || gallery) || !(2..=8).contains(&items.len()) {
             return false;
         }
-        let entries: Vec<(String, Value)> = items.iter().enumerate().map(|(i, it)| if cards { self.card(it, i + 1) } else { (plain(s(it, "title")), it.clone()) }).collect();
+        let (loc, mut step) = (self.cx.locale.clone(), 0);
+        let mut entries: Vec<(String, Value)> = Vec::new();
+        for (i, it) in items.iter().enumerate() {
+            entries.push(if cards {
+                self.card(it, i + 1)
+            } else if gallery {
+                (format!("{} {}", model::tr(&loc, "Immagine", "Image"), i + 1), (*it).clone())
+            } else if process && s(it, "type") == "step" {
+                step += 1;
+                (format!("{} {step}", model::tr(&loc, "Passo", "Step")), (*it).clone())
+            } else if process {
+                // A process opens with an introduction and may close with a summary.
+                let title = plain(s(it, "title")).trim_end_matches(':').trim().to_owned();
+                let fallback = if s(it, "type") == "summary" { model::tr(&loc, "Conclusioni", "Summary") } else { model::tr(&loc, "Introduzione", "Introduction") };
+                (if title.is_empty() { fallback.to_owned() } else { title }, (*it).clone())
+            } else {
+                (plain(s(it, "title")), (*it).clone())
+            });
+        }
         let labels: Vec<String> = entries.iter().map(|(l, _)| l.clone()).collect();
         let content_y = model::tab_content_y(&labels);
         let (prior, notes) = (std::mem::take(&mut self.cur), self.cx.notes.len());
@@ -877,22 +920,29 @@ impl Lesson<'_, '_> {
         let title = name.clone().unwrap_or_else(|| self.title.clone());
         let built = (tabs.len() == items.len()).then(|| model::tabs_slide(&self.cx.locale, &title, &title, tabs));
         self.cur = prior;
-        let (lesson, loc) = (model::clip(&self.title, 60), self.cx.locale.clone());
+        let lesson = model::clip(&self.title, 60);
+        let variant = format!("{ty}/{variant}");
         let Some(slide) = built else {
             self.cx.notes.truncate(notes);
             self.cx.notes.push(say(
                 &loc,
-                format!("Il blocco Rise \"interactive/{variant}\" in \"{lesson}\" ha troppo testo o voci senza etichetta per pulsanti e livelli: è stato mantenuto come sezioni con titolo."),
-                format!("Rise block \"interactive/{variant}\" in \"{lesson}\" has too much text or items without a label for buttons and layers; it was kept as titled sections."),
+                format!("Il blocco Rise \"{variant}\" in \"{lesson}\" ha troppo testo o voci senza etichetta per pulsanti e livelli: è stato mantenuto come sezioni con titolo."),
+                format!("Rise block \"{variant}\" in \"{lesson}\" has too much text or items without a label for buttons and layers; it was kept as titled sections."),
             ));
             return false;
         };
         self.push_interactive(slide, name.is_some());
-        let (it, en) = if cards { ("una scheda per carta: il fronte è sul pulsante, il retro nel livello", "a tab per card: the front is on the button, the back in the layer") } else { ("un pulsante e un livello per voce", "a button and a layer per item") };
+        let (it, en) = if cards {
+            ("una scheda per carta: il fronte è sul pulsante, il retro nel livello", "a tab per card: the front is on the button, the back in the layer")
+        } else if process {
+            ("un pulsante per passo (\"Passo N\", più introduzione e conclusioni) e un livello con il contenuto del passo", "a button per step (\"Step N\", plus the introduction and summary) and a layer with the step's content")
+        } else {
+            ("un pulsante e un livello per voce", "a button and a layer per item")
+        };
         self.cx.notes.push(say(
             &loc,
-            format!("Il blocco Rise \"interactive/{variant}\" in \"{lesson}\" è diventato una slide con {it}."),
-            format!("Rise block \"interactive/{variant}\" in \"{lesson}\" became a slide with {en}."),
+            format!("Il blocco Rise \"{variant}\" in \"{lesson}\" è diventato una slide con {it}."),
+            format!("Rise block \"{variant}\" in \"{lesson}\" became a slide with {en}."),
         ));
         true
     }
@@ -1320,9 +1370,8 @@ mod tests {
         let layer = flat(&s.base.layers[1].blocks);
         let buttons: Vec<_> = layer.into_iter().filter(|b| matches!(b.kind, BlockKind::Button { .. })).collect();
         for (j, b) in buttons.iter().enumerate() {
-            let BlockKind::Button { label, style: Some(st), .. } = &b.kind else { panic!() };
-            let shown = label.0.values().next().unwrap();
-            assert!(shown.starts_with(if j == 1 { "\u{2713} " } else { "\u{203a} " }), "{shown}");
+            let BlockKind::Button { style: Some(st), icon, .. } = &b.kind else { panic!() };
+            assert_eq!(icon.as_deref(), Some(if j == 1 { "check" } else { "chevron-right" }));
             let border = b.base.border.as_ref().expect("border");
             assert_eq!((border.width, border.radius), (2.0, 12.0));
             assert!(b.base.shadow.is_some() && st.font_size >= 20.0);
@@ -1659,6 +1708,93 @@ mod tests {
         let z = crate::build::tests::package(&[("a.html", b"<p>a</p>"), ("b.html", b"<p>b</p>"), ("scormcontent/runtime-data.js", b"__jsonp(\"runtime-data.js\",\"!!\")")]);
         let got = crate::import(&z).unwrap();
         assert!(got.notes.iter().any(|n| n.contains("could not be read")), "{:?}", got.notes);
+    }
+
+    /// The labels shown on the first slide that has layers.
+    fn tab_labels(got: &crate::Imported) -> Vec<String> {
+        let s = got.course.slides().find(|s| !s.base.layers.is_empty()).expect("a slide with layers");
+        let labels = flat(&s.base.blocks).into_iter().filter_map(|b| if let BlockKind::Button { label, .. } = &b.kind { label.0.values().next().cloned() } else { None });
+        labels.collect()
+    }
+
+    #[test]
+    fn a_process_becomes_a_button_per_step_with_the_step_in_its_layer() {
+        let items = json!([
+            { "type": "intro", "title": "Contatto:", "description": "<p>Introduzione al tema</p>" },
+            { "type": "step", "title": "Diretto", "description": "<p>Testo uno</p>", "media": { "image": { "key": "rise/x/a.png", "crushedKey": "a.png" } } },
+            { "type": "step", "title": "Indiretto", "description": "<p>Testo due</p>" },
+            { "type": "step", "title": "Nascosto", "description": "<p>mai</p>", "isHidden": true },
+            { "type": "summary", "title": "", "description": "<p>Conclusione</p>" },
+        ]);
+        let data = one_lesson(vec![block("text", "heading", json!([{ "heading": "<h2>Processo</h2>" }])), block("interactive", "process", items)]);
+        let got = import_of(&data, &[("scormcontent/assets/a.png", b"png")]);
+        let s = got.course.slides().find(|s| !s.base.layers.is_empty()).unwrap();
+        assert_eq!(s.base.name, "Processo");
+        let labels = tab_labels(&got);
+        let want = ["Contatto", "Step 1", "Step 2", "Summary"];
+        assert!(labels.len() == 4 && labels.iter().zip(want).all(|(l, w)| l.ends_with(w)), "{labels:?}");
+        assert_eq!(s.base.layers.len(), 4);
+        let json = serde_json::to_string(&s.base.layers).unwrap();
+        assert!(json.contains("Introduzione al tema") && json.contains("Testo due") && json.contains("Conclusione") && json.contains("<strong>Diretto</strong>") && json.contains("scorm-import/1/a.png"), "{json}");
+        assert!(!json.contains("mai"));
+        assert!(got.notes.iter().any(|n| n.contains("interactive/process") && n.contains("a button per step")), "{:?}", got.notes);
+    }
+
+    #[test]
+    fn timelines_and_carousels_become_buttons_and_layers() {
+        let timeline = block("interactive", "timeline", json!([{ "title": "1990", "description": "<p>Uno</p>" }, { "title": "2000", "description": "<p>Due</p>" }]));
+        let got = import_of(&one_lesson(vec![timeline]), &[]);
+        assert!(tab_labels(&got).iter().zip(["1990", "2000"]).all(|(l, w)| l.ends_with(w)));
+        let carousel = block("gallery", "carousel", json!([{ "media": { "image": { "key": "rise/x/a.png", "crushedKey": "a.png" } }, "caption": "<p>Prima</p>" }, { "caption": "<p>Seconda</p>" }]));
+        let got = import_of(&one_lesson(vec![carousel]), &[("scormcontent/assets/a.png", b"png")]);
+        assert!(tab_labels(&got).iter().zip(["Image 1", "Image 2"]).all(|(l, w)| l.ends_with(w)), "{:?}", tab_labels(&got));
+        let s = got.course.slides().find(|s| !s.base.layers.is_empty()).unwrap();
+        let json = serde_json::to_string(&s.base.layers).unwrap();
+        assert!(json.contains("Prima") && json.contains("Seconda") && json.contains("scorm-import/1/a.png"), "{json}");
+        assert!(got.notes.iter().any(|n| n.contains("gallery/carousel") && n.contains("a button and a layer per item")), "{:?}", got.notes);
+    }
+
+    fn attachment(key: &str, original: &str) -> Value {
+        block("multimedia", "attachment", json!([{ "media": { "attachment": { "key": key, "originalUrl": original, "type": "attachment" } } }]))
+    }
+
+    #[test]
+    fn an_attachment_becomes_a_course_file_with_a_download_button() {
+        let data = one_lesson(vec![attachment("Scheda%20uno.pdf", "Scheda uno.pdf"), attachment("note.docx", "note.docx"), attachment("gone.pdf", "gone.pdf")]);
+        let mut got = import_of(&data, &[("scormcontent/assets/Scheda uno.pdf", b"%PDF-1.7"), ("scormcontent/assets/note.docx", b"PK")]);
+        assert_eq!(got.assets.len(), 1);
+        assert_eq!((got.assets[0].mime_type.as_str(), got.assets[0].name.as_str()), ("application/pdf", "Scheda uno.pdf"));
+        let button = got.course.slides().flat_map(|s| s.base.blocks.iter()).find(|b| matches!(b.kind, BlockKind::Button { .. })).expect("download button");
+        let BlockKind::Button { label, action: Some(action), .. } = &button.kind else { panic!("{button:?}") };
+        assert_eq!(label.0.values().next().unwrap(), "Download: Scheda uno.pdf");
+        assert!(matches!(action.kind, scormcraft_core::schema::ButtonActionType::OpenUrl));
+        assert_eq!(action.target.as_deref(), Some(got.assets[0].placeholder.as_str()));
+        assert!(button.base.fill.is_some(), "painted with the course colour");
+        let notes = got.notes.join("\n");
+        assert!(notes.contains("\"note.docx\" in \"L\" was not imported: add it again as a file") && notes.contains("\"gone.pdf\" is not in the package"), "{notes}");
+        // Once uploaded, the button's target is the asset's path, which the export packages.
+        let media = std::collections::BTreeMap::from([(got.assets[0].placeholder.clone(), "media/abc.pdf".to_owned())]);
+        crate::resolve(&mut got.course, &media, &Default::default()).unwrap();
+        let json = serde_json::to_string(&got.course).unwrap();
+        assert!(json.contains("\"target\":\"media/abc.pdf\""), "{json}");
+    }
+
+    /// The root examples that carry a process and a PDF, when present.
+    #[test]
+    fn real_rise_process_and_attachment_import() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        for (prefix, name) in [("copy-of-11", "process"), ("20-", "pdf")] {
+            let Some(file) = std::fs::read_dir(&root).unwrap().flatten().map(|e| e.path()).find(|p| p.extension().is_some_and(|e| e == "zip") && p.file_name().is_some_and(|n| n.to_string_lossy().starts_with(prefix))) else { continue };
+            let got = crate::import(&std::fs::read(&file).unwrap()).unwrap();
+            if name == "process" {
+                let labels = tab_labels(&got);
+                assert!(labels.iter().any(|l| l.ends_with("Step 1")) && labels.iter().any(|l| l.ends_with("Step 2")) && labels.len() == 4, "{labels:?}");
+                assert!(!got.notes.iter().any(|n| n.contains("interactive/process") && n.contains("kept as titled")), "{:?}", got.notes);
+            } else {
+                assert!(got.assets.iter().any(|a| a.mime_type == "application/pdf"));
+                assert!(got.course.slides().flat_map(|s| s.base.blocks.iter()).any(|b| matches!(&b.kind, BlockKind::Button { action: Some(a), .. } if a.target.as_deref().is_some_and(|t| t.ends_with(".pdf")))));
+            }
+        }
     }
 
     /// The two published example packages in the repo root, when present.

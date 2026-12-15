@@ -209,7 +209,7 @@ fn KindPanel(block: Block, locale: String) -> Element {
         BlockKind::Image { src, alt, .. } => image_section(doc, &block, &locale, src, alt),
         BlockKind::Video { src, .. } | BlockKind::Audio { src, .. } => media_section(doc, &block, src),
         BlockKind::Shape { shape, .. } => shape_section(doc, &block, *shape),
-        BlockKind::Button { label, action, .. } => button_section(doc, &block, &locale, label, action.as_ref()),
+        BlockKind::Button { label, action, icon, .. } => button_section(doc, &block, &locale, label, action.as_ref(), icon.as_deref()),
         BlockKind::Embed { html } => embed_section(doc, &block, html),
         BlockKind::Marker { label, content, .. } => marker_section(doc, &block, &locale, label, content),
         BlockKind::Slider { min, max, step, variable_id, .. } | BlockKind::Dial { min, max, step, variable_id, .. } => {
@@ -398,6 +398,18 @@ const BUTTON_ACTIONS: &Options<Option<ButtonActionType>> = &[
     (Some(ButtonActionType::Submit), "submit", mark("Submit")),
 ];
 
+/// The registry keys a button offers (the renderer knows a few more).
+const BUTTON_ICONS: &Options<Option<&'static str>> = &[
+    (None, "", mark("None")),
+    (Some("check"), "check", mark("Check")),
+    (Some("chevron-right"), "chevron-right", mark("Arrow")),
+    (Some("play"), "play", mark("Play")),
+    (Some("info"), "info", mark("Info")),
+    (Some("plus"), "plus", mark("Plus")),
+    (Some("download"), "download", mark("Download")),
+    (Some("document"), "document", mark("Document")),
+];
+
 fn set_action_target(x: &mut Block, target: String) {
     if let BlockKind::Button { action: Some(a), .. } = &mut x.kind {
         a.target = Some(target)
@@ -486,7 +498,7 @@ fn range_section(doc: Doc, block: &Block, min: f64, max: f64, step: f64, variabl
     }
 }
 
-fn button_section(doc: Doc, block: &Block, locale: &str, label: &BlockLocalizedString, action: Option<&ButtonAction>) -> Element {
+fn button_section(doc: Doc, block: &Block, locale: &str, label: &BlockLocalizedString, action: Option<&ButtonAction>, icon: Option<&str>) -> Element {
     let slides: Vec<(Id, String)> = doc.course.read().slides().enumerate().map(|(i, s)| (s.id().clone(), format!("{}. {}", i + 1, s.base.name))).collect();
     let presets = doc.course.read().theme.button_styles.clone();
     let names: Vec<(Id, String)> = presets.iter().map(|p| (p.id.clone(), p.name.clone())).collect();
@@ -514,6 +526,18 @@ fn button_section(doc: Doc, block: &Block, locale: &str, label: &BlockLocalizedS
                 value: label.get(locale).unwrap_or_default().to_owned(),
                 on_change: setter(doc, block, "label", move |x, v: String| if let BlockKind::Button { label, .. } = &mut x.kind { set_text(label, &loc, v) }),
                 on_done: move |_| doc.seal(),
+            }
+            label { class: "studio-field wide",
+                span { {tr("Icon")} }
+                select {
+                    onchange: setter(doc, block, "icon", |x, e: FormEvent| {
+                        let i = chosen(BUTTON_ICONS, &e.value());
+                        if let BlockKind::Button { icon, .. } = &mut x.kind { *icon = i.map(str::to_owned) }
+                    }),
+                    for (k, v, l) in BUTTON_ICONS {
+                        option { key: "{v}", value: *v, selected: *k == icon, {tr(l)} }
+                    }
+                }
             }
             label { class: "studio-field wide",
                 span { {tr("When clicked")} }

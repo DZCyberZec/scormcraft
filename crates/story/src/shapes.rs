@@ -902,7 +902,7 @@ fn button(sh: &mut Shared, node: Node, geo: &Geo) -> Option<Block> {
             }
         }
     }
-    let kind = BlockKind::Button { label: sh.localized(label.chars().take(scormcraft_core::limits::MAX_NAME).collect::<String>()), style: Some(style), action: None };
+    let kind = BlockKind::Button { label: sh.localized(label.chars().take(scormcraft_core::limits::MAX_NAME).collect::<String>()), style: Some(style), action: None, icon: None };
     let mut block = new_block(geo, kind);
     let own = paint(node);
     let from_face = face.map(paint).unwrap_or_default();

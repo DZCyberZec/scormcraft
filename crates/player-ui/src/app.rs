@@ -312,7 +312,7 @@ impl Ctl {
             Effect::PlayMedia { block_id } => media(&block_id, true),
             Effect::PauseMedia { block_id } => media(&block_id, false),
             Effect::PlayAudio { src } => play_audio(&self.base.read(), &src),
-            Effect::OpenUrl { url, new_tab } => open_url(&url, new_tab),
+            Effect::OpenUrl { url, new_tab } => open_url(&with_base(&self.base.read(), &url), new_tab),
             Effect::Feedback { message, style } => {
                 let text = self.text(&message);
                 self.toast.set(Some(Toast { text, style, refusal: false }));
@@ -384,6 +384,11 @@ fn play_audio(base: &str, src: &scormcraft_core::MediaSrc) {
 
 /// Opened without an opener or referrer, so the page can't reach back into
 /// the player.
+/// A course file ("media/x.pdf") is relative to the page the course is served from; a full link is not.
+fn with_base(base: &str, url: &str) -> String {
+    if base.is_empty() || url.contains(':') || url.starts_with('/') || url.starts_with('#') { url.to_owned() } else { format!("{}/{url}", base.trim_end_matches('/')) }
+}
+
 fn open_url(url: &str, new_tab: bool) {
     #[cfg(not(target_arch = "wasm32"))]
     {

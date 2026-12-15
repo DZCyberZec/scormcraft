@@ -45,6 +45,9 @@
 //!   absent means `off`) holds Next and the LMS's completed status until each
 //!   video on the slide has been on screen for its own length. (Added in
 //!   1.6.0.)
+//! - **Button icons.** A button block may carry `icon`, a key into the
+//!   bundled icon registry (`check`, `chevron-right`, `play`, …), drawn
+//!   before its label. (Added in 1.7.0.)
 //! - **[`SCHEMA_VERSION`] is recorded but not yet acted on.** There is no
 //!   upgrade step; see `docs/decisions/0001-course-format-stability.md` for
 //!   how one should work before the first incompatible change.

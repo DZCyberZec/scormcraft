@@ -887,3 +887,40 @@ fn tabs_are_announced_and_stay_a_finger_tall_on_a_phone() {
     // Reflowed, a button is as tall as its label unless told: a tab keeps 56 px (a finger needs 44) and is never wider than the page.
     assert!(shown.contains("min-height:56px;") && shown.contains("max-width:100%;"), "{shown}");
 }
+
+#[test]
+fn a_button_icon_is_drawn_before_the_label_and_hidden_from_readers() {
+    let at = json!({ "x": 0, "y": 0 });
+    let size = json!({ "width": 100, "height": 40 });
+    let button = |n: u32, extra: serde_json::Value| {
+        let mut b = json!({ "id": id(n), "type": "button", "label": { "en": "Next" }, "position": at, "size": size });
+        b.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+        b
+    };
+    let html = render_blocks(json!([
+        button(10, json!({ "icon": "check" })),
+        button(11, json!({})),
+        button(12, json!({ "icon": "no-such-icon" })),
+    ]));
+    let buttons: Vec<&str> = html.split("<button").skip(1).collect();
+    assert_eq!(buttons.len(), 3, "{html}");
+    let with = buttons[0].split("</button>").next().unwrap();
+    assert!(with.contains(r#"aria-hidden="true""#) && with.contains("M20 6 9 17l-5-5"), "{with}");
+    assert!(with.find("<svg").unwrap() < with.find("Next").unwrap(), "icon comes first: {with}");
+    for plain in &buttons[1..] {
+        let plain = plain.split("</button>").next().unwrap();
+        assert!(!plain.contains("<svg") && plain.contains("Next"), "{plain}");
+    }
+}
+
+#[test]
+fn a_shape_icon_id_in_the_registry_is_drawn() {
+    let at = json!({ "x": 0, "y": 0 });
+    let size = json!({ "width": 40, "height": 40 });
+    let html = render_blocks(json!([
+        { "id": id(10), "type": "shape", "shape": "circle", "iconId": "plus", "color": "#ff0000", "position": at, "size": size },
+        { "id": id(11), "type": "shape", "shape": "circle", "iconId": "unknown", "position": at, "size": size },
+    ]));
+    assert_eq!(html.matches("<svg").count(), 1, "{html}");
+    assert!(html.contains("M5 12h14M12 5v14") && html.contains("color:#ff0000"), "{html}");
+}

@@ -118,6 +118,20 @@ pub fn media_block(kind: MediaKind, src: &str, y: f64, w: f64, h: f64) -> Option
     Some(Block::new(Position { x: ((STAGE_W - w) / 2.0).round(), y }, Size { width: w, height: h }, kind))
 }
 
+/// Height of a download button.
+pub const FILE_BUTTON_H: f64 = 56.0;
+
+/// A button "Download: <name>" that opens a course file (`src`, an asset path) in a new tab.
+/// Its target is the bare asset path, so the export packages the file with the course.
+pub fn file_button(locale: &str, name: &str, src: &str, y: f64) -> Option<Block> {
+    let target = MediaSrc::try_from(src).ok()?.to_string();
+    let label = format!("{}{}", tr(locale, "Scarica: ", "Download: "), clip(name, 60));
+    let w = (label.chars().count() as f64 * 14.0 + 48.0).clamp(240.0, CONTENT_W).round();
+    let action = ButtonAction { kind: ButtonActionType::OpenUrl, target: Some(target) };
+    let place = (Position { x: ((STAGE_W - w) / 2.0).round(), y }, Size { width: w, height: FILE_BUTTON_H });
+    Some(button(locale, &label, &label, Some(action), place))
+}
+
 /// A full-width sandboxed HTML embed.
 pub fn embed_block(html: &str, y: f64, h: f64) -> Block {
     Block::new(Position { x: 0.0, y }, Size { width: STAGE_W, height: h }, BlockKind::Embed { html: html.to_owned() })
@@ -141,10 +155,9 @@ const TAB_H: f64 = 56.0;
 pub const TAB_CONTENT_Y: f64 = BODY_Y + TAB_H + 2.0 * GAP;
 /// A tab's label shows at most this many characters; the whole of it is the button's accessible name.
 const TAB_LABEL_MAX: usize = 28;
-/// The shown tab wears a tick, the others a chevron: a glyph in the label, as the player draws no
-/// icon for a shape's `iconId` yet (a button cannot hold an icon block).
-const TAB_MARK_ACTIVE: &str = "\u{2713} ";
-const TAB_MARK_IDLE: &str = "\u{203a} ";
+/// The shown tab wears a tick, the others a chevron (the button's own icon).
+const TAB_ICON_ACTIVE: &str = "check";
+const TAB_ICON_IDLE: &str = "chevron-right";
 
 fn lines(text: &str, per_line: usize) -> f64 {
     text.chars().count().div_ceil(per_line).max(1) as f64
@@ -162,7 +175,7 @@ fn button(locale: &str, label: &str, name: &str, action: Option<ButtonAction>, (
         color: scormcraft_core::Color::hex("#ffffff"),
         ..Default::default()
     };
-    let mut b = Block::new(pos, size, BlockKind::Button { label: loc(locale, clip(label, 200)), style: Some(style), action });
+    let mut b = Block::new(pos, size, BlockKind::Button { label: loc(locale, clip(label, 200)), style: Some(style), action, icon: None });
     b.base.name = Some(name.into());
     b
 }
@@ -319,8 +332,10 @@ pub fn tab_content_y(labels: &[String]) -> f64 {
 
 /// A tab's button: role `tab`, `aria-selected` when it is the tab shown, the whole label as its name.
 fn tab_button(locale: &str, label: &str, selected: bool, place: (Position, Size)) -> Block {
-    let shown = format!("{}{}", if selected { TAB_MARK_ACTIVE } else { TAB_MARK_IDLE }, tab_label(label));
-    let mut b = button(locale, &shown, &tab_name(locale, label, selected), None, place);
+    let mut b = button(locale, &tab_label(label), &tab_name(locale, label, selected), None, place);
+    if let BlockKind::Button { icon, .. } = &mut b.kind {
+        *icon = Some(if selected { TAB_ICON_ACTIVE } else { TAB_ICON_IDLE }.into());
+    }
     b.base.a11y = Some(BlockA11y { role: Some("tab".into()), selected: Some(selected), aria_label: Some(clip(label, 255)), ..Default::default() });
     // Reflowed on a phone a button is as tall as its label unless told: a tab keeps a finger's height.
     b.base.flow = Some(FlowItem { min_height: Some(TAB_H), ..Default::default() });

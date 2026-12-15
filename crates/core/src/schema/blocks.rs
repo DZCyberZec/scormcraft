@@ -1012,6 +1012,9 @@ pub enum BlockKind {
         style: Option<TextStyle>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         action: Option<ButtonAction>,
+        /// Key into the bundled icon registry, drawn before the label. Added in 1.7.0.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        icon: Option<String>,
     },
     Hotspot {
         #[serde(default)]
@@ -1320,9 +1323,12 @@ impl Validate for Block {
                     v.error("iconId", "must be kebab-case, at most 64 characters");
                 }
             }
-            BlockKind::Button { label, style, action } => {
+            BlockKind::Button { label, style, action, icon } => {
                 v.nested("label", label);
                 v.nested("style", style);
+                if icon.as_deref().is_some_and(|i| !TEMPLATE_ID_RX.is_match(i)) {
+                    v.error("icon", "must be kebab-case, at most 64 characters");
+                }
                 if let Some(a) = action {
                     validate_target(v, a.kind == ButtonActionType::OpenUrl, &a.target);
                 }
@@ -1579,7 +1585,7 @@ mod tests {
             json!({ "type": "video", "src": "a.mp4", "provider": "self-hosted", "captions": { "en": "a.vtt" } }),
             json!({ "type": "audio", "src": "a.mp3", "voiceover": { "en": "b.mp3" }, "captions": { "en": "a.vtt" }, "showOnCanvas": true }),
             json!({ "type": "shape", "shape": "star", "iconId": "info", "color": "#fff" }),
-            json!({ "type": "button", "label": en, "action": { "type": "nextSlide" } }),
+            json!({ "type": "button", "label": en, "action": { "type": "nextSlide" }, "icon": "chevron-right" }),
             json!({ "type": "hotspot", "points": [], "feedback": en, "action": { "type": "showFeedback" } }),
             json!({ "type": "embed", "html": "<b>x</b>" }),
             json!({ "type": "slider", "variableId": uuid(50), "label": en }),
@@ -1815,5 +1821,22 @@ mod tests {
             BlockKind::Shape { shape: ShapeKind::Star, icon_id: None, color: None });
         assert_eq!(b.kind.default_fill(), Some(Color::hex("#cccccc")));
         assert!(b.id().as_str().starts_with("shape-"));
+    }
+
+    #[test]
+    fn a_button_icon_is_optional_and_kebab_case() {
+        let kind = |extra: serde_json::Value| {
+            let mut v = json!({ "type": "button", "label": { "en": "x" } });
+            v.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+            serde_json::from_value::<BlockKind>(v).unwrap()
+        };
+        let plain = serde_json::to_value(kind(json!({}))).unwrap();
+        assert!(plain.get("icon").is_none(), "{plain}");
+        let with = serde_json::to_value(kind(json!({ "icon": "check" }))).unwrap();
+        assert_eq!(with["icon"], "check");
+        let bad = Block::new(Position::default(), Size { width: 1.0, height: 1.0 }, kind(json!({ "icon": "Not Kebab" })));
+        let mut v = Validator::default();
+        validate_block_list(&mut v, "blocks", std::slice::from_ref(&bad));
+        assert!(v.issues().iter().any(|i| i.to_string().contains("icon")), "{:?}", v.issues());
     }
 }

@@ -47,6 +47,7 @@ pub fn new_button(locale: &str) -> BlockKind {
         label: Localized::single(locale, "Continue"),
         style: None,
         action: Some(ButtonAction { kind: ButtonActionType::NextSlide, target: None }),
+        icon: None,
     }
 }
 
