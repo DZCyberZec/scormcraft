@@ -17,6 +17,7 @@ use scormcraft_render::css::{Assets, BaseUrl};
 use crate::chrome::{activation_stays_here, Bar};
 use crate::dialog::Dialog;
 use crate::focus;
+use crate::guard::{mobile_device, use_video_guard, GuardDialog};
 use crate::lms::{self, Lms};
 use crate::look::look;
 use crate::narration::{Narration, Want};
@@ -74,6 +75,8 @@ pub struct Ctl {
     layer_focus: Signal<Vec<Option<crate::focus::Focusable>>>,
     /// The LMS the course runs in, if any.
     lms: Signal<Option<Lms>>,
+    /// Whether the video guard's "Please wait" dialog is up.
+    pub guard_open: Signal<bool>,
 }
 
 impl Ctl {
@@ -82,7 +85,16 @@ impl Ctl {
             Input::Submit { id, answer } => Some((id.clone(), answer.clone())),
             _ => None,
         };
-        let effects = self.engine.write().handle(input);
+        let effects = {
+            let mut engine = self.engine.write();
+            // The video guard's timers run on the wall clock.
+            engine.set_wall_clock(scormcraft_platform::epoch_ms());
+            engine.handle(input)
+        };
+        // The wait is over: the dialog has nothing left to say.
+        if *self.guard_open.peek() && self.engine.peek().video_guard_wait().is_none() {
+            self.guard_open.set(false);
+        }
         self.sync();
         // A graded answer goes to the LMS as it is given.
         if let (Some((qid, answer)), Some(lms)) = (submitted, self.lms.peek().clone()) {
@@ -293,6 +305,7 @@ impl Ctl {
                 self.feedback_open.set(true);
             }
             Effect::AnswerRejected { incomplete, .. } => self.info(rejected_text(incomplete)),
+            Effect::Refused { reason: Refusal::VideoGuard } => self.guard_open.set(true),
             Effect::Refused { reason } => {
                 if let Some(text) = refusal_text(reason) {
                     self.info(text);
@@ -566,9 +579,13 @@ pub fn Player(
             (session, resume)
         }
     });
-    let engine = use_signal(|| match resume.state.clone() {
-        Some(saved) => Engine::resume(course.clone(), saved),
-        None => Engine::new(course.clone(), seed),
+    let engine = use_signal(|| {
+        let mut engine = match resume.state.clone() {
+            Some(saved) => Engine::resume(course.clone(), saved),
+            None => Engine::new(course.clone(), seed),
+        };
+        engine.set_mobile_device(mobile_device());
+        engine
     });
     let view = use_signal(View::default);
     let locale = use_signal(|| course.metadata.language.to_string());
@@ -590,6 +607,7 @@ pub fn Player(
         narration,
         layer_focus: use_signal(Vec::new),
         lms: use_signal(|| session.clone()),
+        guard_open: use_signal(|| false),
     };
     use_hook(move || {
         if ctl.lms.peek().is_some() {
@@ -618,6 +636,7 @@ pub fn Player(
     // Back to the slide the LMS has, if the saved position no longer is it.
     let restore = resume.location.and_then(|l| Id::try_from(l).ok()).filter(|l| l != engine.read().current_slide().id());
     use_engine_clock(ctl, start_at.or(restore));
+    use_video_guard(ctl);
     use_effect(move || {
         let Some(mut showing) = showing else { return };
         let id = engine.read().current_slide().id().clone();
@@ -631,7 +650,7 @@ pub fn Player(
     let has_quiz = !engine.read().slide_questions().is_empty();
     let layout = shell.layout();
     let phone = *shell.phone.read();
-    let modal = shell.modal() || *ctl.feedback_open.read();
+    let modal = shell.modal() || *ctl.feedback_open.read() || *ctl.guard_open.read();
 
     // On a phone the controls move to the bottom bar, the title stays on top.
     let (top, bottom) = if phone && layout.phone_bottom_bar {
@@ -747,6 +766,9 @@ pub fn Player(
             }
             if *ctl.feedback_open.read() {
                 FeedbackDialog {}
+            }
+            if *ctl.guard_open.read() {
+                GuardDialog {}
             }
         }
     }

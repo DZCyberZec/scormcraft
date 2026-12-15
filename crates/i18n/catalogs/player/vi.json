@@ -43,6 +43,7 @@
   "Playback speed {speed}": "Tốc độ phát {speed}",
   "Player controls": "Điều khiển trình phát",
   "Please answer before submitting.": "Vui lòng trả lời trước khi gửi.",
+  "Please wait": "Vui lòng chờ",
   "Previous slide": "Slide trước",
   "Questions": "Câu hỏi",
   "Replay slide": "Phát lại slide",
@@ -64,11 +65,13 @@
   "That part of the course isn't available yet.": "Phần đó của khóa học hiện chưa khả dụng.",
   "That's right.": "Chính xác.",
   "This slide": "Slide này",
+  "To continue the course, wait until the video has finished completely.": "Để tiếp tục khóa học, hãy chờ video kết thúc hoàn toàn.",
   "Transcript": "Bản ghi lời thoại",
   "True": "Đúng",
   "Try again": "Thử lại",
   "Unmute": "Bật tiếng",
   "Video": "Video",
+  "Video {n} of {total}": "Video {n} / {total}",
   "Volume": "Âm lượng",
   "Volume level": "Mức âm lượng",
   "You can close this window now.": "Bạn có thể đóng cửa sổ này ngay bây giờ.",
@@ -80,5 +83,6 @@
   "{count} tries left": "Còn {count} lần thử",
   "{n} of {total}": "{n}/{total}",
   "{percent}% complete": "Đã hoàn thành {percent}%",
+  "{time} remaining": "Còn lại {time}",
   "…": "…"
 }

@@ -115,6 +115,7 @@ fn main() {
         {
             let hash = web_sys::window().and_then(|w| w.location().hash().ok()).unwrap_or_default();
             let _ = OPENED_HASH.set(hash.trim_start_matches('#').to_owned());
+            editor::interface::preload();
         }
         // In /try the studio's files are kept in the browser: the service
         // worker serves them, and what was kept is read before the studio starts.
@@ -218,6 +219,7 @@ fn SkinStyle() -> Element {
     use_hook(|| {
         scormcraft_platform::spawn(async { skin::store::load().await });
         scormcraft_platform::spawn(async { i18n::load().await });
+        scormcraft_platform::spawn(async { editor::interface::load().await });
     });
     let css = skin::store::SKINS.read().active.css();
     // A plain element, not `document::Style`: that one can't change its text.

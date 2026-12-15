@@ -21,6 +21,7 @@ pub fn StatusBar(on_issues: EventHandler<()>) -> Element {
     let zoom = ((ui.painted_zoom)() * 100.0).round() as u32;
     let fit = (ui.zoom)() == Zoom::Fit;
     let phone = (ui.phone_view)();
+    let simple = super::interface::simple();
 
     rsx! {
         footer { class: "statusbar",
@@ -34,17 +35,20 @@ pub fn StatusBar(on_issues: EventHandler<()>) -> Element {
                 span { class: "statusbar-error", title: "{e}", {tr("Couldn't apply that change")} }
             }
             span { class: "studio-spacer" }
+            super::interface::InterfaceSwitch {}
             button { r#type: "button", class: if (ui.notes)() { "statusbar-toggle on" } else { "statusbar-toggle" }, "aria-pressed": if (ui.notes)() { "true" } else { "false" }, onclick: move |_| ui.notes.toggle(),
                 Icon { name: "notes" } span { {tr("Notes")} }
             }
-            button { r#type: "button", class: if (ui.story)() { "statusbar-toggle on" } else { "statusbar-toggle" }, "aria-pressed": if (ui.story)() { "true" } else { "false" }, title: tr("Story View"), onclick: move |_| ui.story.toggle(),
-                Icon { name: "story" } span { {tr("Story")} }
-            }
-            button { r#type: "button", class: if (ui.layers_pane)() { "statusbar-toggle on" } else { "statusbar-toggle" }, "aria-pressed": if (ui.layers_pane)() { "true" } else { "false" }, onclick: move |_| ui.layers_pane.toggle(),
-                Icon { name: "layers" } span { {tr("Layers")} }
-            }
-            button { r#type: "button", class: if (ui.timeline)() { "statusbar-toggle on" } else { "statusbar-toggle" }, "aria-pressed": if (ui.timeline)() { "true" } else { "false" }, onclick: move |_| ui.timeline.toggle(),
-                Icon { name: "timeline" } span { {tr("Timeline")} }
+            if !simple {
+                button { r#type: "button", class: if (ui.story)() { "statusbar-toggle on" } else { "statusbar-toggle" }, "aria-pressed": if (ui.story)() { "true" } else { "false" }, title: tr("Story View"), onclick: move |_| ui.story.toggle(),
+                    Icon { name: "story" } span { {tr("Story")} }
+                }
+                button { r#type: "button", class: if (ui.layers_pane)() { "statusbar-toggle on" } else { "statusbar-toggle" }, "aria-pressed": if (ui.layers_pane)() { "true" } else { "false" }, onclick: move |_| ui.layers_pane.toggle(),
+                    Icon { name: "layers" } span { {tr("Layers")} }
+                }
+                button { r#type: "button", class: if (ui.timeline)() { "statusbar-toggle on" } else { "statusbar-toggle" }, "aria-pressed": if (ui.timeline)() { "true" } else { "false" }, onclick: move |_| ui.timeline.toggle(),
+                    Icon { name: "timeline" } span { {tr("Timeline")} }
+                }
             }
             button { r#type: "button", class: if (ui.format_pane)() { "statusbar-toggle on" } else { "statusbar-toggle" }, "aria-pressed": if (ui.format_pane)() { "true" } else { "false" }, onclick: move |_| ui.format_pane.toggle(),
                 Icon { name: "format-pane" } span { {tr("Format")} }

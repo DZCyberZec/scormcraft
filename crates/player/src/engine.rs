@@ -28,6 +28,21 @@
 //! - **Layer revisit.** A layer set to `resume` comes back as it was when
 //!   the learner left the slide (shown or hidden, and its blocks' states);
 //!   one set to `reset` starts from its authored visibility every visit.
+//! - **Video guard.** With `navigation.videoGuard` on (see [`crate::guard`]),
+//!   each video on the slide gets a timer when the host first reports its
+//!   length ([`Input::MediaSeen`]), counted on the clock set by
+//!   [`Player::set_wall_clock`]. Until the first running one ends, Next and
+//!   forward menu jumps are refused with [`Refusal::VideoGuard`], the
+//!   course's completed and passed status stays where it was, and a video's
+//!   end is held back (no `mediaComplete`, so no trigger or completion rule
+//!   that waits on it) until its timer has run out too. A video the page
+//!   sees but whose length hasn't arrived holds for as long as it loads,
+//!   until the page reports it broken ([`Input::MediaBroken`]); one the page
+//!   hasn't reported yet holds only for [`guard::LENGTH_GRACE_MS`]. Trigger
+//!   and auto-advance jumps forward are refused the same way. Completed and
+//!   passed also wait for every visited slide with a video to have had its
+//!   timers run out once ([`PlayerState::guard_cleared`]); such a slide
+//!   doesn't wait again on a revisit or after a reload.
 //! - **Score** covers every assessable item on the route, answered or not.
 //!   `course.scoring` is authoritative for pass/fail.
 
@@ -35,7 +50,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::sync::Arc;
 
 use scormcraft_core::schema::{
-    Block, CompletionConfig, Course, CourseCompletionRule, FeedbackStyle, LinkTarget, LocalizedString,
+    Block, BlockKind, CompletionConfig, Course, CourseCompletionRule, FeedbackStyle, LinkTarget, LocalizedString,
     CaptionCue, NavDirection, NavigationMode, Question, RuleCombinator, ScalarValue, ScoringMode, Slide,
     LayerRevisit, PathRun, SlideCompletionRule, SlideKind, SlideLayer, SlideRevisit, StateCondition, SwipeDirection, Timeline, TriggerAction, TriggerEvent,
     VariableScope,
@@ -43,6 +58,7 @@ use scormcraft_core::schema::{
 use scormcraft_core::{Id, LocaleKey, MediaSrc};
 use serde::{Deserialize, Serialize};
 
+use crate::guard;
 use crate::grade::{grade_freeform, grade_question, Answer, Grade, GradeError};
 use crate::interact::{builtin_action, clicked_state, shown_state, Pointer};
 use crate::route::{next_position, route, Outline};
@@ -81,6 +97,11 @@ pub enum Input {
     /// The pointer was released (anywhere).
     PointerUp { block_id: Id },
     MediaEnded { block_id: Id },
+    /// A video is on screen and its length is known (seconds). Starts its
+    /// guard timer the first time; later reports change nothing.
+    MediaSeen { block_id: Id, duration_sec: f64 },
+    /// A video can't play (an error, no source): the guard stops holding for it.
+    MediaBroken { block_id: Id },
     DragDrop { source_id: Id, target_id: Id },
     KeyPress { key: String },
     Swipe { direction: SwipeDirection },
@@ -121,6 +142,9 @@ pub enum Refusal {
     SlideIncomplete,
     /// A trigger locked navigation in this direction.
     Locked,
+    /// The video guard: a video on this slide hasn't run its length yet.
+    /// [`Player::video_guard_wait`] says how long is left.
+    VideoGuard,
     /// The course or slide doesn't allow going back.
     BackNotAllowed,
     /// In a locked course, only visited slides can be revisited.
@@ -249,6 +273,12 @@ pub struct PlayerState {
     /// Set while a slide shows in a lightbox: where the learner was on the
     /// slide the lightbox opened over, to go back to when it closes.
     pub lightbox: Option<Suspended>,
+    /// Slides whose videos' guard timers have all run out: they don't wait
+    /// again, and the course's completed status waits for every visited slide
+    /// with a video to be here. Left out of the JSON while empty (each id is
+    /// 36 characters of a 4096-character SCORM 1.2 suspend data).
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub guard_cleared: BTreeSet<Id>,
     pub rng: u64,
 }
 
@@ -288,6 +318,23 @@ pub struct Player {
     chain_conditions: usize,
     /// The chain limit was hit during the current input.
     chain_stopped: bool,
+    /// The video guard's timers, and the videos that ended before theirs did.
+    /// Not saved: a resumed slide's videos time again.
+    timers: guard::Timers,
+    held_ended: BTreeSet<Id>,
+    /// The clock the host last set, in ms (see [`Player::set_wall_clock`]).
+    wall_ms: f64,
+    /// Until then a video whose length isn't known yet still holds the learner.
+    guard_armed_until: f64,
+    /// A resumed player starts its grace when the host first sets the clock.
+    arm_on_clock: bool,
+    /// The refusal of an auto-advance held by the guard was told for this visit.
+    auto_refused: bool,
+    /// Slides with a video block, for the guard's course-wide hold.
+    video_slides: BTreeSet<Id>,
+    /// The guard's timers and grace of the slide a lightbox opened over.
+    away_guard: Option<(guard::Timers, BTreeSet<Id>, f64)>,
+    mobile: bool,
 }
 
 /// A pending trigger event plus the cascade depth it was raised at.
@@ -299,7 +346,31 @@ impl Player {
     pub fn new(course: Arc<Course>, seed: u64) -> Self {
         let outline = Outline::new(&course);
         let state = PlayerState { variables: Variables::new(&course.variables), rng: seed | 1, ..Default::default() };
-        let mut p = Self { course, outline, state, pointer: BTreeMap::new(), chain_actions: 0, chain_conditions: 0, chain_stopped: false };
+        let video_slides = course
+            .scenes
+            .iter()
+            .flat_map(|s| &s.slides)
+            .filter(|s| s.all_blocks().iter().any(|b| matches!(b.kind, BlockKind::Video { .. })))
+            .map(|s| s.id().clone())
+            .collect();
+        let mut p = Self {
+            course,
+            outline,
+            state,
+            pointer: BTreeMap::new(),
+            chain_actions: 0,
+            chain_conditions: 0,
+            chain_stopped: false,
+            timers: Default::default(),
+            held_ended: BTreeSet::new(),
+            wall_ms: 0.0,
+            guard_armed_until: 0.0,
+            arm_on_clock: false,
+            auto_refused: false,
+            video_slides,
+            away_guard: None,
+            mobile: false,
+        };
         p.draw_pools();
         p
     }
@@ -331,11 +402,100 @@ impl Player {
         {
             p.state.lightbox = None;
         }
+        // The page reports its videos a moment after it shows the slide it resumes on.
+        p.arm_on_clock = p.state.started;
         p
     }
 
     pub fn state(&self) -> &PlayerState {
         &self.state
+    }
+
+    /// The clock, in ms (any origin, but a wall clock: it must keep running
+    /// while the page sleeps). The host sets it before each input; the video
+    /// guard's timers count on it.
+    pub fn set_wall_clock(&mut self, ms: f64) {
+        self.wall_ms = ms;
+        if std::mem::take(&mut self.arm_on_clock) {
+            self.guard_armed_until = ms + guard::LENGTH_GRACE_MS;
+        }
+    }
+
+    /// Whether the learner's device is a phone or tablet, for `videoGuard: mobile`.
+    pub fn set_mobile_device(&mut self, mobile: bool) {
+        self.mobile = mobile;
+    }
+
+    /// Whether the course's video guard applies on this device.
+    pub fn video_guard_on(&self) -> bool {
+        guard::active(self.course.navigation.video_guard, self.mobile)
+    }
+
+    /// Whether `id` is a video on the current slide the guard has no timer
+    /// for yet (and hasn't been told is broken), so the page should report it.
+    pub fn video_untimed(&self, id: &Id) -> bool {
+        self.video_guard_on()
+            && !self.slide_cleared()
+            && !self.timers.has(id)
+            && !self.timers.is_broken(id)
+            && self.video_ids().contains(id)
+    }
+
+    /// Whether the page has already said `id`'s length is on the way.
+    pub fn video_pending(&self, id: &Id) -> bool {
+        self.timers.is_pending(id)
+    }
+
+    fn video_ids(&self) -> Vec<Id> {
+        self.current_slide().all_blocks().into_iter().filter(|b| matches!(b.kind, BlockKind::Video { .. })).map(|b| b.id().clone()).collect()
+    }
+
+    fn slide_cleared(&self) -> bool {
+        self.state.guard_cleared.contains(self.current_slide().id())
+    }
+
+    /// What the guard is holding Next for: when the slide's last running
+    /// video timer ends, and the videos whose length is still awaited.
+    pub fn video_guard_wait(&self) -> Option<guard::Wait> {
+        if !self.video_guard_on() || self.slide_cleared() {
+            return None;
+        }
+        self.timers.wait(self.video_ids().iter(), self.wall_ms, self.guard_armed_until > self.wall_ms)
+    }
+
+    /// Whether completed and passed must wait: the current slide's videos
+    /// are still holding, or a visited slide's never finished.
+    fn video_guard_holds_status(&self) -> bool {
+        self.video_guard_on()
+            && (self.video_guard_wait().is_some()
+                || self.video_slides.iter().any(|id| self.state.visited.contains(id) && !self.state.guard_cleared.contains(id)))
+    }
+
+    /// Note the current slide as done once nothing holds the learner on it.
+    fn clear_guard(&mut self) {
+        if self.state.started && self.video_guard_on() && !self.slide_cleared() && self.video_slides.contains(self.current_slide().id()) && self.video_guard_wait().is_none() {
+            self.state.guard_cleared.insert(self.current_slide().id().clone());
+        }
+    }
+
+    /// Whether going to `pos` is a step forward the guard still refuses.
+    fn guard_refuses(&self, pos: usize) -> bool {
+        pos > self.state.position && self.video_guard_wait().is_some()
+    }
+
+    /// A video's end, once its timer has run out: what the end means to the course.
+    fn media_ended(&mut self, block_id: Id, queue: &mut Queue) {
+        self.state.media_done.insert(block_id.clone());
+        queue.push_back((TriggerEvent::MediaComplete { object_id: block_id }, 0));
+    }
+
+    /// Ends held back by the guard whose timers have since run out.
+    fn release_held_ends(&mut self, queue: &mut Queue) {
+        let ready: Vec<Id> = self.held_ended.iter().filter(|id| self.timers.remaining_ms(id, self.wall_ms) <= 0.0).cloned().collect();
+        for id in ready {
+            self.held_ended.remove(&id);
+            self.media_ended(id, queue);
+        }
     }
 
     pub fn course(&self) -> &Course {
@@ -418,6 +578,10 @@ impl Player {
         self.chain_actions = 0;
         self.chain_conditions = 0;
         self.chain_stopped = false;
+        // Before the input, so a Next after the wait sees the unlock the end brings.
+        self.release_held_ends(&mut queue);
+        self.run_triggers(&mut queue, &mut fx);
+        self.clear_guard();
         match input {
             Input::Start => {
                 if !self.state.started {
@@ -475,8 +639,21 @@ impl Player {
                 }
             }
             Input::MediaEnded { block_id } => {
-                self.state.media_done.insert(block_id.clone());
-                queue.push_back((TriggerEvent::MediaComplete { object_id: block_id }, 0));
+                if self.video_guard_on() && self.timers.remaining_ms(&block_id, self.wall_ms) > 0.0 {
+                    self.held_ended.insert(block_id);
+                } else {
+                    self.media_ended(block_id, &mut queue);
+                }
+            }
+            Input::MediaSeen { block_id, duration_sec } => {
+                if self.video_untimed(&block_id) {
+                    self.timers.start(&block_id, duration_sec, self.wall_ms);
+                }
+            }
+            Input::MediaBroken { block_id } => {
+                if self.video_untimed(&block_id) {
+                    self.timers.mark_broken(&block_id);
+                }
             }
             Input::DragDrop { source_id, target_id } => queue.push_back((TriggerEvent::DragDrop { source_id, target_id }, 0)),
             Input::KeyPress { key } => queue.push_back((TriggerEvent::KeyPress { key }, 0)),
@@ -583,6 +760,9 @@ impl Player {
 
     fn learner_next(&self) -> Result<usize, Refusal> {
         let slide = self.current_slide();
+        if self.video_guard_wait().is_some() {
+            return Err(Refusal::VideoGuard);
+        }
         if self.state.nav_lock.forward {
             return Err(Refusal::Locked);
         }
@@ -613,6 +793,9 @@ impl Player {
 
     fn learner_seek(&self, slide_id: &Id) -> Result<usize, Refusal> {
         let pos = self.outline.position(slide_id).ok_or(Refusal::UnknownTarget)?;
+        if self.guard_refuses(pos) {
+            return Err(Refusal::VideoGuard);
+        }
         if self.state.visited.contains(slide_id) {
             return Ok(pos);
         }
@@ -668,6 +851,14 @@ impl Player {
 
     fn enter(&mut self, pos: usize, depth: usize, fx: &mut Vec<Effect>, queue: &mut Queue) {
         self.state.position = pos;
+        // The videos' timers start over with each visit, as their ends do. A
+        // lightbox keeps the ones of the slide under it (its videos have other ids).
+        if self.state.lightbox.is_none() {
+            self.timers = Default::default();
+            self.held_ended.clear();
+        }
+        self.guard_armed_until = self.wall_ms + guard::LENGTH_GRACE_MS;
+        self.auto_refused = false;
         let slide = self.slide_at(pos).clone();
         let revisit = self.state.visited.contains(slide.id());
 
@@ -879,9 +1070,17 @@ impl Player {
         self.run_triggers(queue, fx);
         self.update_slide_completion();
         if let Some(next) = next_position(&self.route(), &self.outline, self.state.position) {
-            if self.current_slide().id() == slide.id() {
-                self.go(next, true, 0, fx, queue);
+            if self.current_slide().id() != slide.id() {
+                return;
             }
+            if self.guard_refuses(next) {
+                // Told once; the slide goes on by itself when the videos are done.
+                if !std::mem::replace(&mut self.auto_refused, true) {
+                    fx.push(Effect::Refused { reason: Refusal::VideoGuard });
+                }
+                return;
+            }
+            self.go(next, true, 0, fx, queue);
         }
     }
 
@@ -1179,6 +1378,7 @@ impl Player {
         };
         queue.clear();
         fx.push(Effect::SlideExited { slide_id: self.current_slide().id().clone() });
+        self.away_guard = Some((self.timers.clone(), self.held_ended.clone(), self.guard_armed_until));
         self.state.lightbox = Some(away);
         self.enter(pos, depth + 1, fx, queue);
         true
@@ -1209,6 +1409,12 @@ impl Player {
         s.path_ms = away.path_ms;
         s.path_runs = away.path_runs;
         s.nav_lock = away.nav_lock;
+        match self.away_guard.take() {
+            Some((timers, held, armed)) => (self.timers, self.held_ended, self.guard_armed_until) = (timers, held, armed),
+            // Resumed with a lightbox open: nothing was kept, so time its videos afresh.
+            None => self.guard_armed_until = self.wall_ms + guard::LENGTH_GRACE_MS,
+        }
+        let s = &mut self.state;
         if s.nav_lock != locked {
             fx.push(Effect::NavLockChanged { forward: s.nav_lock.forward, back: s.nav_lock.back });
         }
@@ -1231,6 +1437,10 @@ impl Player {
     /// none. Returns true if it navigated.
     fn go_or_refuse(&mut self, pos: Option<usize>, depth: usize, fx: &mut Vec<Effect>, queue: &mut Queue) -> bool {
         match pos {
+            Some(p) if self.guard_refuses(p) => {
+                fx.push(Effect::Refused { reason: Refusal::VideoGuard });
+                false
+            }
             Some(p) => {
                 self.go(p, true, depth + 1, fx, queue);
                 true
@@ -1618,7 +1828,8 @@ impl Player {
     }
 
     fn update_status(&mut self, fx: &mut Vec<Effect>) {
-        if !self.state.started {
+        // Completed and passed wait for the videos' timers; the LMS is told after.
+        if !self.state.started || self.video_guard_holds_status() {
             return;
         }
         let default = CompletionConfig::default();

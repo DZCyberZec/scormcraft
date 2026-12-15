@@ -32,7 +32,7 @@ use crate::validate::{Validate, ValidationErrors, Validator};
 /// misread. Nothing reads it back yet: every stored document is 1.0.0, and
 /// the first major bump needs an upgrade step that runs before decoding (see
 /// `docs/decisions/0001-course-format-stability.md`).
-pub const SCHEMA_VERSION: &str = "1.5.0";
+pub const SCHEMA_VERSION: &str = "1.6.0";
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -85,6 +85,26 @@ pub enum NavigationMode {
     Locked,
 }
 
+/// Where Next, and the LMS's completed status, wait for a video's whole
+/// length to pass on the clock after it appears (the "video guard"). Playing
+/// faster, skipping or pausing doesn't shorten the wait.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "lowercase")]
+pub enum VideoGuard {
+    #[default]
+    Off,
+    /// Only on phones and tablets.
+    Mobile,
+    Always,
+}
+
+impl VideoGuard {
+    pub fn is_off(&self) -> bool {
+        *self == VideoGuard::Off
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default, rename_all = "camelCase")]
@@ -94,11 +114,21 @@ pub struct NavigationConfig {
     pub show_progress: bool,
     pub allow_back: bool,
     pub allow_skip: bool,
+    /// Added in 1.6.0.
+    #[serde(skip_serializing_if = "VideoGuard::is_off")]
+    pub video_guard: VideoGuard,
 }
 
 impl Default for NavigationConfig {
     fn default() -> Self {
-        Self { mode: NavigationMode::Linear, show_menu: true, show_progress: true, allow_back: true, allow_skip: false }
+        Self {
+            mode: NavigationMode::Linear,
+            show_menu: true,
+            show_progress: true,
+            allow_back: true,
+            allow_skip: false,
+            video_guard: VideoGuard::Off,
+        }
     }
 }
 

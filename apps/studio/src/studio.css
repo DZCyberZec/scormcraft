@@ -321,6 +321,9 @@ details.studio-section[open] summary { margin-bottom: 6px; }
 .statusbar-toggle { appearance: none; border: 0; background: none; color: var(--ink); display: flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: 999px; cursor: pointer; }
 .statusbar-toggle:hover { background: var(--press); }
 .statusbar-toggle.on { background: var(--surface); box-shadow: var(--shadow-sm); }
+.interface-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 5px 12px; font-size: 12px; color: var(--muted); background: var(--surface); border-bottom: 1px solid var(--press); }
+.interface-notice button[aria-current=true] { font-weight: 600; }
+.interface-notice button { appearance: none; border: 0; background: none; color: var(--ink); text-decoration: underline; cursor: pointer; font: inherit; padding: 0; }
 .statusbar-zoom { display: flex; align-items: center; gap: 6px; padding-left: 6px; }
 .statusbar-zoom > button:not(.statusbar-toggle) { appearance: none; border: 0; background: none; width: 24px; height: 24px; border-radius: 50%; cursor: pointer; font-size: 15px; color: var(--ink); }
 .statusbar-zoom > button:not(.statusbar-toggle):hover { background: var(--press); }

@@ -43,6 +43,7 @@
   "Playback speed {speed}": "Afspeelsnelheid {speed}",
   "Player controls": "Spelerbediening",
   "Please answer before submitting.": "Beantwoord de vraag voordat je indient.",
+  "Please wait": "Even wachten",
   "Previous slide": "Vorige dia",
   "Questions": "Vragen",
   "Replay slide": "Dia opnieuw afspelen",
@@ -64,11 +65,13 @@
   "That part of the course isn't available yet.": "Dit deel van de cursus is nog niet beschikbaar.",
   "That's right.": "Dat klopt.",
   "This slide": "Deze dia",
+  "To continue the course, wait until the video has finished completely.": "Wacht tot de video helemaal is afgelopen om verder te gaan met de cursus.",
   "Transcript": "Transcript",
   "True": "Waar",
   "Try again": "Probeer opnieuw",
   "Unmute": "Dempen opheffen",
   "Video": "Video",
+  "Video {n} of {total}": "Video {n} van {total}",
   "Volume": "Volume",
   "Volume level": "Volumeniveau",
   "You can close this window now.": "Je kunt dit venster nu sluiten.",
@@ -80,5 +83,6 @@
   "{count} tries left": "Nog {count} pogingen",
   "{n} of {total}": "{n} van {total}",
   "{percent}% complete": "{percent}% voltooid",
+  "{time} remaining": "Nog {time}",
   "…": "…"
 }
