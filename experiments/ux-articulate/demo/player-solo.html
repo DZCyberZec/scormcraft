@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anteprima corsista (prova isolata)</title>
+<link rel="stylesheet" href="player.css">
+<style>
+  html, body { height: 100%; margin: 0; }
+  body { display: flex; flex-direction: column; background: #DCE1E9; color: #172033; font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .banco { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 16px; background: #fff; border-bottom: 1px solid #7A869B; }
+  .banco p { margin: 0; font-weight: 600; }
+  .banco button, .banco select { min-height: 36px; padding: 4px 12px; font: inherit; background: #fff; color: inherit; border: 2px solid #7A869B; border-radius: 6px; cursor: pointer; }
+  .banco button[aria-pressed="true"] { border-color: #0F766E; background: #E2F1EF; font-weight: 600; }
+  .banco label { display: flex; align-items: center; gap: 8px; }
+  #cornice { flex: 1; min-height: 0; margin: 0 auto; width: 100%; background: #fff; }
+</style>
+</head>
+<body>
+<div class="banco" role="group" aria-label="Strumenti di prova (non fanno parte del player)">
+  <p>Prova isolata del player</p>
+  <span role="group" aria-label="Formato" id="formati"></span>
+  <label>Attesa <select id="attesa"></select></label>
+  <button type="button" id="p-lungo">Paragrafo x3</button>
+  <button type="button" id="p-titolo">Titolo 80 caratteri</button>
+  <button type="button" id="p-senza">Sequenza senza spazi</button>
+</div>
+<div id="cornice"></div>
+<script type="module">
+import { creaDati } from "./dati.js";
+import { creaStato, cambiaDispositivo, impostaAttesa, modificaTesto, ATTESE } from "./stato.js";
+import { montaPlayer } from "./player.js";
+
+const stato = creaStato(creaDati());
+window.__stato = stato; // per le prove da console
+const cornice = document.getElementById("cornice");
+const FORMATI = [["Desktop", "", "desktop"], ["768", "768px", "smartphone"], ["390", "390px", "smartphone"], ["360", "360px", "smartphone"], ["320", "320px", "smartphone"]];
+const formati = document.getElementById("formati");
+const bt = FORMATI.map(([nome, larghezza, disp]) => {
+  const b = Object.assign(document.createElement("button"), { type: "button", textContent: nome });
+  b.addEventListener("click", () => {
+    cornice.style.width = larghezza || "100%";
+    cambiaDispositivo(stato, disp);
+    bt.forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  });
+  formati.append(b);
+  return b;
+});
+bt[0].click();
+
+const sel = document.getElementById("attesa");
+sel.append(...ATTESE.map((v) => Object.assign(document.createElement("option"), { value: v, textContent: v })));
+sel.addEventListener("change", () => impostaAttesa(stato, sel.value));
+
+const lungo = stato.contenuti.pagine.find((p) => p.id === "p4").blocchi.find((b) => b.id === "p4-testo").testo;
+document.getElementById("p-lungo").onclick = () => modificaTesto(stato, "p4-testo", `${lungo} ${lungo} ${lungo}`);
+document.getElementById("p-titolo").onclick = () => modificaTesto(stato, "p4-titolo", "Il primo giorno in sede: accoglienza, documenti, badge, postazione e presentazione al gruppo");
+document.getElementById("p-senza").onclick = () => modificaTesto(stato, "p4-testo", "A".repeat(120) + "-" + "supercalifragilistichespiralidoso".repeat(3));
+
+montaPlayer(cornice, stato, { onEsci: () => alert("Esci: nella demo qui si torna all'editor.") });
+</script>
+</body>
+</html>
