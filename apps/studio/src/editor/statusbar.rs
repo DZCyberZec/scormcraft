@@ -35,7 +35,6 @@ pub fn StatusBar(on_issues: EventHandler<()>) -> Element {
                 span { class: "statusbar-error", title: "{e}", {tr("Couldn't apply that change")} }
             }
             span { class: "studio-spacer" }
-            super::interface::InterfaceSwitch {}
             button { r#type: "button", class: if (ui.notes)() { "statusbar-toggle on" } else { "statusbar-toggle" }, "aria-pressed": if (ui.notes)() { "true" } else { "false" }, onclick: move |_| ui.notes.toggle(),
                 Icon { name: "notes" } span { {tr("Notes")} }
             }
@@ -50,6 +49,8 @@ pub fn StatusBar(on_issues: EventHandler<()>) -> Element {
                     Icon { name: "timeline" } span { {tr("Timeline")} }
                 }
             }
+            // After the Advanced-only toggles, so it stays put when they come and go.
+            super::interface::InterfaceSwitch {}
             button { r#type: "button", class: if (ui.format_pane)() { "statusbar-toggle on" } else { "statusbar-toggle" }, "aria-pressed": if (ui.format_pane)() { "true" } else { "false" }, onclick: move |_| ui.format_pane.toggle(),
                 Icon { name: "format-pane" } span { {tr("Format")} }
             }

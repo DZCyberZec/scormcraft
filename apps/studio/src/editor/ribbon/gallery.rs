@@ -94,7 +94,7 @@ pub fn group_icon(label: &str) -> &'static str {
         "Interactions" => "hotspot",
         "Scenes" => "scene",
         "Layout" => "layout",
-        "Course" | "Course Views" | "Show" | "Window" => "settings",
+        "Course" | "Course settings" | "Course Views" | "Show" | "Window" => "settings",
         "Animation" | "Animations" => "animation",
         "Narration" => "mic",
         "Slide Preview" => "phone",

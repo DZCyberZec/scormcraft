@@ -308,6 +308,7 @@ details.studio-section[open] summary { margin-bottom: 6px; }
 .studio-check { display: flex; gap: 8px; align-items: center; cursor: pointer; }
 .studio-choices { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
 .studio-choices li { display: flex; gap: 6px; align-items: center; }
+.studio-choice-correct { display: flex; flex-direction: column; align-items: center; gap: 1px; font-size: 11px; color: var(--muted); }
 .studio-choices input[type=text] { flex: 1; min-width: 0; height: 30px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--r); }
 .studio-choices button { appearance: none; border: 0; background: none; border-radius: var(--r-sm); cursor: pointer; color: var(--muted); }
 .studio-choices button:hover { background: var(--hover); }
@@ -362,7 +363,7 @@ details.studio-section[open] summary { margin-bottom: 6px; }
 .backstage-formats label { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: var(--r-lg); box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; }
 .backstage-formats label:has(input:checked) { box-shadow: inset 0 0 0 2px var(--accent); background: var(--accent-soft); }
 .backstage-formats label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-.backstage-formats input { margin-top: 3px; accent-color: var(--accent); }
+.backstage-formats input { flex-shrink: 0; margin-top: 3px; accent-color: var(--accent); }
 .backstage-formats small { display: block; color: var(--muted); }
 .player-intro { margin: -8px 0 16px; }
 .player-page { display: grid; grid-template-columns: minmax(300px, 440px) minmax(0, 1fr); gap: 24px; align-items: start; }
@@ -979,6 +980,8 @@ body.studio-popout > div, .popout { height: 100%; display: flex; flex-direction:
 
 /* The phone view: the slide as a phone held upright lays it out. */
 .statusbar-device { display: flex; gap: 2px; padding: 0 6px; border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
+.statusbar-switch .statusbar-toggle { height: 30px; min-width: 88px; justify-content: center; }
+.statusbar-switch .statusbar-percent { min-width: 0; padding-right: 2px; }
 .phone-canvas { flex: 1; min-height: 0; display: flex; gap: 32px; align-items: center; justify-content: center; overflow: auto; background: var(--bg); padding: 24px; }
 .phone-device { flex: none; padding: 14px 12px; border-radius: 44px; background: #1d2433; box-shadow: 0 12px 40px rgba(16,24,40,.18); }
 .phone-screen { position: relative; overflow-y: auto; overflow-x: hidden; border-radius: 30px; background: #fff; cursor: default; }
@@ -1227,6 +1230,10 @@ a.studio-button { text-decoration: none; display: inline-flex; align-items: cent
 .office .ribbon-number input { height: 22px; width: 56px; border-radius: var(--o-r); padding: 0 4px; }
 .office .ribbon-number span:first-child { min-width: 50px; }
 .office .ribbon-check { height: 22px; }
+.office .ribbon-setting { display: flex; align-items: center; gap: 6px; height: 22px; font-size: 12px; }
+.office .ribbon-setting > span { min-width: 78px; }
+.office .ribbon-setting .ribbon-select { width: 150px; }
+.office .ribbon-stack .ribbon-number span:first-child { min-width: 78px; }
 .office .ribbon-gallery.wide { gap: 2px; }
 .office .review-button { height: 22px; padding: 0 6px 0 4px; border: 1px solid transparent; border-radius: var(--o-r); background: none; box-shadow: none; font-weight: 400; margin: 0; }
 .office .review-button .studio-icon { color: var(--accent-text); }

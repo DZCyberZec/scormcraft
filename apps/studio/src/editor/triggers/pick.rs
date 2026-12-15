@@ -170,10 +170,15 @@ pub fn layer_options(l: &Lookup) -> Vec<Opt> {
 
 /// Slides grouped by the scene they are in.
 pub fn slide_options(l: &Lookup) -> Vec<Opt> {
+    let mut n = 0;
     l.course
         .scenes
         .iter()
-        .flat_map(|sc| sc.slides.iter().map(|s| Opt::new(s.id(), s.base.name.clone()).in_group(sc.name.clone())))
+        .flat_map(|sc| sc.slides.iter().map(move |s| (sc, s)))
+        .map(|(sc, s)| {
+            n += 1;
+            Opt::new(s.id(), format!("{n}. {}", s.base.name)).in_group(sc.name.clone())
+        })
         .collect()
 }
 
@@ -219,7 +224,7 @@ mod tests {
         assert!(media_options(&l).is_empty());
         assert_eq!(layer_options(&l)[0].label, "Popup");
         let slides = slide_options(&l);
-        assert_eq!(slides[1].label, "Done");
+        assert_eq!(slides[1].label, "2. Done");
         assert_eq!(slides[1].group.as_deref(), Some("Intro"));
         assert_eq!(variable_options(&l).len(), 2);
     }

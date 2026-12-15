@@ -296,7 +296,7 @@ pub fn LibraryPage() -> Element {
         }
     };
 
-    let import_title = tr("A PowerPoint deck (.pptx), a Storyline file (.story), a SCORM package (.zip) or a SCORMCraft course (.json)");
+    let import_title = tr("PowerPoint (.pptx), Storyline (.story), Articulate Rise or other SCORM packages (.zip), SCORMCraft course (.json)");
     let accept = ".pptx,.story,.zip,.json,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/zip,application/json";
 
     rsx! {
@@ -312,14 +312,14 @@ pub fn LibraryPage() -> Element {
             div { class: "studio-library-head",
                 h1 { {tr("Courses")} }
                 button { r#type: "button", class: "studio-button", onclick: create.clone(), {tr("New course")} }
-                label { class: "studio-button ghost studio-file",
+                label { class: "studio-button ghost studio-file", title: "{import_title}",
                     {tr("Import course")}
                     input { r#type: "file", accept: "{accept}", title: "{import_title}", onchange: import.clone() }
                 }
                 label { class: "studio-sort",
-                    span { {tr("Course language")} }
+                    span { {tr("Language of the course to import")} }
                     select {
-                        "aria-label": tr("Language of the imported course"),
+                        "aria-label": tr("Language of the course to import"),
                         onchange: move |e| import_lang.set(e.value()),
                         option { value: "", selected: import_lang().is_empty(), {tr("Automatic (from the file)")} }
                         for l in crate::i18n::Lang::ALL {

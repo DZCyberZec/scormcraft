@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use dioxus::prelude::*;
 use scormcraft_core::schema::{
-    Course, FeedbackStyle, LocalizedString, PhonePanels, RegionName, SlideTransition, StageSize, SwipeDirection, TransitionType,
+    Course, FeedbackStyle, LocalizedString, PhonePanels, RegionName, SlideCompletionRule, SlideTransition, StageSize, SwipeDirection, TransitionType,
 };
 use scormcraft_core::{Id, LocaleKey};
 use scormcraft_player::{Answer, Effect, Input, Player as Engine, Refusal};
@@ -307,7 +307,11 @@ impl Ctl {
             Effect::AnswerRejected { incomplete, .. } => self.info(rejected_text(incomplete)),
             Effect::Refused { reason: Refusal::VideoGuard } => self.guard_open.set(true),
             Effect::Refused { reason } => {
-                if let Some(text) = refusal_text(reason) {
+                let video = matches!(
+                    self.engine.read().current_slide().base.completion_rule,
+                    Some(SlideCompletionRule::MediaComplete { .. })
+                );
+                if let Some(text) = refusal_text(reason, video) {
                     self.info(text);
                 }
             }
@@ -336,10 +340,10 @@ fn rejected_text(incomplete: bool) -> &'static str {
 
 /// What the learner is told when the engine refuses. The rest (at the start
 /// or end, back not allowed, an unknown trigger target) pass silently.
-fn refusal_text(reason: Refusal) -> Option<&'static str> {
+fn refusal_text(reason: Refusal, video: bool) -> Option<&'static str> {
     Some(match reason {
-        Refusal::SlideIncomplete => tr("Finish this slide to continue."),
-        Refusal::Locked => tr("Navigation is locked for now."),
+        Refusal::SlideIncomplete if video => tr("Watch the video to the end to continue."),
+        Refusal::SlideIncomplete | Refusal::Locked => tr("Finish this slide to continue."),
         Refusal::NotVisited | Refusal::SceneLocked => tr("That part of the course isn't available yet."),
         Refusal::NoAttemptsLeft => tr("No attempts left for this question."),
         _ => return None,

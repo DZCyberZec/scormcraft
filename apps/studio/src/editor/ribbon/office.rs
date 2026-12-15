@@ -80,6 +80,10 @@ pub fn run(cmd: Cmd, mut doc: Doc, mut ui: Ui) {
             let id = doc.slide.peek().clone();
             masters::make_master(doc, &id);
         }
+        Cmd::CourseSettings => {
+            ui.backstage_page.set("settings");
+            ui.backstage.set(true);
+        }
         Cmd::Variables => ui.variables_dialog.set(true),
         Cmd::Voiceover => ui.voiceover.set(true),
         Cmd::InsertText => actions::insert_block(doc, actions::new_text(&locale, "<p>New text</p>", actions::TEXT_FONT_SIZE), actions::TEXT_SIZE),
@@ -518,6 +522,17 @@ fn WidgetView(widget: Widget) -> Element {
             div { class: "ribbon-stack",
                 super::Popover { icon: "grid", title: tr("Guides and grid settings"), label: tr("Grid options"), crate::editor::canvas::GridMenuItems {} }
             }
+        },
+        Widget::CourseSettings => rsx! {
+            div { class: "ribbon-stack",
+                inspector::CourseLanguage { ribbon: true }
+                inspector::NavigationSetting { ribbon: true }
+            }
+            div { class: "ribbon-stack",
+                inspector::VideoGuardSetting { ribbon: true }
+                inspector::PassingScoreSetting { ribbon: true }
+            }
+            div { class: "ribbon-stack", inspector::QuestionsSetting { ribbon: true } }
         },
         Widget::Review => rsx! { div { class: "ribbon-stack", review::ReviewButton {} } },
         Widget::Updates => rsx! { div { class: "ribbon-stack", crate::DesktopUpdatesMenu {} } },

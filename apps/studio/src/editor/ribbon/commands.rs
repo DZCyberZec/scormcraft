@@ -55,6 +55,8 @@ pub enum Cmd {
     MakeMaster,
     Variables,
     Voiceover,
+    /// Course tab > All settings: the full settings page.
+    CourseSettings,
     // Insert
     InsertText,
     InsertShape(ShapeKind),
@@ -122,6 +124,7 @@ impl Cmd {
             Cmd::MakeMaster,
             Cmd::Variables,
             Cmd::Voiceover,
+            Cmd::CourseSettings,
             Cmd::InsertText,
             Cmd::InsertButton,
             Cmd::InsertHotspot,
@@ -271,6 +274,8 @@ pub enum Widget {
     Review,
     /// Check for updates (the Mac app only).
     Updates,
+    /// Language, navigation, video guard, questions and passing score as boxes.
+    CourseSettings,
 }
 
 /// One control in a group.
@@ -313,6 +318,7 @@ pub enum TabId {
     Transitions,
     Animations,
     View,
+    Course,
     Help,
 }
 
@@ -482,6 +488,14 @@ const VIEW: &[Group] = &[
     Group { name: mark("Window"), items: &[Big(btn(Appearance, mark("Appearance"), mark("Appearance: skins change colours, corners, font and where the toolbar lives"), "settings"))] },
 ];
 
+const COURSE: &[Group] = &[Group {
+    name: mark("Course settings"),
+    items: &[
+        Widget(self::Widget::CourseSettings),
+        Big(btn(Cmd::CourseSettings, mark("All Settings"), mark("All settings: title and every course setting, with help"), "settings")),
+    ],
+}];
+
 const HELP: &[Group] = &[
     Group {
         name: mark("Help"),
@@ -497,7 +511,7 @@ const HELP: &[Group] = &[
 
 /// Every tab, in the order the strip shows them. Format only appears while
 /// something is selected.
-pub const TABS: [Tab; 9] = [
+pub const TABS: [Tab; 10] = [
     Tab { id: TabId::Home, label: mark("Home"), content: Content::Groups(HOME) },
     Tab { id: TabId::Insert, label: mark("Insert"), content: Content::Groups(INSERT) },
     Tab { id: TabId::Slides, label: mark("Slides"), content: Content::Groups(SLIDES) },
@@ -506,6 +520,7 @@ pub const TABS: [Tab; 9] = [
     Tab { id: TabId::Transitions, label: mark("Transitions"), content: Content::Transitions },
     Tab { id: TabId::Animations, label: mark("Animations"), content: Content::Groups(ANIMATIONS) },
     Tab { id: TabId::View, label: mark("View"), content: Content::Groups(VIEW) },
+    Tab { id: TabId::Course, label: mark("Course"), content: Content::Groups(COURSE) },
     Tab { id: TabId::Help, label: mark("Help"), content: Content::Groups(HELP) },
 ];
 
@@ -732,6 +747,16 @@ mod tests {
         // Simple hides View, so a chosen View falls back to Home.
         assert_eq!(effective_tab(TabId::View, false, true), TabId::Home);
         assert!(visible_tabs(true, true).contains(&TabId::Format));
+    }
+
+    #[test]
+    fn course_tab_is_in_both_interfaces_before_help() {
+        for simple in [true, false] {
+            let tabs = visible_tabs(false, simple);
+            assert_eq!(tabs[tabs.len() - 2..], [TabId::Course, TabId::Help], "simple={simple}");
+            assert_eq!(effective_tab(TabId::Course, false, simple), TabId::Course);
+        }
+        assert_eq!(visible_tabs(false, true), [TabId::Home, TabId::Insert, TabId::Slides, TabId::Course, TabId::Help]);
     }
 
     #[test]

@@ -93,7 +93,7 @@ fn QuestionPanel(slide: Slide, question_kind: QuestionKind, prompt: String, poin
         _ => None,
     };
     let others: Vec<(Id, String)> =
-        doc.course.read().slides().filter(|s| s.id() != slide.id()).map(|s| (s.id().clone(), s.base.name.clone())).collect();
+        doc.course.read().slides().enumerate().filter(|(_, s)| s.id() != slide.id()).map(|(i, s)| (s.id().clone(), format!("{}. {}", i + 1, s.base.name))).collect();
     rsx! {
         section { class: "studio-section",
             h3 { {tr("Question")} }
@@ -117,7 +117,7 @@ fn QuestionPanel(slide: Slide, question_kind: QuestionKind, prompt: String, poin
                     onchange: question_setter(doc, &slide, "question.remediation", |q, e: FormEvent| {
                         q.base.remediation = Id::try_from(e.value()).ok().map(|slide_id| Remediation { slide_id });
                     }),
-                    option { value: "", selected: remediation.is_none(), {tr("None")} }
+                    option { value: "", selected: remediation.is_none(), {tr("No slide")} }
                     for (id, name) in others {
                         option { key: "{id}", value: "{id}", selected: remediation.as_ref() == Some(&id), "{name}" }
                     }
@@ -177,11 +177,13 @@ fn ChoicesEditor(slide: Slide, choices: Vec<AnswerChoice>, allow_multiple: bool,
         ol { class: "studio-choices",
             for (i, c) in choices.iter().enumerate() {
                 li { key: "{c.id}",
-                    input {
-                        r#type: "checkbox",
-                        "aria-label": tr("Correct"),
-                        checked: c.correct,
-                        onchange: question_setter(doc, &slide, "question.choices.correct", move |q, e: FormEvent| if let Some(cs) = choices_of(q) { cs[i].correct = e.checked() }),
+                    label { class: "studio-choice-correct",
+                        input {
+                            r#type: "checkbox",
+                            checked: c.correct,
+                            onchange: question_setter(doc, &slide, "question.choices.correct", move |q, e: FormEvent| if let Some(cs) = choices_of(q) { cs[i].correct = e.checked() }),
+                        }
+                        span { {tr("Correct")} }
                     }
                     input {
                         r#type: "text",
@@ -439,34 +441,44 @@ const VIDEO_GUARDS: [(VideoGuard, &str, &str); 3] = [
 /// Passing score bound, as `scormcraft-core` validates it.
 const MAX_PASSING_SCORE: f64 = 100.0;
 
-/// Course settings, collapsed under the slide's properties.
+/// Where the Course settings help lives, once, for the panel and the ribbon.
+const NAVIGATION_HELP: &str = mark("How learners move through the course: anywhere they like, one slide after another, or only back to slides they have already seen.");
+const VIDEO_GUARD_HELP: &str = mark("The learner cannot go on until the whole video length has passed, even when speeding the video up to 2x.");
+const LINEAR_HELP: &str = mark("Linear: learners cannot skip ahead until they finish the slide (videos included).");
+const VIDEO_GUARD_MOBILE_HELP: &str = mark("On a computer the video can be skipped; on phones and tablets it cannot.");
+const PASSING_HELP: &str = mark("The score a learner needs to pass the course, as a percentage.");
+const QUESTIONS_HELP: &str = mark("Graded questions count toward the score the LMS gets; a knowledge check is practice and never fails the course");
+
+/// The class of a setting's label: the panel's wide field, or a one-line box
+/// in the ribbon's Course tab.
+fn setting_class(ribbon: Option<bool>) -> &'static str {
+    if ribbon == Some(true) { "ribbon-setting" } else { "studio-field wide" }
+}
+
+/// The class of a setting's select: only the ribbon sizes it.
+fn select_class(ribbon: Option<bool>) -> &'static str {
+    if ribbon == Some(true) { "ribbon-select" } else { "" }
+}
+
+/// Course settings, open under the slide's properties: with a video on the
+/// slide, the guard is the setting people come looking for.
 #[component]
 pub(super) fn CoursePanel() -> Element {
     rsx! {
-        details { class: "studio-section",
+        details { class: "studio-section", open: true,
             summary { {tr("Course settings")} }
             CourseSettings {}
         }
     }
 }
 
-/// The course's title, navigation mode and passing score.
+/// The course's title and every setting of the Course tab, in the panel.
 #[component]
 pub(crate) fn CourseSettings() -> Element {
     let doc = use_context::<Doc>();
-    let (meta, navigation, scoring) = {
-        let course = doc.course.read();
-        (course.metadata.clone(), course.navigation.clone(), course.scoring.clone())
-    };
+    let meta = doc.course.read().metadata.clone();
     let locale = meta.language.to_string();
     let title = meta.title.get(&locale).unwrap_or_default().to_owned();
-    let done = move |_| doc.seal();
-    let mode = navigation.mode;
-    let guard = navigation.video_guard;
-    let navigation_guard = navigation.clone();
-    let passing = scoring.passing_score;
-    let graded = scoring.mode == ScoringMode::Graded;
-    let scoring_mode = scoring.clone();
     rsx! {
         div { class: "studio-section",
             TextField {
@@ -477,62 +489,111 @@ pub(crate) fn CourseSettings() -> Element {
                     set_text(&mut m.title, &locale, v);
                     doc.edit(Op::SetMetadata { metadata: m }, Some("course:metadata.title"));
                 },
-                on_done: done,
+                on_done: move |_| doc.seal(),
             }
             CourseLanguage {}
-            label { class: "studio-field wide",
-                span { {tr("Navigation")} }
-                select {
-                    onchange: move |e: FormEvent| {
-                        let mut n = navigation.clone();
-                        n.mode = NAVIGATION_MODES.iter().find(|m| m.1 == e.value()).map_or(NavigationMode::Linear, |m| m.0);
-                        doc.edit(Op::SetNavigation { navigation: n }, None);
-                    },
-                    for (m, v, l) in NAVIGATION_MODES {
-                        option { key: "{v}", value: v, selected: mode == m, {tr(l)} }
-                    }
-                }
-            }
-            label { class: "studio-field wide",
-                span { {tr("Video guard")} }
-                select {
-                    "aria-describedby": "studio-video-guard-help",
-                    onchange: move |e: FormEvent| {
-                        let mut n = navigation_guard.clone();
-                        n.video_guard = VIDEO_GUARDS.iter().find(|g| g.1 == e.value()).map_or(VideoGuard::Off, |g| g.0);
-                        doc.edit(Op::SetNavigation { navigation: n }, None);
-                    },
-                    for (g, v, l) in VIDEO_GUARDS {
-                        option { key: "{v}", value: v, selected: guard == g, {tr(l)} }
-                    }
-                }
-            }
-            p { id: "studio-video-guard-help", class: "studio-muted", {tr("The learner cannot go on until the whole video length has passed, even when speeding the video up to 2x.")} }
-            label { class: "studio-field wide",
-                span { {tr("Questions are")} }
-                select {
-                    title: tr("Graded questions count toward the score the LMS gets; a knowledge check is practice and never fails the course"),
-                    onchange: {
-                        move |e: FormEvent| {
-                            let mut s = scoring_mode.clone();
-                            s.mode = if e.value() == "check" { ScoringMode::KnowledgeCheck } else { ScoringMode::Graded };
-                            doc.edit(Op::SetScoring { scoring: s }, None);
-                        }
-                    },
-                    option { value: "graded", selected: graded, {tr("Graded (reported to the LMS)")} }
-                    option { value: "check", selected: !graded, {tr("Knowledge check (practice)")} }
-                }
-            }
-            NumberField {
-                label: tr("Passing score %"),
-                value: passing,
-                on_change: move |v: f64| {
-                    let mut s = scoring.clone();
-                    s.passing_score = v.clamp(0.0, MAX_PASSING_SCORE);
-                    doc.edit(Op::SetScoring { scoring: s }, Some("course:scoring.passingScore"));
+            NavigationSetting {}
+            VideoGuardSetting {}
+            QuestionsSetting {}
+            PassingScoreSetting {}
+        }
+    }
+}
+
+/// Free, linear or locked. `ribbon` draws it as a one-line box.
+#[component]
+pub(crate) fn NavigationSetting(ribbon: Option<bool>) -> Element {
+    let doc = use_context::<Doc>();
+    let mode = doc.course.read().navigation.mode;
+    rsx! {
+        label { class: setting_class(ribbon), title: tr(NAVIGATION_HELP),
+            span { {tr("Navigation")} }
+            select {
+                class: select_class(ribbon),
+                onchange: move |e: FormEvent| {
+                    let mut n = doc.course.peek().navigation.clone();
+                    n.mode = NAVIGATION_MODES.iter().find(|m| m.1 == e.value()).map_or(NavigationMode::Linear, |m| m.0);
+                    doc.edit(Op::SetNavigation { navigation: n }, None);
                 },
-                on_done: done,
+                for (m, v, l) in NAVIGATION_MODES {
+                    option { key: "{v}", value: v, selected: mode == m, {tr(l)} }
+                }
             }
+        }
+        if ribbon != Some(true) && mode == NavigationMode::Linear {
+            p { class: "studio-muted", {tr(LINEAR_HELP)} }
+        }
+    }
+}
+
+/// The video guard. In the panel its help is written out under the box; in
+/// the ribbon it is the tooltip.
+#[component]
+pub(crate) fn VideoGuardSetting(ribbon: Option<bool>) -> Element {
+    let doc = use_context::<Doc>();
+    let guard = doc.course.read().navigation.video_guard;
+    rsx! {
+        label { class: setting_class(ribbon), title: if guard == VideoGuard::Mobile { format!("{} {}", tr(VIDEO_GUARD_HELP), tr(VIDEO_GUARD_MOBILE_HELP)) } else { tr(VIDEO_GUARD_HELP).to_owned() },
+            span { {tr("Video guard")} }
+            select {
+                class: select_class(ribbon),
+                "aria-describedby": (ribbon != Some(true)).then_some("studio-video-guard-help"),
+                onchange: move |e: FormEvent| {
+                    let mut n = doc.course.peek().navigation.clone();
+                    n.video_guard = VIDEO_GUARDS.iter().find(|g| g.1 == e.value()).map_or(VideoGuard::Off, |g| g.0);
+                    doc.edit(Op::SetNavigation { navigation: n }, None);
+                },
+                for (g, v, l) in VIDEO_GUARDS {
+                    option { key: "{v}", value: v, selected: guard == g, {tr(l)} }
+                }
+            }
+        }
+        if ribbon != Some(true) {
+            p { id: "studio-video-guard-help", class: "studio-muted", {tr(VIDEO_GUARD_HELP)} }
+            if guard == VideoGuard::Mobile {
+                p { class: "studio-muted", {tr(VIDEO_GUARD_MOBILE_HELP)} }
+            }
+        }
+    }
+}
+
+/// Whether the questions count toward the LMS score.
+#[component]
+pub(crate) fn QuestionsSetting(ribbon: Option<bool>) -> Element {
+    let doc = use_context::<Doc>();
+    let graded = doc.course.read().scoring.mode == ScoringMode::Graded;
+    rsx! {
+        label { class: setting_class(ribbon), title: tr(QUESTIONS_HELP),
+            span { {tr("Questions are")} }
+            select {
+                class: select_class(ribbon),
+                onchange: move |e: FormEvent| {
+                    let mut s = doc.course.peek().scoring.clone();
+                    s.mode = if e.value() == "check" { ScoringMode::KnowledgeCheck } else { ScoringMode::Graded };
+                    doc.edit(Op::SetScoring { scoring: s }, None);
+                },
+                option { value: "graded", selected: graded, {tr("Graded (reported to the LMS)")} }
+                option { value: "check", selected: !graded, {tr("Knowledge check (practice)")} }
+            }
+        }
+    }
+}
+
+/// The passing score, in percent.
+#[component]
+pub(crate) fn PassingScoreSetting(ribbon: Option<bool>) -> Element {
+    let doc = use_context::<Doc>();
+    let passing = doc.course.read().scoring.passing_score;
+    let on_change = move |v: f64| {
+        let mut s = doc.course.peek().scoring.clone();
+        s.passing_score = v.clamp(0.0, MAX_PASSING_SCORE);
+        doc.edit(Op::SetScoring { scoring: s }, Some("course:scoring.passingScore"));
+    };
+    rsx! {
+        if ribbon == Some(true) {
+            div { title: tr(PASSING_HELP), crate::editor::ribbon::NumberBox { label: tr("Passing score %"), value: passing, on_change } }
+        } else {
+            div { title: tr(PASSING_HELP), NumberField { label: tr("Passing score %"), value: passing, on_change, on_done: move |_| doc.seal() } }
         }
     }
 }
@@ -542,7 +603,7 @@ pub(crate) fn CourseSettings() -> Element {
 /// Changing it moves the course's text to the new language, in one undoable
 /// step; nothing is translated.
 #[component]
-fn CourseLanguage() -> Element {
+pub(crate) fn CourseLanguage(ribbon: Option<bool>) -> Element {
     use crate::i18n::Lang;
     let doc = use_context::<Doc>();
     let current = doc.course.read().metadata.language.to_string();
@@ -550,9 +611,10 @@ fn CourseLanguage() -> Element {
     // A language the player has no words for yet still shows, as itself.
     let other = Lang::nearest(&current).is_none();
     rsx! {
-        label { class: "studio-field wide",
+        label { class: setting_class(ribbon),
             span { {tr("Language")} }
             select {
+                class: select_class(ribbon),
                 title: tr("The language learners use. The player's buttons and messages follow it; your own text isn't translated."),
                 onchange: move |e: FormEvent| {
                     let Some(l) = Lang::from_tag(&e.value()) else { return };

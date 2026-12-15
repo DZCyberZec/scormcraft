@@ -3,8 +3,8 @@
 
 use dioxus::prelude::*;
 use scormcraft_core::schema::{
-    Block, BlockKind, BlockLocalizedString, ButtonAction, ButtonActionType, FontWeight, ShapeKind, TextAlign,
-    TextStyle,
+    Block, BlockKind, BlockLocalizedString, ButtonAction, ButtonActionType, FontWeight, ShapeKind, Slide, TextAlign,
+    TextStyle, TriggerAction, TriggerEvent,
 };
 use scormcraft_core::{Color, Id, MediaSrc};
 use scormcraft_edit::{find_block, locate, Op};
@@ -76,6 +76,12 @@ pub(super) fn BlockPanel(block: Block) -> Element {
     let simple = crate::editor::interface::simple();
     rsx! {
         h2 { class: "studio-panel-title", {type_label(block.kind.type_name())} }
+        if simple && matches!(block.kind, BlockKind::Text { .. }) {
+            p { class: "studio-muted", {tr("Double-click the text to edit it.")} }
+        }
+        if let Some((id, _)) = simple.then(|| doc.current_slide().and_then(|s| linked_layer(&s, &block))).flatten() {
+            button { r#type: "button", class: "studio-button", onclick: move |_| doc.edit_layer(Some(id.clone())), {tr("Edit this tab's content")} }
+        }
         ArrangeSection { block: block.clone() }
         if !simple {
             super::flow::LayoutSection { block: block.clone() }
@@ -88,6 +94,17 @@ pub(super) fn BlockPanel(block: Block) -> Element {
             super::states::StatesSection { block: block.clone() }
         }
     }
+}
+
+/// The layer a click on `block` shows (a Rise tab or card button), if any.
+fn linked_layer(slide: &Slide, block: &Block) -> Option<(Id, String)> {
+    let clicked = |t: &&scormcraft_core::schema::Trigger| matches!(&t.event, TriggerEvent::Click { target_id } if target_id == block.id());
+    slide.base.triggers.iter().filter(clicked).flat_map(|t| &t.actions).find_map(|a| match a {
+        TriggerAction::ShowLayer { layer_id } | TriggerAction::ToggleLayer { layer_id } => {
+            slide.base.layers.iter().find(|l| &l.id == layer_id).map(|l| (l.id.clone(), l.name.clone()))
+        }
+        _ => None,
+    })
 }
 
 #[component]
@@ -107,10 +124,12 @@ fn ArrangeSection(block: Block) -> Element {
                     on_change: setter(doc, &block, "size.width", |x, v: f64| x.base.size.width = v.max(1.0)) }
                 NumberField { label: tr("Height"), value: b.size.height, on_done: done,
                     on_change: setter(doc, &block, "size.height", |x, v: f64| x.base.size.height = v.max(1.0)) }
-                NumberField { label: tr("Rotation"), value: b.rotation, on_done: done,
-                    on_change: setter(doc, &block, "rotation", |x, v: f64| x.base.rotation = v.rem_euclid(360.0)) }
-                NumberField { label: tr("Opacity %"), value: b.opacity * 100.0, on_done: done,
-                    on_change: setter(doc, &block, "opacity", |x, v: f64| x.base.opacity = (v / 100.0).clamp(0.0, 1.0)) }
+                if !crate::editor::interface::simple() {
+                    NumberField { label: tr("Rotation"), value: b.rotation, on_done: done,
+                        on_change: setter(doc, &block, "rotation", |x, v: f64| x.base.rotation = v.rem_euclid(360.0)) }
+                    NumberField { label: tr("Opacity %"), value: b.opacity * 100.0, on_done: done,
+                        on_change: setter(doc, &block, "opacity", |x, v: f64| x.base.opacity = (v / 100.0).clamp(0.0, 1.0)) }
+                }
             }
             div { class: "studio-row",
                 Check { label: tr("Visible"), value: b.visible, on_change: setter(doc, &block, "visible", |x, v: bool| x.base.visible = v) }
@@ -468,7 +487,7 @@ fn range_section(doc: Doc, block: &Block, min: f64, max: f64, step: f64, variabl
 }
 
 fn button_section(doc: Doc, block: &Block, locale: &str, label: &BlockLocalizedString, action: Option<&ButtonAction>) -> Element {
-    let slides: Vec<(Id, String)> = doc.course.read().slides().map(|s| (s.id().clone(), s.base.name.clone())).collect();
+    let slides: Vec<(Id, String)> = doc.course.read().slides().enumerate().map(|(i, s)| (s.id().clone(), format!("{}. {}", i + 1, s.base.name))).collect();
     let presets = doc.course.read().theme.button_styles.clone();
     let names: Vec<(Id, String)> = presets.iter().map(|p| (p.id.clone(), p.name.clone())).collect();
     let current = match &block.kind {

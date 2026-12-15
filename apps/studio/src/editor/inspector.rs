@@ -22,6 +22,7 @@ use block::BlockPanel;
 use slide::{CoursePanel, SlidePanel};
 pub(crate) use asset_picker::AssetPicker;
 pub(crate) use block::type_label;
+pub(crate) use slide::{CourseLanguage, NavigationSetting, PassingScoreSetting, QuestionsSetting, VideoGuardSetting};
 pub(crate) use slide::CourseSettings;
 
 #[component]

@@ -105,7 +105,7 @@ pub fn pane_visible(_pane: Pane, simple: bool) -> bool {
 }
 
 /// Design, Transitions, Animations and View are hidden in Simple. Home, Insert,
-/// Slides, Format (while something is selected) and Help stay.
+/// Slides, Course, Format (while something is selected) and Help stay.
 pub fn tab_visible(id: TabId, simple: bool) -> bool {
     !(simple && matches!(id, TabId::Design | TabId::Transitions | TabId::Animations | TabId::View))
 }
@@ -179,7 +179,7 @@ pub fn AdvancedNotice() -> Element {
 pub fn InterfaceSwitch() -> Element {
     let on = simple();
     rsx! {
-        span { class: "statusbar-device", role: "group", "aria-label": tr("Interface"),
+        span { class: "statusbar-device statusbar-switch", role: "group", "aria-label": tr("Interface"), title: tr("Simple shows what you need to edit text, check questions, preview and publish. Advanced shows every tool. Nothing is removed: switch any time."),
             span { class: "statusbar-percent", {tr("Interface")} ":" }
             button { r#type: "button", class: if on { "statusbar-toggle on" } else { "statusbar-toggle" }, "aria-pressed": if on { "true" } else { "false" }, onclick: move |_| set(true), {tr("Simple")} }
             button { r#type: "button", class: if on { "statusbar-toggle" } else { "statusbar-toggle on" }, "aria-pressed": if on { "false" } else { "true" }, onclick: move |_| set(false), {tr("Advanced")} }
@@ -208,7 +208,7 @@ pub fn InterfacePicker() -> Element {
 mod tests {
     use super::*;
 
-    const ALL: [TabId; 9] = [TabId::Home, TabId::Insert, TabId::Slides, TabId::Format, TabId::Design, TabId::Transitions, TabId::Animations, TabId::View, TabId::Help];
+    const ALL: [TabId; 10] = [TabId::Home, TabId::Insert, TabId::Slides, TabId::Format, TabId::Design, TabId::Transitions, TabId::Animations, TabId::View, TabId::Course, TabId::Help];
 
     #[test]
     fn advanced_shows_everything() {
@@ -222,7 +222,7 @@ mod tests {
     #[test]
     fn simple_keeps_what_editing_publishing_and_help_need() {
         let shown: Vec<_> = ALL.iter().copied().filter(|&t| tab_visible(t, true)).collect();
-        assert_eq!(shown, [TabId::Home, TabId::Insert, TabId::Slides, TabId::Format, TabId::Help]);
+        assert_eq!(shown, [TabId::Home, TabId::Insert, TabId::Slides, TabId::Format, TabId::Course, TabId::Help]);
         // Preview, Present and Export live in Home > Publish, which stays.
         assert!(group_visible(TabId::Home, "Publish", true) && group_visible(TabId::Home, "Font", true));
         assert!(!group_visible(TabId::Home, "Drawing", true) && !group_visible(TabId::Slides, "Course", true));
