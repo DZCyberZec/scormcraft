@@ -13,7 +13,7 @@ use scormcraft_core::{Id, MediaSrc};
 use super::kinds::{operators_for, ActionKind, ACTION_GROUPS};
 use super::lookup::Lookup;
 use super::pick::{
-    block_options, coerce, id_value, layer_options, media_options, parse_id, path_options, scene_options, slide_options, variable_options,
+    block_options, coerce, id_value, layer_options, media_options, parse_id, path_options, scene_options, settable_variable_options, slide_options,
     Opt, Select, ValueField,
 };
 use crate::editor::inspector::AssetPicker;
@@ -193,7 +193,8 @@ fn operator_key(op: SetOperator) -> &'static str {
 fn variable_fields(variable_id: &Id, value: &ScalarValue, operator: SetOperator, l: &Lookup, set: Callback<TriggerAction>) -> Element {
     let variables = l.course.variables.clone();
     let kind = l.variable(variable_id).map(|v| v.kind);
-    let options = variable_options(l);
+    // The quiz score is the course's to set.
+    let options = settable_variable_options(l);
     let (current_value, current_op) = (value.clone(), operator);
     let ops: Vec<Opt> = kind.map(|k| operators_for(k).iter().map(|o| Opt::new(operator_key(*o), operator_label(*o, k))).collect()).unwrap_or_default();
     rsx! {

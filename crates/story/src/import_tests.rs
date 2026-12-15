@@ -1266,3 +1266,32 @@ fn two_library_items_of_one_size_take_two_different_files() {
     };
     assert_ne!(src("Q1"), src("Q2"));
 }
+
+#[test]
+fn triggers_on_the_quiz_score_come_over_with_only_the_variables_they_test() {
+    let own = r#"<var g="v-pct" name="Quiz1.ScorePercent" dataType="num" val="0" type="prop" propPath="_player.x.$PercentScore"/>
+        <var g="v-pass" name="Quiz1.PassPercent" dataType="num" val="0" type="prop" propPath="_player.x.$PassPercent"/>
+        <var g="v-pts" name="Quiz1.ScorePoints" dataType="num" val="0" type="prop" propPath="_player.x.$Score"/></varLst>"#;
+    let trigger = |data: &str| format!(r#"<trigLst><trig>{data}<condLst><trigCond op="gte" dataType="var" varG="v-pct" varG2="v-pass"/></condLst></trig></trigLst>"#);
+    let got = with_files(|f| {
+        replace(f, "story/story.xml", "</varLst>", own);
+        let go = r#"<data enabled="true" event="OnStart" action="jumpToSlide" actSubType="next"><slide/></data>"#;
+        replace(f, "story/slides/slide2.xml", "<trigLst></trigLst>", &trigger(go));
+    })
+    .unwrap();
+    let scores: Vec<_> = got.course.variables.iter().filter(|v| v.system).collect();
+    assert_eq!(scores.iter().map(|v| v.name.as_str()).collect::<Vec<_>>(), ["Quiz1.ScorePercent", "Quiz1.PassPercent"]);
+    assert!(scores.iter().all(|v| v.score().is_some()));
+    let c = &slide(&got.course, "Second").base.triggers[0].conditions[0];
+    assert_eq!((&c.variable_id, c.compare_variable_id.as_ref()), (&scores[0].id, Some(&scores[1].id)));
+
+    // A trigger that tries to set the score is still left out, and says so.
+    let got = with_files(|f| {
+        replace(f, "story/story.xml", "</varLst>", own);
+        let set = r#"<trigLst><trig><data enabled="true" event="OnStart" action="adjustVar" actSubType="next"><other varG="v-pct" op="ass" dblVal="100" useVar="false"/></data></trig></trigLst>"#;
+        replace(f, "story/slides/slide2.xml", "<trigLst></trigLst>", set);
+    })
+    .unwrap();
+    assert!(got.course.variables.iter().all(|v| !v.system));
+    assert!(has_note(&got, "changes to Storyline's own variables"));
+}

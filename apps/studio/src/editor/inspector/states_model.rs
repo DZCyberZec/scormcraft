@@ -5,7 +5,7 @@
 //! doesn't validate with a trigger naming a state its block lacks.
 
 use scormcraft_core::schema::{
-    Block, BlockKind, ObjectState, Slide, TriggerAction, BUILTIN_STATES,
+    Block, BlockKind, ObjectState, Slide, Trigger, TriggerAction, TriggerEvent, BUILTIN_STATES,
 };
 use serde_json::{json, Value};
 
@@ -247,17 +247,34 @@ fn targets(a: &TriggerAction, block: &scormcraft_core::Id, state: &str) -> bool 
     matches!(a, TriggerAction::SetState { target_id, state: s } if target_id == block && s == state)
 }
 
+/// Whether `t` runs when `block` changes to `state`, or only while it is in it.
+fn tests(t: &Trigger, block: &scormcraft_core::Id, state: &str) -> bool {
+    matches!(&t.event, TriggerEvent::StateChange { target_id, state: Some(s) } if target_id == block && s == state)
+        || t.state_conditions.iter().any(|c| &c.target_id == block && c.state == state)
+}
+
 /// The slide with its "change state" actions for `block`'s `old` state
 /// pointed at `new`, or dropped when `new` is `None`; a trigger left with
-/// no action goes too. `None` when nothing referred to it.
+/// no action goes too. Events and conditions on the state follow a rename;
+/// on a removal they stay, and the Triggers pane says the state is missing
+/// (dropping the condition would make the trigger always run). `None` when
+/// nothing referred to it.
 pub fn retarget_triggers(slide: &Slide, block: &scormcraft_core::Id, old: &str, new: Option<&str>) -> Option<Slide> {
-    if trigger_uses(slide, block, old) == 0 {
+    if trigger_uses(slide, block, old) == 0 && !slide.base.triggers.iter().any(|t| tests(t, block, old)) {
         return None;
     }
     let mut s = slide.clone();
     s.base.triggers.retain_mut(|t| {
         match new {
             Some(n) => {
+                if let TriggerEvent::StateChange { target_id, state: Some(state) } = &mut t.event {
+                    if target_id == block && state == old {
+                        *state = n.to_owned();
+                    }
+                }
+                for c in t.state_conditions.iter_mut().filter(|c| &c.target_id == block && c.state == old) {
+                    c.state = n.to_owned();
+                }
                 for a in &mut t.actions {
                     if let TriggerAction::SetState { target_id, state } = a {
                         if target_id == block && state == old {
@@ -409,5 +426,23 @@ mod tests {
         set_override(&mut slide.base.blocks[0], "glow", "fill", Some(json!("#ff0000")));
         slide.base.triggers = vec![set_state_trigger(100, 4, "glow", false)];
         c.check().expect("valid");
+    }
+
+    #[test]
+    fn conditions_and_events_follow_a_renamed_state_and_survive_a_removed_one() {
+        use scormcraft_core::schema::StateCondition;
+        let c = course();
+        let mut slide = c.find_slide(&id(3)).unwrap().clone();
+        let mut t = set_state_trigger(100, 8, "glow", false);
+        t.event = TriggerEvent::StateChange { target_id: id(4), state: Some("glow".into()) };
+        t.state_conditions = vec![StateCondition { target_id: id(4), state: "glow".into(), negate: false }];
+        slide.base.triggers = vec![t.clone()];
+        assert_eq!(trigger_uses(&slide, &id(4), "glow"), 0, "nothing a removal would take away");
+        let renamed = &retarget_triggers(&slide, &id(4), "glow", Some("shine")).unwrap().base.triggers[0];
+        assert_eq!(renamed.event, TriggerEvent::StateChange { target_id: id(4), state: Some("shine".into()) });
+        assert_eq!(renamed.state_conditions[0].state, "shine");
+        assert_eq!(renamed.actions, t.actions, "another object's state of the same name is left alone");
+        // Dropping the condition would make it always run; it stays, flagged as missing.
+        assert_eq!(retarget_triggers(&slide, &id(4), "glow", None).unwrap().base.triggers, vec![t]);
     }
 }

@@ -4,7 +4,7 @@
 //! cleaned up or the course would no longer validate.
 
 use scormcraft_core::schema::{
-    Block, BlockKind, Course, Slide, SlideCompletionRule, Trigger, TriggerAction, TriggerEvent, Variable, VariableType,
+    Block, BlockKind, Course, ScoreVariable, Slide, SlideCompletionRule, Trigger, TriggerAction, TriggerEvent, Variable, VariableType,
 };
 use scormcraft_core::Id;
 use scormcraft_edit::Op;
@@ -59,6 +59,22 @@ pub fn new_variable(variables: &[Variable], kind: VariableType) -> Variable {
         scope: Default::default(),
         system: false,
     }
+}
+
+/// The quiz score variables the course doesn't have yet, ready to add.
+pub fn missing_score_variables(variables: &[Variable]) -> Vec<Variable> {
+    ScoreVariable::ALL
+        .into_iter()
+        .filter(|s| !variables.iter().any(|v| v.score() == Some(*s)))
+        .map(|s| Variable {
+            id: Id::new(),
+            name: format!("Quiz.{}", s.suffix()),
+            kind: VariableType::Number,
+            default_value: default_for(VariableType::Number),
+            scope: Default::default(),
+            system: true,
+        })
+        .collect()
 }
 
 pub fn default_for(kind: VariableType) -> scormcraft_core::schema::ScalarValue {

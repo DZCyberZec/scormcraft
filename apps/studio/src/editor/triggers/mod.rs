@@ -29,7 +29,7 @@ use scormcraft_core::Id;
 
 pub use pane::TriggersPane;
 pub use pick::{Opt, Select, ValueField};
-pub use refs::{check_name, default_for, delete_ops, new_variable, places_of, usage_of, Usage};
+pub use refs::{check_name, default_for, delete_ops, missing_score_variables, new_variable, places_of, usage_of, Usage};
 pub use model::type_name;
 
 use super::ui::Ui;

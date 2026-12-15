@@ -118,7 +118,8 @@ pub fn build(mut package: Package) -> Result<Imported, ImportError> {
         assets: Default::default(),
         notes: Notes::default(),
         locale: locale.clone(),
-        vars: story.vars.iter().map(|v| (v.guid.clone(), (Id::with_prefix("var"), v.kind))).collect(),
+        vars: story.vars.iter().filter(|v| !v.score).map(|v| (v.guid.clone(), (Id::with_prefix("var"), v.kind))).collect(),
+        score_vars: story.vars.iter().filter(|v| v.score).map(|v| (v.guid.clone(), Id::with_prefix("var"))).collect(),
         slides: slide_ids,
         backgrounds: layout_backgrounds(pkg, &schemes, &layouts),
         pass_score: story.pass_score,
@@ -181,7 +182,18 @@ pub fn build(mut package: Package) -> Result<Imported, ImportError> {
     }
 
     general_notes(&mut sh, &story, pkg, &texts, &scenes);
-    let variables = story.vars.iter().filter_map(|v| variable(&sh, v)).collect::<Vec<_>>();
+    let mut variables = story.vars.iter().filter_map(|v| variable(&sh, v)).collect::<Vec<_>>();
+    // Every quiz course has the score variables; keep the ones a trigger tests.
+    let tested = tested_variables(&scenes);
+    let mut quizzes = std::collections::BTreeSet::new();
+    for v in story.vars.iter().filter(|v| v.score) {
+        let Some(id) = sh.score_vars.get(&v.guid).filter(|id| tested.contains(id)) else { continue };
+        quizzes.insert(v.name.rsplit_once('.').map_or("", |(quiz, _)| quiz));
+        variables.push(Variable { id: id.clone(), name: v.name.clone(), kind: VariableType::Number, default_value: ScalarValue::Number(0.0), scope: VariableScope::Course, system: true });
+    }
+    if quizzes.len() > 1 {
+        sh.notes.add("Triggers test the score of more than one quiz. SCORMCraft keeps one score for the whole course, so they all read that one: check them.".to_owned());
+    }
     let player = player_config(&mut sh, pkg);
     let props = core_properties(pkg);
 
@@ -238,6 +250,21 @@ pub fn build(mut package: Package) -> Result<Imported, ImportError> {
             Err(ImportError::Invalid { error, notes })
         }
     }
+}
+
+/// The variables a trigger tests or listens to.
+fn tested_variables(scenes: &[Scene]) -> std::collections::HashSet<&Id> {
+    let mut out = std::collections::HashSet::new();
+    for t in scenes.iter().flat_map(|s| &s.slides).flat_map(|s| &s.base.triggers) {
+        if let scormcraft_core::schema::TriggerEvent::VariableChange { variable_id } = &t.event {
+            out.insert(variable_id);
+        }
+        for c in &t.conditions {
+            out.insert(&c.variable_id);
+            out.extend(&c.compare_variable_id);
+        }
+    }
+    out
 }
 
 fn variable(sh: &Shared, v: &crate::story::StoryVar) -> Option<Variable> {

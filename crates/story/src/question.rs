@@ -195,6 +195,7 @@ mod tests {
             notes: Notes::default(),
             locale: scormcraft_core::LocaleKey::try_from("en").unwrap(),
             vars: HashMap::new(),
+            score_vars: HashMap::new(),
             slides: HashMap::new(),
             backgrounds: HashMap::new(),
             pass_score: None,
