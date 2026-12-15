@@ -57,6 +57,13 @@ pub fn import(bytes: &[u8]) -> Result<Imported, ImportError> {
 /// by the caller. A server passes a small multiple of its upload limit; the
 /// desktop app keeps the large default.
 pub fn import_limited(bytes: &[u8], max_expanded: u64) -> Result<Imported, ImportError> {
+    import_with_language(bytes, max_expanded, None, None)
+}
+
+/// Like [`import_limited`], building with a language chosen by the caller so
+/// the labels the importer generates are in it. `language` always applies;
+/// `default_language` only when the package declares none (or `en`).
+pub fn import_with_language(bytes: &[u8], max_expanded: u64, language: Option<&str>, default_language: Option<&str>) -> Result<Imported, ImportError> {
     if bytes.len() > MAX_INPUT_BYTES {
         return Err(ImportError::TooLarge);
     }
@@ -71,7 +78,14 @@ pub fn import_limited(bytes: &[u8], max_expanded: u64) -> Result<Imported, Impor
         lossless::Embedded::Unusable(why) => notes.push(why),
         lossless::Embedded::Absent => {}
     }
-    let manifest = manifest::read(&pkg)?;
+    let mut manifest = manifest::read(&pkg)?;
+    let declared = manifest.language.as_deref();
+    let picked = match (language, declared) {
+        (Some(l), _) => Some(l.to_owned()),
+        (None, None | Some("en")) => default_language.map(str::to_owned).or_else(|| declared.map(str::to_owned)),
+        (None, Some(d)) => Some(d.to_owned()),
+    };
+    manifest.language = picked;
     let built = build::build(&pkg, &manifest)?;
     notes.extend(built.notes);
     match Course::from_value(built.course) {
@@ -88,6 +102,20 @@ mod tests {
     use super::*;
     use crate::archive::testing::zip_of;
     use crate::build::tests::{package, MANIFEST};
+
+    #[test]
+    fn the_chosen_language_wins_and_the_default_only_fills_in() {
+        let lang = |l, d| import_with_language(&package(&[("a.html", b"<p>a</p>"), ("b.html", b"<p>b</p>")]), u64::MAX, l, d).unwrap().course.metadata.language.as_str().to_owned();
+        assert_eq!(lang(None, None), "en");
+        assert_eq!(lang(None, Some("es")), "es");
+        assert_eq!(lang(Some("fr"), Some("es")), "fr");
+        // A package that declares a language keeps it under a default.
+        let manifest = MANIFEST.replace("<metadata>", "<metadata><lom:lom xmlns:lom=\"http://ltsc.ieee.org/xsd/LOM\"><lom:general><lom:language>de</lom:language></lom:general></lom:lom>");
+        let z = zip_of(&[("imsmanifest.xml", manifest.as_bytes()), ("a.html", b"<p>a</p>"), ("b.html", b"<p>b</p>")]);
+        let got = |l, d| import_with_language(&z, u64::MAX, l, d).unwrap().course.metadata.language.as_str().to_owned();
+        assert_eq!(got(None, Some("es")), "de");
+        assert_eq!(got(Some("es"), None), "es");
+    }
 
     #[test]
     fn embedded_course_is_restored_exactly() {
