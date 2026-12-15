@@ -1761,3 +1761,85 @@ fn the_guard_setting_is_written_only_when_on_and_the_saved_set_only_when_used() 
     used.guard_cleared.insert(iid(11));
     assert_eq!(serde_json::to_value(&used).unwrap()["guardCleared"], json!([id(11)]));
 }
+
+/// Two true/false questions, the five score variables and a plain one.
+fn scored_course(triggers: Value) -> Arc<Course> {
+    let quiz = |n: u32| {
+        json!({ "id": id(n), "name": "Q", "type": "quiz", "triggers": triggers.clone(), "question": {
+            "id": id(n + 100), "type": "true-false", "prompt": { "en": "?" }, "correctAnswer": true } })
+    };
+    let score = |n: u32, name: &str| json!({ "id": id(n), "name": name, "type": "number", "defaultValue": 0, "system": true });
+    course(
+        vec![quiz(10), quiz(11), json!({ "id": id(12), "name": "Results", "type": "results", "retryAllowed": true, "maxRetries": 1 })],
+        json!({
+            "navigation": { "mode": "free" }, "scoring": { "passingScore": 60 },
+            "variables": [
+                score(50, "Quiz1.ScorePercent"), score(51, "Quiz1.PassPercent"), score(52, "Quiz1.ScorePoints"),
+                score(53, "Quiz1.PassPoints"), score(54, "Quiz1.MaxPoints"),
+                { "id": id(60), "name": "passed", "type": "boolean", "defaultValue": false },
+                { "id": id(61), "name": "Mine.ScorePercent", "type": "number", "defaultValue": 7 }
+            ]
+        }),
+    )
+}
+
+fn number(p: &Player, n: u32) -> f64 {
+    match p.state().variables.get(&iid(n)) {
+        Some(ScalarValue::Number(x)) => *x,
+        other => panic!("{other:?}"),
+    }
+}
+
+fn answer(p: &mut Player, q: u32, b: bool) -> Vec<Effect> {
+    p.handle(Input::Submit { id: iid(q), answer: Answer::TrueFalse(b) })
+}
+
+#[test]
+fn score_variables_follow_the_answers_and_a_retry() {
+    let c = scored_course(json!([]));
+    let mut p = Player::new(c.clone(), 1);
+    // The pass mark and the points are there before anything is answered.
+    let points = number(&p, 54);
+    assert!(points > 0.0);
+    assert_eq!((number(&p, 50), number(&p, 51), number(&p, 53)), (0.0, 60.0, (points * 0.6).ceil()));
+    p.handle(Input::Start);
+    let fx = answer(&mut p, 110, true);
+    assert!(fx.contains(&Effect::VariableChanged { variable_id: iid(50), value: ScalarValue::Number(50.0) }), "{fx:?}");
+    assert_eq!((number(&p, 50), number(&p, 52)), (50.0, points / 2.0));
+
+    // They come back right after a resume, whatever the save says.
+    let mut saved = p.state().clone();
+    saved.variables = Player::new(c.clone(), 1).state().variables.clone();
+    assert_eq!(number(&Player::resume(c, saved), 50), 50.0);
+
+    p.handle(Input::Next);
+    p.handle(Input::Next);
+    p.handle(Input::Retry);
+    assert_eq!((number(&p, 50), number(&p, 52)), (0.0, 0.0));
+    assert_eq!(number(&p, 61), 7.0, "an author's own variable is left alone, whatever its name");
+}
+
+#[test]
+fn nothing_but_the_player_sets_a_score_variable() {
+    let set = json!([{ "id": id(70), "event": { "type": "slideStart" },
+        "actions": [{ "type": "setVariable", "variableId": id(50), "value": 100, "operator": "set" }] }]);
+    let mut p = Player::new(scored_course(set), 1);
+    let fx = p.handle(Input::Start);
+    assert!(!fx.iter().any(|e| matches!(e, Effect::VariableChanged { .. })), "{fx:?}");
+    p.handle(Input::SetVariable { variable_id: iid(50), value: ScalarValue::Number(100.0) });
+    assert_eq!(number(&p, 50), 0.0);
+}
+
+#[test]
+fn a_trigger_can_branch_on_the_score_reaching_the_pass_mark() {
+    let passed = json!([{ "id": id(70), "event": { "type": "variableChange", "variableId": id(50) },
+        "conditions": [{ "variableId": id(50), "operator": ">=", "value": 0, "compareVariableId": id(51) }],
+        "actions": [{ "type": "setVariable", "variableId": id(60), "value": true, "operator": "set" }] }]);
+    let mut p = Player::new(scored_course(passed), 1);
+    p.handle(Input::Start);
+    answer(&mut p, 110, true);
+    assert_eq!(p.state().variables.get(&iid(60)), Some(&ScalarValue::Bool(false)), "50% is under the mark");
+    p.handle(Input::Next);
+    answer(&mut p, 111, true);
+    assert_eq!(p.state().variables.get(&iid(60)), Some(&ScalarValue::Bool(true)));
+}

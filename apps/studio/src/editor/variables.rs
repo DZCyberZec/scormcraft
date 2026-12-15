@@ -9,7 +9,7 @@ use scormcraft_core::Id;
 use scormcraft_edit::Op;
 
 use super::triggers::{
-    check_name, default_for, delete_ops, new_variable, places_of, type_name, usage_of, Opt, Select, Usage, ValueField,
+    check_name, default_for, delete_ops, missing_score_variables, new_variable, places_of, type_name, usage_of, Opt, Select, Usage, ValueField,
 };
 use super::a11y;
 use super::ui::Ui;
@@ -77,6 +77,16 @@ pub fn VariablesDialog(on_close: EventHandler<()>) -> Element {
         doc.seal();
     };
 
+    let scores = missing_score_variables(&course.variables);
+    let no_room = rows.len() + scores.len() > MAX_VARIABLES;
+    let has_scores = scores.is_empty();
+    let add_scores = move |_| {
+        let mut variables = doc.course.peek().variables.clone();
+        variables.extend(missing_score_variables(&variables));
+        doc.edit(Op::SetVariables { variables }, None);
+        doc.seal();
+    };
+
     rsx! {
         div { class: "dialog-backdrop",
             div {
@@ -111,6 +121,16 @@ pub fn VariablesDialog(on_close: EventHandler<()>) -> Element {
                         on_change: move |k: String| new_kind.set(kind_from_key(&k)),
                     }
                     button { r#type: "button", class: "studio-button", disabled: full, onclick: add, {tr("+ Add variable")} }
+                    if !has_scores {
+                        button {
+                            r#type: "button",
+                            class: "studio-button ghost",
+                            disabled: no_room,
+                            title: tr("The score, the pass mark and the points, kept up to date while the course plays. Triggers can test them."),
+                            onclick: add_scores,
+                            {tr("+ Add quiz score")}
+                        }
+                    }
                 }
                 div { class: "variables-list",
                     if rows.is_empty() {
@@ -138,7 +158,8 @@ fn VariableRow(var: Variable, usage: Usage) -> Element {
     let mut ui = use_context::<Ui>();
     let id = var.id.clone();
     let locked = var.system;
-    let error = check_name(&doc.course.read().variables, &text(), Some(&id)).err();
+    // The course names its own (`Quiz.ScorePercent`).
+    let error = if locked { None } else { check_name(&doc.course.read().variables, &text(), Some(&id)).err() };
     let used = !usage.is_unused();
 
     let rename = {
@@ -186,47 +207,50 @@ fn VariableRow(var: Variable, usage: Usage) -> Element {
                     onkeydown: move |e| e.stop_propagation(),
                 }
             }
-            Select {
-                label: tr("Type"),
-                value: kind_key(var.kind),
-                options: kind_options(),
-                on_change: {
-                    let id = id.clone();
-                    move |k: String| {
-                        let kind = kind_from_key(&k);
-                        patch_variable(doc, &id, "type", |v| {
-                            v.kind = kind;
-                            v.default_value = default_for(kind);
-                        });
-                        doc.seal();
-                    }
-                },
-            }
-            ValueField {
-                label: tr("Starts as"),
-                kind: var.kind,
-                value: var.default_value.clone(),
-                on_change: {
-                    let id = id.clone();
-                    move |value: ScalarValue| patch_variable(doc, &id, "default", |v| v.default_value = value)
-                },
-            }
-            Select {
-                label: tr("Scope"),
-                value: if var.scope == VariableScope::Slide { "slide" } else { "course" },
-                options: vec![Opt::new("course", tr("Whole course")), Opt::new("slide", tr("One slide"))],
-                on_change: {
-                    let id = id.clone();
-                    move |s: String| {
-                        patch_variable(doc, &id, "scope", |v| v.scope = if s == "slide" { VariableScope::Slide } else { VariableScope::Course });
-                        doc.seal();
-                    }
-                },
+            if !locked {
+                Select {
+                    label: tr("Type"),
+                    value: kind_key(var.kind),
+                    options: kind_options(),
+                    on_change: {
+                        let id = id.clone();
+                        move |k: String| {
+                            let kind = kind_from_key(&k);
+                            patch_variable(doc, &id, "type", |v| {
+                                v.kind = kind;
+                                v.default_value = default_for(kind);
+                            });
+                            doc.seal();
+                        }
+                    },
+                }
+                ValueField {
+                    label: tr("Starts as"),
+                    kind: var.kind,
+                    value: var.default_value.clone(),
+                    on_change: {
+                        let id = id.clone();
+                        move |value: ScalarValue| patch_variable(doc, &id, "default", |v| v.default_value = value)
+                    },
+                }
+                Select {
+                    label: tr("Scope"),
+                    value: if var.scope == VariableScope::Slide { "slide" } else { "course" },
+                    options: vec![Opt::new("course", tr("Whole course")), Opt::new("slide", tr("One slide"))],
+                    on_change: {
+                        let id = id.clone();
+                        move |s: String| {
+                            patch_variable(doc, &id, "scope", |v| v.scope = if s == "slide" { VariableScope::Slide } else { VariableScope::Course });
+                            doc.seal();
+                        }
+                    },
+                }
             }
             div { class: "variable-use",
                 if locked {
                     span { class: "trigger-badge", {tr("System: set by the course")} }
-                } else if used {
+                }
+                if used {
                     button {
                         r#type: "button",
                         class: "variable-uses",
@@ -236,10 +260,10 @@ fn VariableRow(var: Variable, usage: Usage) -> Element {
                         {trf!("Used in {uses} ", uses = usage.describe())}
                         span { "aria-hidden": "true", if showing() { "▴" } else { "▾" } }
                     }
-                } else {
+                } else if !locked {
                     span { class: "studio-muted", {tr("Not used")} }
                 }
-                if !locked {
+                if !locked || var.score().is_some() {
                     button {
                         r#type: "button",
                         class: "studio-icon-button",

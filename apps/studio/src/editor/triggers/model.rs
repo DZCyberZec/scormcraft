@@ -3,7 +3,8 @@
 //! it is saved, and the quick-add presets. Pure functions on plain data.
 
 use scormcraft_core::schema::{
-    ComparisonOperator, Condition, ScalarValue, Slide, Trigger, TriggerAction, TriggerEvent, VariableType,
+    ComparisonOperator, Condition, ScalarValue, Slide, StateCondition, Trigger, TriggerAction, TriggerEvent, Variable, VariableType,
+    BUILTIN_STATES,
 };
 use scormcraft_core::{Id, Validate, Validator};
 
@@ -158,6 +159,33 @@ pub fn starting_condition(l: &Lookup) -> Option<Condition> {
     Some(Condition { variable_id: v.id.clone(), operator: ComparisonOperator::Eq, value: v.default_value.clone(), logic_operator: None, compare_variable_id: None })
 }
 
+/// "Is in its normal state" on the selected object (or the first one), ready
+/// to edit; `None` on an empty slide.
+pub fn starting_state_condition(l: &Lookup, selected: Option<&Id>) -> Option<StateCondition> {
+    let target_id = selected.filter(|id| l.block(id).is_some()).cloned().or_else(|| l.slide.all_blocks().first().map(|b| b.id().clone()))?;
+    Some(StateCondition { target_id, state: BUILTIN_STATES[0].to_owned(), negate: false })
+}
+
+/// The variables `id` can be compared with: the others of its type.
+pub fn comparable_variables<'a>(l: &Lookup<'a>, id: &Id) -> Vec<&'a Variable> {
+    let Some(kind) = l.variable(id).map(|v| v.kind) else { return vec![] };
+    l.course.variables.iter().filter(|v| v.kind == kind && &v.id != id).collect()
+}
+
+/// `c` testing `variable` instead, keeping what still makes sense: the
+/// comparison and the other variable stay when they fit the new type.
+pub fn with_tested_variable(c: &Condition, variable: &Variable, l: &Lookup) -> Condition {
+    let operator = if comparisons_for(variable.kind).contains(&c.operator) { c.operator } else { ComparisonOperator::Eq };
+    let others = comparable_variables(l, &variable.id);
+    Condition {
+        variable_id: variable.id.clone(),
+        operator,
+        value: super::pick::coerce(&c.value, variable.kind),
+        logic_operator: c.logic_operator,
+        compare_variable_id: c.compare_variable_id.clone().filter(|id| others.iter().any(|v| &v.id == id)),
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Checking a trigger
 // ---------------------------------------------------------------------------
@@ -210,6 +238,7 @@ fn check_event(e: &TriggerEvent) -> Vec<String> {
 fn check_action(a: &TriggerAction, l: &Lookup) -> Vec<String> {
     match a {
         TriggerAction::SetVariable { variable_id, value, operator } => match l.variable(variable_id) {
+            Some(v) if v.score().is_some() => vec![trf!("“{name}” is the quiz score: the course sets it, not a trigger.", name = v.name)],
             Some(v) => check_set(v.kind, *operator, value),
             None => vec![],
         },
@@ -249,7 +278,11 @@ fn op_name(op: scormcraft_core::schema::SetOperator) -> &'static str {
 
 fn check_condition(c: &Condition, l: &Lookup) -> Vec<String> {
     let Some(v) = l.variable(&c.variable_id) else { return vec![] };
-    if scalar_type(&c.value) != v.kind {
+    if let Some(other) = &c.compare_variable_id {
+        if let Some(o) = l.variable(other).filter(|o| o.kind != v.kind) {
+            return vec![trf!("“{name}” and “{other}” hold different types of value, so they can't be compared.", name = v.name, other = o.name)];
+        }
+    } else if scalar_type(&c.value) != v.kind {
         return vec![trf!("Compare “{name}” with {article}.", name = v.name, article = article(v.kind))];
     }
     if v.kind != VariableType::Number && !matches!(c.operator, ComparisonOperator::Eq | ComparisonOperator::Ne) {
@@ -519,5 +552,40 @@ mod tests {
             t.actions = vec![kind.starting(&l, None)];
             assert!(!check_trigger(&t, &l).is_empty(), "{kind:?}");
         }
+    }
+
+    #[test]
+    fn conditions_compare_like_with_like_and_test_object_states() {
+        let mut c = course();
+        c.variables.extend(crate::editor::triggers::missing_score_variables(&c.variables));
+        assert!(crate::editor::triggers::missing_score_variables(&c.variables).is_empty(), "added once");
+        let slide = c.find_slide(&id(3)).unwrap();
+        let l = Lookup::new(&c, slide);
+        assert_eq!(comparable_variables(&l, &id(50)).len(), 5, "the numbers, not itself");
+        assert!(comparable_variables(&l, &id(51)).is_empty());
+
+        let percent = c.variables.iter().find(|v| v.name == "Quiz.ScorePercent").unwrap();
+        let mut cond = starting_condition(&l).unwrap();
+        cond.operator = ComparisonOperator::Ge;
+        cond.compare_variable_id = Some(percent.id.clone());
+        let mut t = new_trigger(TriggerEvent::SlideStart, vec![TriggerAction::NextSlide]);
+        t.conditions = vec![cond.clone()];
+        assert!(check_trigger(&t, &l).is_empty(), "{:?}", check_trigger(&t, &l));
+
+        // Testing a true/false variable instead drops what no longer fits.
+        let moved = with_tested_variable(&cond, l.variable(&id(51)).unwrap(), &l);
+        assert_eq!((moved.operator, moved.compare_variable_id, moved.value), (ComparisonOperator::Eq, None, ScalarValue::Bool(false)));
+        // Comparing different types is refused rather than never holding.
+        t.conditions = vec![Condition { variable_id: id(51), compare_variable_id: Some(id(50)), operator: ComparisonOperator::Eq, value: ScalarValue::Bool(false), logic_operator: None }];
+        assert_eq!(check_trigger(&t, &l).len(), 1);
+
+        // Setting the score is refused.
+        t.conditions.clear();
+        t.actions = vec![TriggerAction::SetVariable { variable_id: percent.id.clone(), value: ScalarValue::Number(100.0), operator: scormcraft_core::schema::SetOperator::Set }];
+        assert_eq!(check_trigger(&t, &l).len(), 1);
+
+        let state = starting_state_condition(&l, Some(&id(8))).unwrap();
+        assert_eq!((state.target_id, state.negate), (id(8), false));
+        assert_eq!(starting_state_condition(&l, None).unwrap().target_id, id(4));
     }
 }
