@@ -62,7 +62,7 @@ pub fn import_limited(bytes: &[u8], max_expanded: u64) -> Result<Imported, Impor
 
 /// Like [`import_limited`], building with a language chosen by the caller so
 /// the labels the importer generates are in it. `language` always applies;
-/// `default_language` only when the package declares none (or `en`).
+/// `default_language` only when the package declares none.
 pub fn import_with_language(bytes: &[u8], max_expanded: u64, language: Option<&str>, default_language: Option<&str>) -> Result<Imported, ImportError> {
     if bytes.len() > MAX_INPUT_BYTES {
         return Err(ImportError::TooLarge);
@@ -79,13 +79,7 @@ pub fn import_with_language(bytes: &[u8], max_expanded: u64, language: Option<&s
         lossless::Embedded::Absent => {}
     }
     let mut manifest = manifest::read(&pkg)?;
-    let declared = manifest.language.as_deref();
-    let picked = match (language, declared) {
-        (Some(l), _) => Some(l.to_owned()),
-        (None, None | Some("en")) => default_language.map(str::to_owned).or_else(|| declared.map(str::to_owned)),
-        (None, Some(d)) => Some(d.to_owned()),
-    };
-    manifest.language = picked;
+    manifest.language = language.map(str::to_owned).or(manifest.language).or_else(|| default_language.map(str::to_owned));
     let built = build::build(&pkg, &manifest)?;
     notes.extend(built.notes);
     match Course::from_value(built.course) {
@@ -115,6 +109,10 @@ mod tests {
         let got = |l, d| import_with_language(&z, u64::MAX, l, d).unwrap().course.metadata.language.as_str().to_owned();
         assert_eq!(got(None, Some("es")), "de");
         assert_eq!(got(Some("es"), None), "es");
+        // English that is declared is a choice like any other.
+        let manifest = manifest.replace(">de<", ">en<");
+        let z = zip_of(&[("imsmanifest.xml", manifest.as_bytes()), ("a.html", b"<p>a</p>"), ("b.html", b"<p>b</p>")]);
+        assert_eq!(import_with_language(&z, u64::MAX, None, Some("es")).unwrap().course.metadata.language.as_str(), "en");
     }
 
     #[test]
