@@ -54,6 +54,8 @@ pub struct Ui {
     pub popped: Signal<BTreeSet<Popout>>,
     /// The floating panel under the toolbar, if one is open.
     pub panel: Signal<Option<Panel>>,
+    /// Simple interface in use; the pop-out windows redraw on it (see `interface.rs`).
+    pub interface: Signal<bool>,
     /// The File backstage covers the editor while open.
     pub backstage: Signal<bool>,
     pub format_pane: Signal<bool>,
@@ -131,6 +133,7 @@ impl Ui {
         Self {
             popped: Signal::new(BTreeSet::new()),
             panel: Signal::new(None),
+            interface: Signal::new(super::interface::simple_now()),
             backstage: Signal::new(false),
             // In the Classic layout these are the docked panel's sections,
             // open from the start.

@@ -55,7 +55,9 @@ pub fn InsertTools(compact: Option<bool>) -> Element {
                     div { class: "popover-grid",
                         MenuItem { icon: "text", label: tr("Text box"), onclick: move |_| actions::insert_block(doc, actions::new_text(&l1, "<p>New text</p>", actions::TEXT_FONT_SIZE), actions::TEXT_SIZE) }
                         MenuItem { icon: "button", label: tr("Button"), onclick: move |_| actions::insert_block(doc, actions::new_button(&l2), actions::BUTTON_SIZE) }
-                        MenuItem { icon: "hotspot", label: tr("Hotspot"), onclick: move |_| actions::insert_block(doc, actions::new_hotspot(), actions::HOTSPOT_SIZE) }
+                        if !crate::editor::interface::simple() {
+                            MenuItem { icon: "hotspot", label: tr("Hotspot"), onclick: move |_| actions::insert_block(doc, actions::new_hotspot(), actions::HOTSPOT_SIZE) }
+                        }
                         for (kind, icon, label) in SHAPES {
                             MenuItem { key: "{icon}", icon: icon, label: tr(label), onclick: move |_| actions::insert_block(doc, actions::new_shape(kind), actions::SHAPE_SIZE) }
                         }
@@ -102,7 +104,9 @@ pub fn InsertTools(compact: Option<bool>) -> Element {
                 MenuItem { icon: "layout-column", label: tr("Wrap selection in column"), disabled: !can_wrap, onclick: move |_| actions::wrap_selection(doc, ContainerLayout::Column) }
             }
             Tool { icon: "button", title: tr("Add a button"), onclick: move |_| actions::insert_block(doc, actions::new_button(&l2), actions::BUTTON_SIZE) }
-            Tool { icon: "hotspot", title: tr("Add a hotspot: a clickable area for triggers"), onclick: move |_| actions::insert_block(doc, actions::new_hotspot(), actions::HOTSPOT_SIZE) }
+            if !crate::editor::interface::simple() {
+                Tool { icon: "hotspot", title: tr("Add a hotspot: a clickable area for triggers"), onclick: move |_| actions::insert_block(doc, actions::new_hotspot(), actions::HOTSPOT_SIZE) }
+            }
             Popover { icon: "add", label: tr("Interactive"), title: tr("Add a slider, dial, info marker or embed"),
                 MenuItem { icon: "add", label: tr("Slider"), onclick: move |_| actions::insert_block(doc, actions::new_slider(&l3), actions::SLIDER_SIZE) }
                 MenuItem { icon: "circle", label: tr("Dial"), onclick: move |_| actions::insert_block(doc, actions::new_dial(), actions::DIAL_SIZE) }

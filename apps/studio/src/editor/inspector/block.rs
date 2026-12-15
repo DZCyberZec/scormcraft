@@ -73,15 +73,20 @@ pub(crate) fn type_label(name: &str) -> String {
 pub(super) fn BlockPanel(block: Block) -> Element {
     let doc = use_context::<Doc>();
     let locale = doc.course.read().metadata.language.to_string();
+    let simple = crate::editor::interface::simple();
     rsx! {
         h2 { class: "studio-panel-title", {type_label(block.kind.type_name())} }
         ArrangeSection { block: block.clone() }
-        super::flow::LayoutSection { block: block.clone() }
-        super::flow::SizingSection { block: block.clone() }
+        if !simple {
+            super::flow::LayoutSection { block: block.clone() }
+            super::flow::SizingSection { block: block.clone() }
+        }
         FillSection { block: block.clone() }
         KindPanel { block: block.clone(), locale }
         super::super::accessibility::BlockA11ySection { block: block.clone() }
-        super::states::StatesSection { block: block.clone() }
+        if !simple {
+            super::states::StatesSection { block: block.clone() }
+        }
     }
 }
 
@@ -455,7 +460,9 @@ fn range_section(doc: Doc, block: &Block, min: f64, max: f64, step: f64, variabl
                     }
                 }
             }
-            p { class: "studio-muted", {tr("Make number variables with Variables… in the ⋯ menu, or the Triggers pane.")} }
+            if !crate::editor::interface::simple() {
+                p { class: "studio-muted", {tr("Make number variables with Variables… in the ⋯ menu, or the Triggers pane.")} }
+            }
         }
     }
 }
