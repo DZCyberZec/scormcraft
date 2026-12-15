@@ -43,6 +43,7 @@
   "Playback speed {speed}": "Kecepatan pemutaran {speed}",
   "Player controls": "Kontrol pemutar",
   "Please answer before submitting.": "Silakan jawab sebelum mengirim.",
+  "Please wait": "Harap tunggu",
   "Previous slide": "Slide sebelumnya",
   "Questions": "Pertanyaan",
   "Replay slide": "Putar ulang slide",
@@ -64,11 +65,13 @@
   "That part of the course isn't available yet.": "Bagian kursus itu belum tersedia.",
   "That's right.": "Benar.",
   "This slide": "Slide ini",
+  "To continue the course, wait until the video has finished completely.": "Untuk melanjutkan kursus, tunggu hingga video selesai sepenuhnya.",
   "Transcript": "Transkrip",
   "True": "Benar",
   "Try again": "Coba lagi",
   "Unmute": "Bunyikan",
   "Video": "Video",
+  "Video {n} of {total}": "Video {n} dari {total}",
   "Volume": "Volume",
   "Volume level": "Tingkat volume",
   "You can close this window now.": "Anda sekarang dapat menutup jendela ini.",
@@ -80,5 +83,6 @@
   "{count} tries left": "Tersisa {count} percobaan",
   "{n} of {total}": "{n} dari {total}",
   "{percent}% complete": "{percent}% selesai",
+  "{time} remaining": "Sisa {time}",
   "…": "…"
 }

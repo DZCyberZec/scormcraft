@@ -43,6 +43,7 @@
   "Playback speed {speed}": "Oynatma hızı {speed}",
   "Player controls": "Oynatıcı denetimleri",
   "Please answer before submitting.": "Göndermeden önce lütfen yanıtlayın.",
+  "Please wait": "Lütfen bekleyin",
   "Previous slide": "Önceki slayt",
   "Questions": "Sorular",
   "Replay slide": "Slaytı yeniden oynat",
@@ -64,11 +65,13 @@
   "That part of the course isn't available yet.": "Dersin bu bölümü henüz kullanılamıyor.",
   "That's right.": "Doğru.",
   "This slide": "Bu slayt",
+  "To continue the course, wait until the video has finished completely.": "Kursa devam etmek için videonun tamamen bitmesini bekleyin.",
   "Transcript": "Transkript",
   "True": "Doğru",
   "Try again": "Tekrar dene",
   "Unmute": "Sesi aç",
   "Video": "Video",
+  "Video {n} of {total}": "Video {n} / {total}",
   "Volume": "Ses",
   "Volume level": "Ses düzeyi",
   "You can close this window now.": "Bu pencereyi şimdi kapatabilirsiniz.",
@@ -80,5 +83,6 @@
   "{count} tries left": "{count} deneme hakkı kaldı",
   "{n} of {total}": "{n} / {total}",
   "{percent}% complete": "%{percent} tamamlandı",
+  "{time} remaining": "Kalan süre: {time}",
   "…": "…"
 }
