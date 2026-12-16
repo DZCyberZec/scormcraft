@@ -86,6 +86,7 @@ pub fn plan(avail: f64, widths: &[Option<f64>]) -> Vec<bool> {
 pub fn group_icon(label: &str) -> &'static str {
     match label {
         "Clipboard" => "paste",
+        "Editing" => "search",
         "Slides" | "Slide" | "Slide Design" => "slide",
         "Font" | "Text" => "text",
         "Drawing" | "Shapes" => "shapes",

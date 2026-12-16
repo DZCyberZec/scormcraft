@@ -27,6 +27,7 @@ mod cues;
 mod designs;
 mod dialog;
 mod effects;
+mod find_replace;
 mod flow;
 mod icons;
 mod inspector;
@@ -412,6 +413,9 @@ fn Workspace(tenant: Id, course: Arc<Course>, revision: u64) -> Element {
                 pools::PoolDialog {}
             }
             triggers::TriggerOverlays {}
+            if (ui.find_dialog)() {
+                find_replace::FindReplace {}
+            }
             if (ui.about_dialog)() {
                 about::AboutDialog {}
             }
@@ -458,6 +462,11 @@ fn shortcuts(mut doc: Doc, mut ui: ui::Ui, e: KeyboardEvent) {
         Key::Character(c) if cmd && c.eq_ignore_ascii_case("g") => {
             e.prevent_default();
             if e.modifiers().shift() { actions::ungroup_selected(doc) } else { actions::group_selected(doc) }
+        }
+        // Ctrl+H is Replace on Windows and Linux; ⌘H hides the app on a Mac.
+        Key::Character(c) if (cmd && c.eq_ignore_ascii_case("f")) || (e.modifiers().ctrl() && c.eq_ignore_ascii_case("h")) => {
+            e.prevent_default();
+            ui.find_dialog.set(true);
         }
         Key::Character(c) if cmd && c.eq_ignore_ascii_case("s") => {
             e.prevent_default();

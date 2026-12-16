@@ -2,6 +2,7 @@
 //! inverse, and [`History`] turns those into undo and redo. Used by the
 //! studio; ops are plain data, so they can also travel to the server.
 
+pub mod find;
 pub mod history;
 pub mod ops;
 pub mod prune;

@@ -929,6 +929,15 @@ details.studio-section[open] summary { margin-bottom: 6px; }
 .pool-questions li { display: flex; flex-direction: column; gap: 2px; }
 
 /* File > Info: accessibility findings, each with a way to it. */
+.find-fields { display: grid; gap: 8px; }
+.find-fields input { flex: 1; min-width: 0; }
+.find-options { display: flex; flex-wrap: wrap; gap: 6px 20px; }
+.find-results { list-style: none; margin: 0; padding: 0; max-height: 46vh; overflow: auto; border: 1px solid var(--line); border-radius: var(--r); }
+.find-result { display: flex; align-items: center; gap: 12px; padding: 8px 12px; }
+.find-result + .find-result { border-top: 1px solid var(--line); }
+.find-result-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.find-result-text p { margin: 0; }
+.find-result mark { background: #ffe27a; color: #1b1b1b; border-radius: 2px; }
 .color-fix-all { display: flex; flex-wrap: wrap; gap: 8px; }
 .color-fixes { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .color-fix { display: grid; grid-template-columns: minmax(140px, 200px) 1fr; gap: 8px 14px; align-items: center; padding: 10px; border: 1px solid var(--line); border-radius: var(--r-lg); }

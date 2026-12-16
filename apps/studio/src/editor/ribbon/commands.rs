@@ -67,6 +67,7 @@ pub enum Cmd {
     InsertContainer(ContainerLayout),
     WrapSelection(ContainerLayout),
     QuestionPool,
+    FindReplace,
     // Publish
     Preview,
     Present,
@@ -130,6 +131,7 @@ impl Cmd {
             Cmd::InsertMarker,
             Cmd::InsertEmbed,
             Cmd::QuestionPool,
+            Cmd::FindReplace,
             Cmd::Preview,
             Cmd::Present,
             Cmd::Export,
@@ -360,6 +362,7 @@ const HOME: &[Group] = &[
     },
     Group { name: mark("Font"), items: &[Widget(self::Widget::TextFormat)] },
     Group { name: mark("Drawing"), items: &[Widget(self::Widget::ShapeColours), Widget(self::Widget::ArrangeTools), Stack(&[btn(DeleteSelected, mark("Delete"), mark("Delete (Del)"), "delete")])] },
+    Group { name: mark("Editing"), items: &[Big(btn(FindReplace, mark("Find"), mark("Find and replace in the whole course (⌘F)"), "search"))] },
     Group {
         name: mark("Publish"),
         items: &[

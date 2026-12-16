@@ -19,6 +19,7 @@ fn body(name: &str) -> &'static str {
         "question" => r#"<circle cx="12" cy="12" r="9"/><path d="M9.2 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4.5M12 17.5h.01"/>"#,
         "delete" => r#"<path d="M3 6h18M8 6V4h8v2M6 6l1 14a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-14M10 11v6M14 11v6"/>"#,
         "scene" => r#"<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>"#,
+        "search" => r#"<circle cx="11" cy="11" r="6"/><path d="M15.5 15.5L20 20"/>"#,
         "text" => r#"<path d="M5 6V4h14v2M12 4v16M9 20h6"/>"#,
         "shape" | "rectangle" => r#"<rect x="3" y="5" width="18" height="14" rx="2"/>"#,
         "circle" => r#"<circle cx="12" cy="12" r="9"/>"#,
