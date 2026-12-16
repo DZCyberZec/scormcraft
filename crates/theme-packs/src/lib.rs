@@ -16,4 +16,4 @@ pub mod restyle;
 #[cfg(feature = "archive")]
 pub use archive::{PackError, Package};
 pub use pack::*;
-pub use restyle::{pick_button_style, pick_text_style, restyle_slide};
+pub use restyle::{keep_saved_styles, pick_button_style, pick_text_style, restyle_slide};

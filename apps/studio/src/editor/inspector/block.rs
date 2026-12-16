@@ -9,6 +9,7 @@ use scormcraft_core::schema::{
 use scormcraft_core::{Color, Id, MediaSrc};
 use scormcraft_edit::{find_block, locate, Op};
 
+use super::super::styles::StyleTools;
 use super::super::Doc;
 use crate::i18n::{mark, tr};
 use super::asset_picker::AssetPicker;
@@ -256,6 +257,7 @@ fn text_section(doc: Doc, block: &Block, locale: &str, content: &BlockLocalizedS
         section { class: "studio-section",
             h3 { {tr("Text")} }
             ThemeStylePicker { label: tr("Theme style"), styles: names, current: style.preset.clone(), on_pick: pick }
+            StyleTools { key: "{block.id()}", block: block.clone() }
             TextField {
                 label: tr("Content (HTML)"),
                 value: content.get(locale).unwrap_or_default().to_owned(),
@@ -490,6 +492,7 @@ fn button_section(doc: Doc, block: &Block, locale: &str, label: &BlockLocalizedS
         section { class: "studio-section",
             h3 { {tr("Button")} }
             ThemeStylePicker { label: tr("Theme style"), styles: names, current, on_pick: pick }
+            StyleTools { key: "{block.id()}", block: block.clone() }
             TextField {
                 label: tr("Label"),
                 value: label.get(locale).unwrap_or_default().to_owned(),

@@ -6,7 +6,9 @@ pub mod find;
 pub mod history;
 pub mod ops;
 pub mod prune;
+pub mod relocate;
 
 pub use history::History;
 pub use ops::{apply, find_block, locate, with_fresh_ids, slide_with_fresh_ids, EditError, Op, Parent};
-pub use prune::{prune_course, prune_slide, remove_blocks, remove_layer, remove_scene, remove_slide, Removed};
+pub use relocate::move_to_layer;
+pub use prune::{for_each_block_mut, prune_course, prune_slide, remove_blocks, remove_layer, remove_scene, remove_slide, Removed};

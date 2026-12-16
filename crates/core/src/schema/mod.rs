@@ -45,6 +45,8 @@
 //!   absent means `off`) holds Next and the LMS's completed status until each
 //!   video on the slide has been on screen for its own length. (Added in
 //!   1.6.0.)
+//! - **Saved styles.** `theme.savedStyles` lists the theme styles the author
+//!   made, which stay when another design is applied. (Added in 1.7.0.)
 //! - **[`SCHEMA_VERSION`] is recorded but not yet acted on.** There is no
 //!   upgrade step; see `docs/decisions/0001-course-format-stability.md` for
 //!   how one should work before the first incompatible change.
