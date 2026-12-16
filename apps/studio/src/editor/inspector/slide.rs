@@ -470,7 +470,7 @@ pub(super) fn CoursePanel() -> Element {
     rsx! {
         details { class: "studio-section", open: true,
             summary { {tr("Course settings")} }
-            CourseSettings {}
+            CourseSettings { lazy_rules: true }
         }
     }
 }
@@ -478,8 +478,10 @@ pub(super) fn CoursePanel() -> Element {
 /// The course's title, every setting of the Course tab, tries per question
 /// and completion rules: the panel and the File page.
 #[component]
-pub(crate) fn CourseSettings() -> Element {
+pub(crate) fn CourseSettings(#[props(default)] lazy_rules: bool) -> Element {
     let doc = use_context::<Doc>();
+    // Checking the completion rules plays the course's start, so the panel builds them only once asked.
+    let mut rules_open = use_signal(|| false);
     let meta = doc.course.read().metadata.clone();
     let locale = meta.language.to_string();
     let title = meta.title.get(&locale).unwrap_or_default().to_owned();
@@ -501,7 +503,14 @@ pub(crate) fn CourseSettings() -> Element {
             QuestionsSetting {}
             TriesSetting {}
             PassingScoreSetting {}
-            super::completion::CompletionRules {}
+            if lazy_rules {
+                details { ontoggle: move |_| rules_open.toggle(),
+                    summary { {tr("The course is complete when")} }
+                    if rules_open() { super::completion::CompletionRules {} }
+                }
+            } else {
+                super::completion::CompletionRules {}
+            }
         }
     }
 }
