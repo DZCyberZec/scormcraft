@@ -212,6 +212,19 @@ fn text_style(x: &mut Block) -> Option<&mut TextStyle> {
 const MIN_FONT_SIZE: f64 = 1.0;
 const MAX_FONT_SIZE: f64 = 1000.0;
 
+/// Regular first: it is what [`chosen`] falls back to.
+const FONT_WEIGHTS: &Options<FontWeight> = &[
+    (FontWeight::W400, "400", mark("Regular")),
+    (FontWeight::W100, "100", mark("Thin")),
+    (FontWeight::W200, "200", mark("Extra light")),
+    (FontWeight::W300, "300", mark("Light weight")),
+    (FontWeight::W500, "500", mark("Medium")),
+    (FontWeight::W600, "600", mark("Semi-bold")),
+    (FontWeight::W700, "700", mark("Bold")),
+    (FontWeight::W800, "800", mark("Extra bold")),
+    (FontWeight::W900, "900", mark("Black (heaviest)")),
+];
+
 const TEXT_ALIGNS: &Options<TextAlign> = &[
     (TextAlign::Left, "left", mark("Left")),
     (TextAlign::Center, "center", mark("Centre")),
@@ -276,11 +289,12 @@ fn text_section(doc: Doc, block: &Block, locale: &str, content: &BlockLocalizedS
                     span { {tr("Weight")} }
                     select {
                         onchange: setter(doc, block, "style.fontWeight", |x, e: FormEvent| {
-                            let w = if e.value() == "700" { FontWeight::W700 } else { FontWeight::W400 };
+                            let w = chosen(FONT_WEIGHTS, &e.value());
                             if let Some(s) = text_style(x) { s.font_weight = w }
                         }),
-                        option { value: "400", selected: style.font_weight != FontWeight::W700, {tr("Regular")} }
-                        option { value: "700", selected: style.font_weight == FontWeight::W700, {tr("Bold")} }
+                        for (w, v, l) in FONT_WEIGHTS {
+                            option { key: "{v}", value: *v, selected: *w == style.font_weight, {tr(l)} }
+                        }
                     }
                 }
                 label { class: "studio-field",
