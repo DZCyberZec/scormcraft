@@ -38,6 +38,7 @@ mod playback;
 mod player_content;
 mod player_page;
 mod pools;
+mod question_file;
 mod preview;
 mod review;
 #[cfg(feature = "desktop")]
@@ -413,6 +414,9 @@ fn Workspace(tenant: Id, course: Arc<Course>, revision: u64) -> Element {
             }
             if (ui.pool_dialog)() {
                 pools::PoolDialog {}
+            }
+            if (ui.question_file)() {
+                question_file::QuestionFileDialog {}
             }
             triggers::TriggerOverlays {}
             if (ui.find_dialog)() {

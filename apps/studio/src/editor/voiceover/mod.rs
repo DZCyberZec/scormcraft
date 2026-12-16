@@ -7,6 +7,7 @@
 //! undoable edit of the slide's `audio`, in the course's own language.
 
 mod audio;
+pub use audio::save_text;
 mod model;
 mod peaks;
 mod source;

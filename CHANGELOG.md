@@ -8,6 +8,7 @@ What changed in each SCORMCraft release, newest first. The format follows
 
 ### Added
 
+- Add questions from a spreadsheet: Insert > Quiz > Questions from a spreadsheet reads a CSV file of multiple-choice, true or false, fill-in-the-blank and matching questions, as slides or as a pool to draw from. Rows it can't use are listed with the reason, and there is an example file to start from (#63).
 - Quiz questions: set how many tries a learner gets (for one question or the whole course), the points a wrong answer costs, and what learners are told after a right answer, a wrong one, or one answer in particular. The player already did all three, but only imported courses could use them (#63).
 - A learner sent to review a topic after a wrong answer has a "Back to the question" button over the slides until they are back, so a review slide can sit anywhere in the course (#62).
 - Choose what completes the course, in Course settings: every slide finished, a number or share of slides viewed, a quiz score, a variable, or a mix where all or any must be true. A rule no learner could meet says why, and a course that would be complete the moment it opens is pointed out (#62).
