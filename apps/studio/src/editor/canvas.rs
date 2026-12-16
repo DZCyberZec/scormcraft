@@ -33,6 +33,7 @@ use super::actions::{self, Arrange};
 use super::icons::Icon;
 use super::flow as model;
 use super::layers;
+use super::spelling;
 use super::styles;
 use super::ui::{Ui, Zoom};
 use super::Doc;
@@ -98,6 +99,7 @@ pub fn Canvas() -> Element {
         emit: Callback::new(|_| {}),
         editing: true,
     });
+    spelling::use_marks(ui);
     // Follow the timeline's playhead: the slide at that moment, or at rest.
     // Paint the layer being edited and any others whose eye is on; a layer
     // being edited shares the playhead with its own timeline.
@@ -589,7 +591,9 @@ fn BlockMenu(x: f64, y: f64, on_close: EventHandler<()>) -> Element {
     let can_paste = !ui.clipboard.read().is_empty();
     let layers = styles::layer_targets(doc);
     // Kept on screen when opened near the bottom.
-    let tall = 470 + 33 * layers.len();
+    // Worked out once: the menu closes on any change.
+    let fixes = use_hook(|| spelling::Fixes::for_selection(doc, ui));
+    let tall = 470 + 33 * (layers.len() + fixes.rows());
     let run = move |f: &dyn Fn()| {
         f();
         on_close.call(());
@@ -616,6 +620,7 @@ fn BlockMenu(x: f64, y: f64, on_close: EventHandler<()>) -> Element {
                     on_close.call(());
                 }
             },
+            spelling::MenuFixes { fixes, on_close }
             button { r#type: "button", role: "menuitem", onclick: move |_| run(&|| actions::cut(ui, doc)), {tr("Cut")} }
             button { r#type: "button", role: "menuitem", onclick: move |_| run(&|| actions::copy(ui, doc)), {tr("Copy")} }
             button { r#type: "button", role: "menuitem", disabled: !can_paste, onclick: move |_| run(&|| actions::paste(ui, doc)), {tr("Paste")} }

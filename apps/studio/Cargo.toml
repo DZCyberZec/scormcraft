@@ -21,6 +21,7 @@ scormcraft-player = { version = "0.2.1", path = "../../crates/player" }
 scormcraft-platform = { version = "0.2.1", path = "../../crates/platform" }
 scormcraft-player-ui = { version = "0.2.1", path = "../../crates/player-ui" }
 scormcraft-render = { version = "0.2.1", path = "../../crates/render" }
+scormcraft-spell = { version = "0.2.1", path = "../../crates/spell" }
 scormcraft-theme-packs = { version = "0.2.1", path = "../../crates/theme-packs", default-features = false }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"

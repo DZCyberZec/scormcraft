@@ -28,6 +28,7 @@ mod designs;
 mod dialog;
 mod effects;
 mod find_replace;
+mod spelling;
 mod flow;
 mod icons;
 mod inspector;
@@ -338,6 +339,7 @@ fn Workspace(tenant: Id, course: Arc<Course>, revision: u64) -> Element {
     let ui = use_context_provider(ui::Ui::new);
     use_context_provider(|| scormcraft_render::components::StatePreview(ui.state_preview));
     interface::use_sync(ui);
+    spelling::use_language(doc, ui);
     review::use_review(doc, ui);
     playback::use_playback(doc, ui);
     // Pop-out windows go with the editor.
@@ -420,6 +422,9 @@ fn Workspace(tenant: Id, course: Arc<Course>, revision: u64) -> Element {
                 question_file::QuestionFileDialog {}
             }
             triggers::TriggerOverlays {}
+            if (ui.spelling_dialog)() {
+                spelling::CheckSpelling {}
+            }
             if (ui.find_dialog)() {
                 find_replace::FindReplace {}
             }
@@ -474,6 +479,10 @@ fn shortcuts(mut doc: Doc, mut ui: ui::Ui, e: KeyboardEvent) {
         Key::Character(c) if (cmd && c.eq_ignore_ascii_case("f")) || (e.modifiers().ctrl() && c.eq_ignore_ascii_case("h")) => {
             e.prevent_default();
             ui.find_dialog.set(true);
+        }
+        Key::F7 => {
+            e.prevent_default();
+            ui.spelling_dialog.set(true);
         }
         Key::Character(c) if cmd && c.eq_ignore_ascii_case("s") => {
             e.prevent_default();

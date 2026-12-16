@@ -8,6 +8,7 @@ What changed in each SCORMCraft release, newest first. The format follows
 
 ### Added
 
+- **Spell check** (#149). Misspelt words are underlined on the slide; right-click a text for suggestions, Ignore everywhere, or Add to my dictionary. Check Spelling (F7, or Home > Spelling) walks every text in the course: slides, layers, questions, feedback, notes, alt text, subtitles and the glossary. It works offline, in American and British English (a course in plain English accepts either). Other languages have no word list yet.
 - Help > About thanks everyone who has written code for SCORMCraft, each name linking to them on GitHub. Thank you, Daniele Zecca (@DZCyberZec), for Rise 360 import, the Italian studio, the video guard, choosing an imported course's language and the Simple / Advanced interface.
 - The look of questions belongs to the theme, and can be changed under File > Player: the header band, the answers' border, corners and picked colour, the Submit button's words, and a picture in the panel. Gradients and pictures in a theme now show; only plain colours did (#63).
 - Matching and drag-and-drop questions are really dragged: answers are tiles the learner drags to their places, by mouse or touch. A tile can also be picked and then its place picked, which is how it works from the keyboard. They were drop-down lists (#63).

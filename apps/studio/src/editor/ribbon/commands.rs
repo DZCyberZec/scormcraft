@@ -70,6 +70,8 @@ pub enum Cmd {
     QuestionPool,
     QuestionFile,
     FindReplace,
+    CheckSpelling,
+    ToggleSpelling,
     // Publish
     Preview,
     Present,
@@ -137,6 +139,8 @@ impl Cmd {
             Cmd::QuestionPool,
             Cmd::QuestionFile,
             Cmd::FindReplace,
+            Cmd::CheckSpelling,
+            Cmd::ToggleSpelling,
             Cmd::Preview,
             Cmd::Present,
             Cmd::Export,
@@ -369,7 +373,7 @@ const HOME: &[Group] = &[
     },
     Group { name: mark("Font"), items: &[Widget(self::Widget::TextFormat)] },
     Group { name: mark("Drawing"), items: &[Widget(self::Widget::ShapeColours), Widget(self::Widget::ArrangeTools), Stack(&[btn(DeleteSelected, mark("Delete"), mark("Delete (Del)"), "delete")])] },
-    Group { name: mark("Editing"), items: &[Big(btn(FindReplace, mark("Find"), mark("Find and replace in the whole course (⌘F)"), "search"))] },
+    Group { name: mark("Editing"), items: &[Big(btn(FindReplace, mark("Find"), mark("Find and replace in the whole course (⌘F)"), "search")), Stack(&[btn(CheckSpelling, mark("Spelling"), mark("Check the spelling of the whole course (F7)"), "spelling"), btn(ToggleSpelling, mark("Mark Misspellings"), mark("Underline misspelt words on the slide"), "check")])] },
     Group {
         name: mark("Publish"),
         items: &[
@@ -606,6 +610,7 @@ pub struct State {
     pub snap_guides: bool,
     pub rulers: bool,
     pub grid: bool,
+    pub spelling: bool,
     pub grid_snap: bool,
     pub fit: bool,
 }
@@ -635,6 +640,7 @@ impl Cmd {
             Cmd::ToggleSnapGuides => s.snap_guides,
             Cmd::ToggleRulers => s.rulers,
             Cmd::ToggleGrid => s.grid,
+            Cmd::ToggleSpelling => s.spelling,
             Cmd::ToggleGridSnap => s.grid_snap,
             Cmd::StoryView => s.story,
             Cmd::NormalView => !s.story,
