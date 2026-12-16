@@ -121,6 +121,7 @@ fn body(name: &str) -> &'static str {
         "layout-row" => r#"<rect x="3" y="6" width="5" height="12" rx="1"/><rect x="9.5" y="6" width="5" height="12" rx="1"/><rect x="16" y="6" width="5" height="12" rx="1"/>"#,
         "layout-column" => r#"<rect x="6" y="3" width="12" height="5" rx="1"/><rect x="6" y="9.5" width="12" height="5" rx="1"/><rect x="6" y="16" width="12" height="5" rx="1"/>"#,
         "layout-grid" => r#"<rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/>"#,
+        "ruler" => r#"<path d="M2 8h20v8H2zM6 8v3M10 8v4M14 8v3M18 8v4"/>"#,
         "grid" => r#"<path d="M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18"/>"#,
         _ => r#"<rect x="4" y="4" width="16" height="16" rx="2"/>"#,
     }

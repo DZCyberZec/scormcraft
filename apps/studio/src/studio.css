@@ -680,6 +680,14 @@ details.studio-section[open] summary { margin-bottom: 6px; }
 .canvas-rotate { position: absolute; border: 0 solid var(--accent); background: #fff; border-radius: 50%; cursor: grab; z-index: 3; box-shadow: 0 1px 2px rgba(16,24,40,.2); }
 .canvas-rotate:active { cursor: grabbing; }
 .canvas-marquee { position: absolute; border: 0 solid var(--accent); background: var(--accent-wash); pointer-events: none; z-index: 2; }
+.canvas-ruler { position: absolute; background-color: var(--surface); background-repeat: no-repeat; border: 1px solid var(--line); box-sizing: border-box; overflow: hidden; cursor: ns-resize; user-select: none; touch-action: none; font-size: 9px; line-height: 1; color: var(--muted); z-index: 3; }
+.canvas-ruler.down { cursor: ew-resize; }
+.canvas-ruler span { position: absolute; top: 1px; padding-left: 3px; pointer-events: none; }
+.canvas-ruler.down span { top: auto; left: 1px; padding: 3px 0 0; writing-mode: vertical-rl; }
+.ruler-guide { position: absolute; z-index: 5; touch-action: none; background: linear-gradient(var(--turn), transparent 3px, #0aa5c4 3px 4px, transparent 4px); }
+.ruler-guide:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+.ruler-guide.locked { pointer-events: none; }
+.ruler-guide-at { position: absolute; z-index: 6; padding: 2px 6px; border-radius: 4px; background: #075e70; color: #fff; font-size: 11px; pointer-events: none; }
 .canvas-guide { position: absolute; background: #f0386b; pointer-events: none; z-index: 4; }
 .motion-svg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; z-index: 3; }
 .motion-line { fill: none; stroke: var(--accent); stroke-linecap: round; pointer-events: none; }
