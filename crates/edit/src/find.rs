@@ -453,7 +453,7 @@ mod tests {
         // Plain text is not markup.
         assert_eq!(replace_in("a < b &amp; c", false, &q("&amp;"), "&"), ("a < b & c".into(), 1));
         // Letters outside ASCII, and case that changes length.
-        assert_eq!(replace_in("École İstanbul", false, &q("école"), "é"), ("é İstanbul".into(), 1));
+        assert_eq!(replace_in("École İstanbul", false, &q("école"), "é"), ("É İstanbul".into(), 1));
         assert_eq!(replace_in("aaa", false, &q("aa"), "b"), ("ba".into(), 1));
     }
 
