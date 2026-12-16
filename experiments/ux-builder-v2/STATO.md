@@ -31,7 +31,7 @@ Il codice di `6e6ec4f` chiude i difetti di perdita dati e di annulla della revis
 
 ## Come riprendere
 ```
-cd "/Users/danielezecca/Documents/Cyberzec Data/ScormCraftbyDz/_rami/spike-ux-v2/experiments/ux-builder-v2"
+cd experiments/ux-builder-v2   # dalla radice del repository
 git status                  # branch spike/ux-articulate-v2-20261215
 ./avvia-builder.sh          # apre http://127.0.0.1:4175/app/index.html  (PORTA=4180 per cambiare porta)
 node --test prove/          # 200 test, meno di un secondo

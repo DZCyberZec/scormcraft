@@ -24,7 +24,7 @@ Lettore di schermo, Safari, Firefox, tocco, zoom reale al 200%, test con utenti,
 
 ## Per riprendere
 ```
-cd "/Users/danielezecca/Documents/Cyberzec Data/ScormCraftbyDz/_rami/spike-ux-articulate/experiments/ux-articulate"
+cd experiments/ux-articulate   # dalla radice del repository
 git status --short          # modifiche non committate
 node --test prove/          # 34 test dello stato
 ./avvia-demo.sh             # demo su http://127.0.0.1:4173
