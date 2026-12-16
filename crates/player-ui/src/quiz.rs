@@ -252,9 +252,7 @@ fn TextInput(on_answer: EventHandler<Answer>) -> Element {
 fn MatchingInputs(pairs: Vec<MatchPair>, on_answer: EventHandler<Answer>) -> Element {
     let ctl = use_context::<Ctl>();
     let mut chosen = use_signal(BTreeMap::<Id, Id>::new);
-    // Offer the matches in a different order than the prompts.
-    let mut options: Vec<_> = pairs.iter().map(|p| (p.id.clone(), ctl.text(&p.matches))).collect();
-    options.reverse();
+    let options: Vec<_> = shuffled(&pairs).into_iter().map(|p| (p.id.clone(), ctl.text(&p.matches))).collect();
     rsx! {
         for p in pairs.iter() {
             label { key: "{p.id}", class: "scormcraft-match",
@@ -280,6 +278,19 @@ fn MatchingInputs(pairs: Vec<MatchPair>, on_answer: EventHandler<Answer>) -> Ele
             }
         }
     }
+}
+
+/// The pairs in an order that doesn't give the answers away, and that is the
+/// same each time the question shows: by a hash of their ids.
+fn shuffled(pairs: &[MatchPair]) -> Vec<&MatchPair> {
+    let hash = |p: &MatchPair| p.id.as_str().bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3));
+    let mut out: Vec<&MatchPair> = pairs.iter().collect();
+    out.sort_by_key(|p| hash(p));
+    // Chance put them in the order of the prompts: any other will do.
+    if out.iter().zip(pairs).all(|(a, b)| a.id == b.id) && !out.is_empty() {
+        out.rotate_left(1);
+    }
+    out
 }
 
 /// A select per item, offering every drop zone.
@@ -405,5 +416,26 @@ pub fn FeedbackDialog() -> Element {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn matching_answers_are_shuffled_the_same_way_each_time() {
+        let pair = |n: usize| -> MatchPair {
+            serde_json::from_value(serde_json::json!({ "id": format!("{n:08x}-0000-4000-8000-000000000000"), "prompt": { "en": "a" }, "match": { "en": "b" } })).unwrap()
+        };
+        for len in 2..12 {
+            let pairs: Vec<MatchPair> = (0..len).map(pair).collect();
+            let order = |p: &[MatchPair]| shuffled(p).into_iter().map(|p| p.id.clone()).collect::<Vec<_>>();
+            let once = order(&pairs);
+            assert_eq!(once, order(&pairs));
+            assert_ne!(once, pairs.iter().map(|p| p.id.clone()).collect::<Vec<_>>(), "{len} answers in the order of the prompts");
+            assert_eq!(once.iter().collect::<std::collections::BTreeSet<_>>().len(), len);
+        }
+        assert!(shuffled(&[]).is_empty());
     }
 }

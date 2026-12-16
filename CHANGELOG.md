@@ -8,6 +8,7 @@ What changed in each SCORMCraft release, newest first. The format follows
 
 ### Added
 
+- Quiz questions: set how many tries a learner gets (for one question or the whole course), the points a wrong answer costs, and what learners are told after a right answer, a wrong one, or one answer in particular. The player already did all three, but only imported courses could use them (#63).
 - A learner sent to review a topic after a wrong answer has a "Back to the question" button over the slides until they are back, so a review slide can sit anywhere in the course (#62).
 - Choose what completes the course, in Course settings: every slide finished, a number or share of slides viewed, a quiz score, a variable, or a mix where all or any must be true. A rule no learner could meet says why, and a course that would be complete the moment it opens is pointed out (#62).
 - **Every trigger in the course in one list** (#62), from All Triggers on the ribbon or "All in course" in the Triggers pane. Search it, show only those with a problem (a deleted slide, layer, object or variable, or nothing to do) or of one kind, open one to fix it, and switch on, switch off or delete many at once as one undo step.
@@ -34,6 +35,7 @@ What changed in each SCORMCraft release, newest first. The format follows
 
 ### Fixed
 
+- Matching questions shuffle their answers. They were only listed backwards, so the last answer always belonged to the first term.
 - Deleting a variable that a course completion rule tests now counts that use in the warning and takes the rule out, instead of leaving a course nobody can complete.
 - Escape closes the trigger and variable dialogs whatever is in focus. With a list or a field in focus it did nothing.
 - A sentence with bold, a link or other formatting in it no longer breaks onto a new line at each change, when its text isn't in a paragraph (as in hand-written and some generated courses). The Typewriter effect did the same while it typed.
