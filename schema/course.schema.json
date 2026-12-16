@@ -6462,6 +6462,13 @@
             }
           ]
         },
+        "savedStyles": {
+          "description": "The `textStyles` and `buttonStyles` the author saved, by id. They stay\nwhen another design is applied. (Added in 1.7.0.)",
+          "items": {
+            "$ref": "#/$defs/Id"
+          },
+          "type": "array"
+        },
         "textStyles": {
           "default": [],
           "items": {
@@ -8047,7 +8054,7 @@
       ]
     }
   },
-  "$id": "urn:scormcraft:course:1.6.0",
+  "$id": "urn:scormcraft:course:1.7.0",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "properties": {
     "a11y": {
@@ -8141,7 +8148,7 @@
       "type": "array"
     },
     "schemaVersion": {
-      "default": "1.6.0",
+      "default": "1.7.0",
       "description": "Format version the document was written in. A document without one\nis read as the current version, which is only right while there has\nnever been a second version.",
       "type": "string"
     },
@@ -8207,6 +8214,6 @@
     "metadata",
     "scenes"
   ],
-  "title": "SCORMCraft course, format 1.6.0",
+  "title": "SCORMCraft course, format 1.7.0",
   "type": "object"
 }

@@ -929,6 +929,8 @@ details.studio-section[open] summary { margin-bottom: 6px; }
 .pool-questions li { display: flex; flex-direction: column; gap: 2px; }
 
 /* File > Info: accessibility findings, each with a way to it. */
+.style-tools { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+.style-tools input { flex: 1 1 100%; min-width: 0; }
 .find-fields { display: grid; gap: 8px; }
 .find-fields input { flex: 1; min-width: 0; }
 .find-options { display: flex; flex-wrap: wrap; gap: 6px 20px; }

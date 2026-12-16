@@ -44,6 +44,7 @@ mod review_file;
 mod ribbon;
 mod slide_props;
 mod splitter;
+mod styles;
 mod statusbar;
 mod story;
 mod themes;

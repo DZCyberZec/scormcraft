@@ -8,6 +8,9 @@ What changed in each SCORMCraft release, newest first. The format follows
 
 ### Added
 
+- **Saved styles** (#58). Save a text's or a button's look under a name in the Format pane, then give it to others from the style list. "Update the style" restyles everything that uses it. Your styles stay when you switch to another design. Course format 1.7.0 (`theme.savedStyles`).
+- **Move objects between a slide and its layers** from the right-click menu. Their effects move with them, and triggers keep working.
+- **Copy as CSS** in the same menu copies an object's look, with theme colours and fonts written out.
 - **Find and replace in the whole course** (#58), on the Home tab or with ⌘F / Ctrl+F. It searches slides, layers, masters, components, questions, answers, feedback, alt text, notes, subtitles, the glossary and button labels, in every language of the course. Each match is listed in context with a way to go to it; untick the ones to leave alone. A word that is half bold is still found and keeps its formatting, the replacement follows the capitals of what it replaces, and it is all one undo step.
 - **Imports end with a check of their colours** (#91). When a Storyline, PowerPoint or SCORM import has text that is hard to read on what is behind it, the import opens a list: one row per colour, showing the words as they look, with Keep, the nearest readable shade, white, black or any colour you pick. Nothing changes unless you apply it. The same choices are in File > Info ("Fix the colours…"), as one undo step.
 - **Branch on the quiz score** (#96). Variables has a new "Add quiz score" button that adds the score percent, pass percent, score points, pass points and maximum points as variables the player keeps up to date. Triggers can test them ("if Quiz.ScorePercent ≥ Quiz.PassPercent, jump to Certificate") or run when they change, and nothing can set them by mistake. Storyline triggers that test a quiz's score now import instead of being skipped. SCORMCraft keeps one score for the whole course, so the import notes say when a file tests more than one quiz.
@@ -22,6 +25,8 @@ What changed in each SCORMCraft release, newest first. The format follows
 
 ### Fixed
 
+- The updater could leave the old copy of the app behind when two of its steps ran at the same moment.
+- The Format pane's Weight list shows and offers every weight, from Thin to the heaviest. A semi-bold or extra-bold heading used to read "Regular" there.
 - **The contrast check sees what the learner sees.** It follows the order the player paints in: a text's own fill, shapes inside groups, layers over the slide, hidden panels and stacked backgrounds all count, and text over a picture is left alone instead of reported. It also checks words coloured inside a text, not just the text's main colour.
 
 ## [0.2.1] - 2026-12-03

@@ -32,6 +32,7 @@ use super::actions::{self, Arrange};
 use super::icons::Icon;
 use super::flow as model;
 use super::layers;
+use super::styles;
 use super::ui::{Ui, Zoom};
 use super::Doc;
 use crate::i18n::tr;
@@ -553,6 +554,9 @@ fn BlockMenu(x: f64, y: f64, on_close: EventHandler<()>) -> Element {
     let mut ui = use_context::<Ui>();
     let one = doc.selection.read().len() == 1;
     let can_paste = !ui.clipboard.read().is_empty();
+    let layers = styles::layer_targets(doc);
+    // Kept on screen when opened near the bottom.
+    let tall = 470 + 33 * layers.len();
     let run = move |f: &dyn Fn()| {
         f();
         on_close.call(());
@@ -565,7 +569,7 @@ fn BlockMenu(x: f64, y: f64, on_close: EventHandler<()>) -> Element {
             class: "context-menu",
             role: "menu",
             "aria-label": tr("Block commands"),
-            style: "position:fixed;left:{x}px;top:{y}px;",
+            style: "position:fixed;left:min({x}px, calc(100vw - 260px));top:max(8px, min({y}px, calc(100vh - {tall}px)));max-height:calc(100vh - 16px);overflow:auto;",
             onmounted: {
                 let dom_id = dom_id.clone();
                 move |_| a11y::menu_keys(&dom_id, &opener)
@@ -594,6 +598,13 @@ fn BlockMenu(x: f64, y: f64, on_close: EventHandler<()>) -> Element {
             button { r#type: "button", role: "menuitem", onclick: move |_| run(&|| tools::flip_selection(doc, true)), {tr("Flip Horizontal")} }
             button { r#type: "button", role: "menuitem", onclick: move |_| run(&|| tools::flip_selection(doc, false)), {tr("Flip Vertical")} }
             hr {}
+            if !layers.is_empty() {
+                for (layer , label) in layers {
+                    button { key: "{layer:?}", r#type: "button", role: "menuitem", onclick: move |_| run(&|| styles::move_selection(doc, layer.clone())), "{label}" }
+                }
+                hr {}
+            }
+            button { r#type: "button", role: "menuitem", disabled: !one, onclick: move |_| run(&|| if let [b] = actions::selected_blocks(doc).as_slice() { crate::page::copy_text(&styles::css(&doc.course.peek(), b)) }), {tr("Copy as CSS")} }
             button { r#type: "button", role: "menuitem", onclick: move |_| { ui.format_pane.set(true); on_close.call(()); }, {tr("Format…")} }
         }
     }
