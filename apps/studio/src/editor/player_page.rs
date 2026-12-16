@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use dioxus::prelude::*;
 use scormcraft_core::schema::{
-    ChromeScheme, Density, PhonePanels, PlayerLayout, PlayerPreset, RegionName, Widget, MAX_WIDGETS,
+    CaptionPosition, CaptionStyle, ChromeScheme, Density, PhonePanels, PlayerConfig, PlayerLayout, PlayerPreset, RegionName, Widget, MAX_WIDGETS,
 };
 use scormcraft_core::{Color, Validate};
 use scormcraft_edit::Op;
@@ -239,6 +239,7 @@ pub fn PlayerPage() -> Element {
                         }
                     }
                 }
+                SubtitlesCard { message }
                 for (name , title) in REGIONS {
                     RegionEditor { key: "{title}", name, title, layout: layout.clone(), message }
                 }
@@ -298,14 +299,133 @@ fn hex_or(value: &str, fallback: &str) -> String {
     if value.len() == 7 && value.starts_with('#') { value.to_owned() } else { fallback.to_owned() }
 }
 
+/// Apply `change` to the course's player settings, if the result is valid.
+fn update_config(doc: Doc, mut message: Signal<Option<String>>, change: impl FnOnce(&mut PlayerConfig)) {
+    let mut config = doc.course.peek().player.clone().unwrap_or_default();
+    change(&mut config);
+    if let Err(e) = config.check() {
+        message.set(Some(e.0.first().map(|i| i.message.clone()).unwrap_or_default()));
+        return;
+    }
+    message.set(None);
+    doc.edit(Op::SetPlayer { player: Some(config) }, Some("player"));
+}
+
+/// How the subtitles of a slide's voiceover look, and whether they start on.
+/// A learner can still make them larger or pick other colours.
+#[component]
+fn SubtitlesCard(message: Signal<Option<String>>) -> Element {
+    let doc = use_context::<Doc>();
+    let config = doc.course.read().player.clone().unwrap_or_default();
+    let style = config.caption_style.clone();
+    let opacity = (style.background_opacity * 100.0).round();
+    let sample = format!(
+        "padding:0.2em 0.6em;border-radius:0.25em;font-size:{}px;color:{};background:color-mix(in srgb, {} {opacity}%, transparent);",
+        style.font_size_px.min(40), style.color, style.background_color
+    );
+    rsx! {
+        div { class: "backstage-card",
+            h2 { {tr("Subtitles")} }
+            p { class: "studio-muted", {tr("How a voiceover's subtitles look. Learners can change the size and colours for themselves.")} }
+            div { class: "player-caption-sample", "aria-hidden": "true",
+                span { style: "{sample}", {tr("Subtitles will look like this")} }
+            }
+            label { class: "player-check",
+                input {
+                    r#type: "checkbox",
+                    checked: config.show_captions,
+                    onchange: move |e| update_config(doc, message, |c| c.show_captions = e.checked()),
+                }
+                {tr("Show subtitles from the start")}
+            }
+            div { class: "player-fields",
+                label { class: "player-field",
+                    span { {trf!("Subtitle size: {n} px", n = style.font_size_px)} }
+                    input {
+                        r#type: "range",
+                        min: "10",
+                        max: "72",
+                        step: "1",
+                        value: "{style.font_size_px}",
+                        "aria-label": tr("Subtitle size"),
+                        oninput: move |e| if let Ok(v) = e.value().parse::<u32>() {
+                            update_config(doc, message, |c| c.caption_style.font_size_px = v);
+                        },
+                    }
+                }
+                label { class: "player-field",
+                    span { {trf!("Background strength: {n}%", n = opacity)} }
+                    input {
+                        r#type: "range",
+                        min: "0",
+                        max: "100",
+                        step: "5",
+                        value: "{opacity}",
+                        "aria-label": tr("Background strength"),
+                        oninput: move |e| if let Ok(v) = e.value().parse::<f64>() {
+                            update_config(doc, message, |c| c.caption_style.background_opacity = v / 100.0);
+                        },
+                    }
+                }
+                label { class: "player-field",
+                    span { {tr("Subtitle text")} }
+                    input {
+                        r#type: "color",
+                        value: hex_or(style.color.as_ref(), "#ffffff"),
+                        "aria-label": tr("Subtitle text"),
+                        onchange: move |e| if let Ok(v) = Color::try_from(e.value()) {
+                            update_config(doc, message, |c| c.caption_style.color = v);
+                        },
+                    }
+                }
+                label { class: "player-field",
+                    span { {tr("Subtitle background")} }
+                    input {
+                        r#type: "color",
+                        value: hex_or(style.background_color.as_ref(), "#000000"),
+                        "aria-label": tr("Subtitle background"),
+                        onchange: move |e| if let Ok(v) = Color::try_from(e.value()) {
+                            update_config(doc, message, |c| c.caption_style.background_color = v);
+                        },
+                    }
+                }
+                label { class: "player-field",
+                    span { {tr("Place on the slide")} }
+                    select {
+                        "aria-label": tr("Place on the slide"),
+                        onchange: move |e| {
+                            let to = if e.value() == "top" { CaptionPosition::Top } else { CaptionPosition::Bottom };
+                            update_config(doc, message, |c| c.caption_style.position = to);
+                        },
+                        option { value: "bottom", selected: style.position == CaptionPosition::Bottom, {tr("Bottom")} }
+                        option { value: "top", selected: style.position == CaptionPosition::Top, {tr("Top")} }
+                    }
+                }
+                button {
+                    r#type: "button",
+                    class: "studio-button small ghost",
+                    disabled: style == CaptionStyle::default(),
+                    onclick: move |_| update_config(doc, message, |c| c.caption_style = CaptionStyle::default()),
+                    {tr("Reset subtitles")}
+                }
+            }
+        }
+    }
+}
+
 /// The real player, playing the course as edited. It restarts when the
 /// layout changes, so each change is seen from the start.
 #[component]
 fn Preview(phone: bool) -> Element {
     let doc = use_context::<Doc>();
     let course = doc.course.read().clone();
-    // A new theme or language restarts the preview.
-    let key = format!("{}-{}", serde_json::to_string(&course.theme).unwrap_or_default(), course.metadata.language);
+    // A new theme, subtitle style or language restarts the preview.
+    let key = format!(
+        "{}-{}-{}",
+        serde_json::to_string(&course.theme).unwrap_or_default(),
+        serde_json::to_string(&course.player).unwrap_or_default(),
+        course.metadata.language
+    );
     let start_at = doc.slide.read().clone();
     let base = crate::api::media_base(&doc.tenant.read());
     let mut shown = (*course).clone();

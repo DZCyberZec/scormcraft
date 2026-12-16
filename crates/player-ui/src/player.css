@@ -299,6 +299,20 @@ body { background: var(--scormcraft-bg); color: var(--scormcraft-text); font: 15
 .scormcraft-captions-below { width: 100%; padding: 10px 14px; border-radius: var(--scormcraft-rs); background: rgba(15,20,30,.88); color: #fff; font-size: 16px; line-height: 1.45; text-align: center; }
 .scormcraft-captions-below:empty { display: none; }
 
+/* Subtitle settings, and the subtitles a browser draws over a video. */
+.scormcraft-choices { display: flex; flex-wrap: wrap; gap: 8px; border: 0; margin: 0; padding: 0; min-width: 0; }
+.scormcraft-choices legend { padding: 0; margin-bottom: 6px; font-weight: 700; font-size: 15px; }
+.scormcraft-choice { appearance: none; font: inherit; font-size: 15px; min-height: 40px; padding: 0 14px; cursor: pointer; border: 1px solid var(--scormcraft-border); border-radius: var(--scormcraft-rs); background: var(--scormcraft-surface); color: var(--scormcraft-text); }
+.scormcraft-choice[aria-pressed="true"] { border-color: var(--scormcraft-accent); background: var(--scormcraft-accent); color: var(--scormcraft-accent-text); font-weight: 700; }
+.scormcraft-caption-sample { position: relative; flex: none; display: flex; align-items: center; justify-content: center; min-height: 96px; padding: 8px; border-radius: var(--scormcraft-rs); background: linear-gradient(135deg, #5b7fa6, #c9b48a); text-align: center; overflow: hidden; }
+[data-caption-size="small"] video::cue { font-size: 80%; }
+[data-caption-size="large"] video::cue { font-size: 140%; }
+[data-caption-size="larger"] video::cue { font-size: 180%; }
+[data-caption-size="largest"] video::cue { font-size: 240%; }
+[data-caption-look="white-on-black"] video::cue { color: #fff; background: #000; }
+[data-caption-look="yellow-on-black"] video::cue { color: #fe0; background: #000; }
+[data-caption-look="black-on-white"] video::cue { color: #000; background: #fff; }
+
 .scormcraft-toast { position: absolute; z-index: 40; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; gap: 12px; align-items: center; max-width: calc(100% - 32px); padding: 10px 14px; border-radius: var(--scormcraft-r); background: var(--scormcraft-text); color: var(--scormcraft-bg); box-shadow: 0 6px 24px rgba(0,0,0,.25); }
 .scormcraft-toast button { all: unset; cursor: pointer; font-size: 18px; padding: 0 4px; }
 .scormcraft-toast button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 4px; }

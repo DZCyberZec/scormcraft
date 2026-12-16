@@ -395,6 +395,12 @@ impl SlideAudio {
         SlideAudio { src, autoplay: true, duration_ms: None, captions: BTreeMap::new(), generated: BTreeMap::new() }
     }
 
+    /// How long the recording is, in ms: its stated length, else until its
+    /// last subtitle ends, so subtitles run even when no one gave a length.
+    pub fn length_ms(&self) -> f64 {
+        self.duration_ms.unwrap_or_else(|| self.captions.values().flatten().map(|c| c.end).fold(0.0, f64::max))
+    }
+
     /// The subtitle showing at `ms` into the recording, in `locale`.
     pub fn caption_at(&self, locale: &LocaleKey, ms: f64) -> Option<&CaptionCue> {
         self.captions.get(locale)?.iter().find(|c| c.start <= ms && ms < c.end)

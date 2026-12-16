@@ -16,7 +16,9 @@ use scormcraft_render::css::{Assets, BaseUrl};
 
 use crate::chrome::{activation_stays_here, Bar};
 use crate::dialog::Dialog;
+use crate::captions::CaptionSettings;
 use crate::focus;
+use crate::prefs::{self, CaptionLook, CaptionPrefs, Prefs};
 use crate::guard::{mobile_device, use_video_guard, GuardDialog};
 use crate::lms::{self, Lms};
 use crate::look::look;
@@ -67,6 +69,10 @@ pub struct Ctl {
     pub volume: Signal<f64>,
     pub muted: Signal<bool>,
     pub locale: Signal<String>,
+    /// How the learner wants subtitles to look.
+    pub caption: Signal<CaptionPrefs>,
+    /// Whether the learner's choices are kept for next time.
+    remember: bool,
     /// Base URL that relative media paths resolve against.
     pub base: Signal<String>,
     /// The slide's voiceover audio.
@@ -166,13 +172,34 @@ impl Ctl {
         self.narration.sync(want);
     }
 
+    /// Keep a choice for next time, where the player does that.
+    fn keep(self, change: impl FnOnce(&mut Prefs)) {
+        if self.remember {
+            prefs::update(change);
+        }
+    }
+
+    /// Subtitles on or off.
+    pub fn set_captions(self, on: bool) {
+        self.send(Input::SetCaptions { on });
+        self.keep(|p| p.subtitles = Some(on));
+    }
+
+    /// How subtitles look.
+    pub fn set_caption_look(mut self, caption: CaptionPrefs) {
+        self.caption.set(caption);
+        self.keep(|p| p.caption = caption);
+    }
+
     pub fn set_speed(mut self, speed: f64) {
         self.speed.set(speed);
+        self.keep(|p| p.speed = Some(speed));
         self.levels();
     }
 
     pub fn set_volume(mut self, volume: f64) {
         self.volume.set(volume.clamp(0.0, 1.0));
+        self.keep(|p| p.volume = Some(volume));
         self.muted.set(false);
         self.levels();
     }
@@ -552,6 +579,9 @@ pub fn Player(
     /// An xAPI launch, from [`crate::xapi_start`]. Wins over `lms`.
     #[props(default)] xapi: Option<crate::XapiStart>,
     #[props(default)] showing: Option<Signal<Option<Id>>>,
+    /// Keep the learner's volume, speed and subtitle choices on this device.
+    /// Off in an author's preview, which shows the course as designed.
+    #[props(default)] remember: bool,
 ) -> Element {
     // The player's own words follow the course's language.
     crate::i18n::set(crate::i18n::lang_for(course.metadata.language.as_str()));
@@ -579,12 +609,17 @@ pub fn Player(
             (session, resume)
         }
     });
+    let layout = course.theme.player.clone().unwrap_or_default().resolve();
+    let liked = use_hook(|| if remember { prefs::load().for_layout(&layout) } else { Prefs::default() });
     let engine = use_signal(|| {
         let mut engine = match resume.state.clone() {
             Some(saved) => Engine::resume(course.clone(), saved),
             None => Engine::new(course.clone(), seed),
         };
         engine.set_mobile_device(mobile_device());
+        if let Some(on) = liked.subtitles {
+            engine.handle(Input::SetCaptions { on });
+        }
         engine
     });
     let view = use_signal(View::default);
@@ -599,10 +634,12 @@ pub fn Player(
         feedback_open: use_signal(|| false),
         retry_epoch: use_signal(|| 0),
         drafts: use_signal(BTreeMap::new),
-        speed: use_signal(|| 1.0),
-        volume: use_signal(|| 1.0),
+        speed: use_signal(|| liked.speed.unwrap_or(1.0)),
+        volume: use_signal(|| liked.volume.unwrap_or(1.0)),
         muted: use_signal(|| false),
         locale,
+        caption: use_signal(|| liked.caption),
+        remember,
         base: base_url,
         narration,
         layer_focus: use_signal(Vec::new),
@@ -615,7 +652,6 @@ pub fn Player(
         }
     });
     use_drop(move || narration.stop());
-    let layout = course.theme.player.clone().unwrap_or_default().resolve();
     let look = look(&course, &layout);
     let shell = use_shell(layout);
 
@@ -664,6 +700,7 @@ pub fn Player(
     let sheet = layout.phone_panels == PhonePanels::Sheet;
     let popup = *shell.popup.read();
     let exit = *shell.exit.read();
+    let caption = *ctl.caption.read();
     let mut shell_phone = shell.phone;
 
     if exit == Exit::Left {
@@ -682,6 +719,9 @@ pub fn Player(
             "data-density": look.density,
             "data-contrast": contrast,
             "data-phone": "{phone}",
+            // The subtitles a browser draws over a video follow these too.
+            "data-caption-size": caption.size.slug(),
+            "data-caption-look": caption.look.slug(),
             // Not a tab stop (it has no ring to show), but it can hold focus so
             // the arrow keys work from the start and after a panel closes.
             tabindex: "-1",
@@ -760,6 +800,9 @@ pub fn Player(
             }
             if let Some(panel) = popup {
                 Popup { panel }
+            }
+            if *shell.captions.read() {
+                CaptionSettings {}
             }
             if exit == Exit::Asking {
                 ExitDialog {}
@@ -848,7 +891,16 @@ fn CaptionsBelow() -> Element {
         return rsx! {};
     }
     let text = e.caption_now(&locale).map(|c| c.text.clone()).unwrap_or_default();
-    rsx! { div { class: "scormcraft-captions-below", "aria-live": "polite", "aria-atomic": "true", "{text}" } }
+    let style = ctl.caption.read().over(course_captions(&e));
+    let fill = (style.background_opacity * 100.0).round();
+    // The course's own colours are for over the slide; below it, only the learner's.
+    // Always set: a style that leaves a colour out would keep the last one.
+    let colors = match ctl.caption.read().look {
+        CaptionLook::Course => "color:#fff;background:rgba(15,20,30,.88);".to_owned(),
+        _ => format!("color:{};background:color-mix(in srgb, {} {fill}%, transparent);", style.color, style.background_color),
+    };
+    let size = (16.0 * ctl.caption.read().size.factor()).round();
+    rsx! { div { class: "scormcraft-captions-below", style: "font-size:{size}px;{colors}", "aria-live": "polite", "aria-atomic": "true", "{text}" } }
 }
 
 /// A slide's transition, or its scene's when it has none.
@@ -1065,6 +1117,11 @@ fn PhonePage(slide_id: Id, transition: Option<SlideTransition>, scale: f64, min_
     }
 }
 
+/// How the author wants subtitles to look.
+pub(crate) fn course_captions(e: &Engine) -> scormcraft_core::schema::CaptionStyle {
+    e.course().player.as_ref().map(|p| p.caption_style.clone()).unwrap_or_default()
+}
+
 /// The subtitle at the slide clock, when the learner has them on.
 #[component]
 fn SubtitleOverlay() -> Element {
@@ -1075,7 +1132,7 @@ fn SubtitleOverlay() -> Element {
         return rsx! {};
     }
     let text = if e.captions_on() { e.caption_now(&locale).map(|c| c.text.clone()) } else { None };
-    let style = e.course().player.as_ref().map(|p| p.caption_style.clone()).unwrap_or_default();
+    let style = ctl.caption.read().over(course_captions(&e));
     drop(e);
     rsx! { Captions { text, style } }
 }

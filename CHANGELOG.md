@@ -8,6 +8,9 @@ What changed in each SCORMCraft release, newest first. The format follows
 
 ### Added
 
+- **Learners choose how subtitles look.** The Aa button next to CC sets their size (up to 2.4 times), colours (white on black, yellow on black, black on white) and whether they sit at the top or bottom, with a sample. The size and colours also apply to the subtitles on videos, in browsers that allow it.
+- **The player remembers the learner's choices** (#57): subtitles, volume and speed carry over to the next visit on the same device. Nothing is sent to the LMS.
+- **Design the subtitles** on File > Player: size, colours, background strength, place, and whether they start on.
 - **Rulers and guides** (#58). Turn on Rulers on the View tab, then drag a guide from a ruler onto the slide. Objects snap to guides, and guides snap to objects, the slide's centre and the grid. Arrow keys move a focused guide, Delete or dragging it off the slide removes it, and they can be locked. Guides are saved with the slide and learners never see them.
 - **Saved styles** (#58). Save a text's or a button's look under a name in the Format pane, then give it to others from the style list. "Update the style" restyles everything that uses it. Your styles stay when you switch to another design. Course format 1.7.0 (`theme.savedStyles`).
 - **Move objects between a slide and its layers** from the right-click menu. Their effects move with them, and triggers keep working.
@@ -26,6 +29,8 @@ What changed in each SCORMCraft release, newest first. The format follows
 
 ### Fixed
 
+- In the player, closing a dialog or panel gives keyboard focus back to the button that opened it. It was lost, so keyboard and screen-reader users started again from the top of the page.
+- Subtitles on a voiceover whose length isn't recorded play to the end instead of stopping at the first one.
 - The updater could leave the old copy of the app behind when two of its steps ran at the same moment.
 - The Format pane's Weight list shows and offers every weight, from Thin to the heaviest. A semi-bold or extra-bold heading used to read "Regular" there.
 - **The contrast check sees what the learner sees.** It follows the order the player paints in: a text's own fill, shapes inside groups, layers over the slide, hidden panels and stacked backgrounds all count, and text over a picture is left alone instead of reported. It also checks words coloured inside a text, not just the text's main colour.
