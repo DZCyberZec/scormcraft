@@ -658,6 +658,13 @@ details.studio-section[open] summary { margin-bottom: 6px; }
 .variables-dialog { width: min(760px, calc(100vw - 32px)); }
 .variables-add { display: flex; gap: 10px; align-items: flex-end; padding: 6px 0 12px; }
 .variables-add .studio-field { width: 160px; }
+.completion-rules { align-self: stretch; min-width: 0; margin: 4px 0 0; padding: 0; border: 0; display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.completion-rules legend { padding: 0 0 6px; font-weight: 600; color: var(--ink); }
+.completion-rules > .studio-button { align-self: flex-start; }
+.completion-rule { display: flex; flex-direction: column; gap: 8px; padding: 8px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--bg); }
+.completion-rule-head { display: flex; align-items: flex-end; gap: 6px; }
+.completion-rule-head .studio-field { flex: 1; }
+.completion-warning { margin: 0; padding: 6px 10px; border-radius: var(--r); background: var(--warn-soft); color: var(--ink); font-size: 12px; }
 .variables-list { flex: 1; min-height: 80px; overflow: auto; margin: 0 -22px; padding: 0 22px; }
 .variable-row { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; gap: 8px 10px; padding: 12px 0; border-top: 1px solid var(--line-soft); align-items: end; }
 .variable-use { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 12px; }

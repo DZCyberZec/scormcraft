@@ -6,6 +6,7 @@
 mod asset_picker;
 pub(crate) use asset_picker::UploadButton;
 mod block;
+mod completion;
 pub(crate) mod fields;
 mod flow;
 mod slide;

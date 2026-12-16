@@ -14,7 +14,7 @@ use super::pick::{block_options, id_value, parse_id, variable_options, Opt, Sele
 use crate::editor::Doc;
 use crate::i18n::tr;
 
-fn op_key(op: ComparisonOperator) -> &'static str {
+pub fn op_key(op: ComparisonOperator) -> &'static str {
     match op {
         ComparisonOperator::Eq => "eq",
         ComparisonOperator::Ne => "ne",
@@ -25,7 +25,7 @@ fn op_key(op: ComparisonOperator) -> &'static str {
     }
 }
 
-fn op_label(op: ComparisonOperator) -> String {
+pub fn op_label(op: ComparisonOperator) -> String {
     match op {
         ComparisonOperator::Eq => tr("= is equal to"),
         ComparisonOperator::Ne => tr("≠ is not equal to"),
