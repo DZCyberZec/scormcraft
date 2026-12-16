@@ -12,6 +12,7 @@ use scormcraft_player::{Answer, Input};
 use crate::app::Ctl;
 use crate::dialog::Dialog;
 use crate::icons::{self, Icon};
+use crate::board::{Board, Place, Placed, Tile};
 use crate::shell::Shell;
 
 /// The slide's questions, in a panel over it. With `all` false, questions
@@ -142,10 +143,12 @@ fn QuestionView(question: Question) -> Element {
             rsx! { ChoiceInputs { name, choices: choices.clone(), multiple: *allow_multiple, reveal, on_answer } }
         }
         QuestionKind::TrueFalse { correct_answer } => rsx! { TrueFalseInputs { name, reveal: reveal.then_some(*correct_answer), on_answer } },
-        QuestionKind::FillInBlank { .. } => rsx! { TextInput { on_answer } },
-        QuestionKind::Matching { pairs } => rsx! { MatchingInputs { pairs: pairs.clone(), on_answer } },
+        QuestionKind::FillInBlank { accepted_answers, .. } => rsx! {
+            TextInput { right: reveal.then(|| accepted_answers.first().map(|a| a.value.clone())).flatten(), on_answer }
+        },
+        QuestionKind::Matching { pairs } => rsx! { MatchingInputs { pairs: pairs.clone(), reveal, on_answer } },
         QuestionKind::DragDrop { items, zones } => {
-            rsx! { PlacementInputs { items: items.clone(), zones: zones.clone(), on_answer } }
+            rsx! { PlacementInputs { items: items.clone(), zones: zones.clone(), reveal, on_answer } }
         }
     };
 
@@ -231,7 +234,7 @@ fn TrueFalseInputs(name: String, reveal: Option<bool>, on_answer: EventHandler<A
 }
 
 #[component]
-fn TextInput(on_answer: EventHandler<Answer>) -> Element {
+fn TextInput(right: Option<String>, on_answer: EventHandler<Answer>) -> Element {
     let mut text = use_signal(String::new);
     rsx! {
         input {
@@ -244,38 +247,30 @@ fn TextInput(on_answer: EventHandler<Answer>) -> Element {
                 on_answer.call(Answer::Text(e.value()));
             },
         }
+        if let Some(r) = right {
+            p { class: "scormcraft-right-answer", {trf!("Right answer: {answer}", answer = r)} }
+        }
     }
 }
 
-/// A select per prompt, offering every match.
+/// A matching question: each answer is a tile, each term a slot for one.
 #[component]
-fn MatchingInputs(pairs: Vec<MatchPair>, on_answer: EventHandler<Answer>) -> Element {
+fn MatchingInputs(pairs: Vec<MatchPair>, reveal: bool, on_answer: EventHandler<Answer>) -> Element {
     let ctl = use_context::<Ctl>();
-    let mut chosen = use_signal(BTreeMap::<Id, Id>::new);
-    let options: Vec<_> = shuffled(&pairs).into_iter().map(|p| (p.id.clone(), ctl.text(&p.matches))).collect();
+    let tiles: Vec<Tile> = shuffled(&pairs).into_iter().map(|p| Tile { key: p.id.to_string(), label: ctl.text(&p.matches) }).collect();
+    let places: Vec<Place> = pairs
+        .iter()
+        .map(|p| Place { key: p.id.to_string(), label: ctl.text(&p.prompt), right: reveal.then(|| ctl.text(&p.matches)) })
+        .collect();
     rsx! {
-        for p in pairs.iter() {
-            label { key: "{p.id}", class: "scormcraft-match",
-                span { "{ctl.text(&p.prompt)}" }
-                select {
-                    onchange: {
-                        let id = p.id.clone();
-                        move |e: Event<FormData>| {
-                            let mut map = chosen.write();
-                            // Back to "Choose…" clears the pick instead of keeping the old one.
-                            match Id::try_from(e.value()) {
-                                Ok(v) => { map.insert(id.clone(), v); }
-                                Err(_) => { map.remove(&id); }
-                            }
-                            on_answer.call(Answer::Pairs(map.clone()));
-                        }
-                    },
-                    option { value: "", {tr("Choose…")} }
-                    for (oid, otext) in options.iter() {
-                        option { key: "{oid}", value: "{oid}", "{otext}" }
-                    }
-                }
-            }
+        Board {
+            tiles,
+            places,
+            single: true,
+            on_change: move |placed: Placed| {
+                let pairs = placed.iter().filter_map(|(tile, term)| Some((Id::try_from(term.as_str()).ok()?, Id::try_from(tile.as_str()).ok()?)));
+                on_answer.call(Answer::Pairs(pairs.collect()));
+            },
         }
     }
 }
@@ -293,32 +288,25 @@ fn shuffled(pairs: &[MatchPair]) -> Vec<&MatchPair> {
     out
 }
 
-/// A select per item, offering every drop zone.
+/// A drag-and-drop question: each item is a tile, each zone takes any
+/// number of them.
 #[component]
-fn PlacementInputs(items: Vec<DragItem>, zones: Vec<DropZone>, on_answer: EventHandler<Answer>) -> Element {
+fn PlacementInputs(items: Vec<DragItem>, zones: Vec<DropZone>, reveal: bool, on_answer: EventHandler<Answer>) -> Element {
     let ctl = use_context::<Ctl>();
-    let mut placed = use_signal(BTreeMap::<Id, String>::new);
+    let tiles: Vec<Tile> = items.iter().map(|i| Tile { key: i.id.to_string(), label: ctl.text(&i.label) }).collect();
+    let belongs = |z: &DropZone| items.iter().filter(|i| i.zone == z.id).map(|i| ctl.text(&i.label)).collect::<Vec<_>>().join(", ");
+    let places: Vec<Place> = zones
+        .iter()
+        .map(|z| Place { key: z.id.clone(), label: ctl.text(&z.label), right: reveal.then(|| belongs(z)).map(|r| if r.is_empty() { "–".to_owned() } else { r }) })
+        .collect();
     rsx! {
-        for item in items.iter() {
-            label { key: "{item.id}", class: "scormcraft-match",
-                span { "{ctl.text(&item.label)}" }
-                select {
-                    onchange: {
-                        let id = item.id.clone();
-                        move |e: Event<FormData>| {
-                            let zone = e.value();
-                            let mut map = placed.write();
-                            // "Choose…" has an empty value: that is unplaced, not a wrong zone.
-                            if zone.is_empty() { map.remove(&id); } else { map.insert(id.clone(), zone); }
-                            on_answer.call(Answer::Placement(map.clone()));
-                        }
-                    },
-                    option { value: "", {tr("Choose…")} }
-                    for z in zones.iter() {
-                        option { key: "{z.id}", value: "{z.id}", "{ctl.text(&z.label)}" }
-                    }
-                }
-            }
+        Board {
+            tiles,
+            places,
+            single: false,
+            on_change: move |placed: Placed| {
+                on_answer.call(Answer::Placement(placed.into_iter().filter_map(|(item, zone)| Some((Id::try_from(item).ok()?, zone))).collect()));
+            },
         }
     }
 }

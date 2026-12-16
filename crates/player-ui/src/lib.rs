@@ -4,6 +4,7 @@
 #[macro_use]
 mod i18n;
 mod app;
+mod board;
 mod captions;
 mod chrome;
 mod dialog;
