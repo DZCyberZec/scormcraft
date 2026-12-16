@@ -387,6 +387,20 @@ impl Ctx<'_> {
     }
 }
 
+/// The colour to give new words on `slide`, when `usual` can't be read on
+/// its background: the theme's background or text colour, else white.
+/// `None` when `usual` will do, or a picture or gradient is behind it.
+pub fn text_color_on(slide: &Slide, theme: &Theme, usual: &scormcraft_core::Color) -> Option<scormcraft_core::Color> {
+    const NEEDED: f64 = 4.5;
+    let page = page_color(slide, theme)?;
+    let reads = |c: &str| resolve(c, theme).is_some_and(|c| contrast(c, page) >= NEEDED);
+    if reads(usual.as_str()) {
+        return None;
+    }
+    let found = ["var(--pd-background)", "var(--pd-text)", "#ffffff"].into_iter().find(|c| reads(c))?;
+    scormcraft_core::Color::try_from(found.to_owned()).ok()
+}
+
 /// The slide's own colour, from the same layers the player paints: the
 /// slide's stack (over the theme's, when it says so), else its background,
 /// else the theme's stack, all over the theme's background colour. `None`

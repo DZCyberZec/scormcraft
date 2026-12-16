@@ -21,6 +21,7 @@ use super::{BlockEvent, BlockView, Env, Glossary, WordMarks};
 use crate::css;
 use crate::flow::FlowParent;
 use crate::html;
+use crate::motion::Frame;
 
 #[component]
 pub(super) fn BlockContent(
@@ -29,6 +30,9 @@ pub(super) fn BlockContent(
     /// How much of a text block is typed so far, while Typewriter plays.
     #[props(default)]
     typed: Option<f64>,
+    /// The effects playing a paragraph at a time.
+    #[props(default)]
+    parts: Option<Frame>,
 ) -> Element {
     let env = use_context::<Env>();
     let id = block.id().clone();
@@ -37,7 +41,7 @@ pub(super) fn BlockContent(
             // Words in a text that is itself a button stay plain: a control
             // can't hold others.
             let glossary = try_consume_context::<Glossary>().filter(|g| !g.index.read().is_empty() && !super::has_click_trigger(&env.course(), &id));
-            text(&env, content, style, typed, glossary)
+            text(&env, content, style, typed, parts, glossary)
         }
         BlockKind::Image { src, alt, fit, filter, crop } => image(&env, src, alt, *fit, filter.as_ref(), crop.as_ref()),
         BlockKind::Video { src, provider, autoplay, captions, chapters } => {
@@ -94,7 +98,7 @@ fn plain_label(env: &Env, label: Option<&BlockLocalizedString>) -> String {
     label.map(|l| html::plain(&env.text(l))).unwrap_or_default()
 }
 
-fn text(env: &Env, content: &BlockLocalizedString, style: &TextStyle, typed: Option<f64>, glossary: Option<Glossary>) -> Element {
+fn text(env: &Env, content: &BlockLocalizedString, style: &TextStyle, typed: Option<f64>, parts: Option<Frame>, glossary: Option<Glossary>) -> Element {
     let html = html::sanitize(&env.text(content));
     let html = if env.editing { html } else { html::with_values(&html, &env.view.read().values) };
     let html = match &glossary {
@@ -108,6 +112,10 @@ fn text(env: &Env, content: &BlockLocalizedString, style: &TextStyle, typed: Opt
     };
     let html = match typed {
         Some(p) => html::typed(&html, p),
+        None => html,
+    };
+    let html = match parts {
+        Some(f) => html::in_parts(&html, |i, n| f.part_css(i, n)),
         None => html,
     };
     let html = html::in_one_flow(&html);

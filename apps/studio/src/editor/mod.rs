@@ -54,6 +54,7 @@ mod story;
 mod themes;
 mod thumbnails;
 mod timeline;
+mod timing;
 mod triggers;
 mod ui;
 mod variables;

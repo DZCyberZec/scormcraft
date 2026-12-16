@@ -537,6 +537,10 @@ pub fn BlockView(
     }
     if let Some(o) = frame.opacity {
         style.push_str(&format!("opacity:{:.3};", o * block.base.opacity));
+        // Not there yet, or gone: it can't be clicked, tabbed to or read.
+        if o <= 0.0 && !env.editing {
+            style.push_str("visibility:hidden;");
+        }
     }
     let mut transform = css::base_transform(&block.base);
     transform.extend(frame.transform.iter().cloned());
@@ -690,7 +694,7 @@ pub fn BlockView(
             onmouseleave: move |_| env.emit.call(BlockEvent::Leave(leave_id.clone())),
             onmousedown: move |_| env.emit.call(BlockEvent::Down(down_id.clone())),
             onmouseup: move |_| env.emit.call(BlockEvent::Up(up_id.clone())),
-            BlockContent { block: block.clone(), t_ms, typed }
+            BlockContent { block: block.clone(), t_ms, typed, parts: (!frame.parts.is_empty()).then(|| frame.clone()) }
         }
     }
 }
