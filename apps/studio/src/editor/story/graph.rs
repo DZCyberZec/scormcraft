@@ -28,8 +28,7 @@ pub enum EdgeKind {
     Path,
     /// A trigger's `goToSlide` or `goToScene`.
     Trigger,
-    /// A button or hotspot that goes to a slide. The player doesn't run
-    /// these yet, so they are drawn as intent, not as behaviour.
+    /// A button or hotspot that goes to a slide.
     Block,
     /// Where a quiz slide sends a learner who got it wrong.
     Remediation,

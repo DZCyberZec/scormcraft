@@ -113,7 +113,7 @@ fn QuestionPanel(slide: Slide, question_kind: QuestionKind, prompt: String, poin
             label { class: "studio-field wide",
                 span { {tr("Review slide when wrong")} }
                 select {
-                    title: tr("A learner who answers wrong can go to this slide from the feedback; the course's navigation rules don't stop it"),
+                    title: tr("A learner who answers wrong can go to this slide from the feedback, whatever the course's navigation rules, and a button takes them back to the question"),
                     onchange: question_setter(doc, &slide, "question.remediation", |q, e: FormEvent| {
                         q.base.remediation = Id::try_from(e.value()).ok().map(|slide_id| Remediation { slide_id });
                     }),

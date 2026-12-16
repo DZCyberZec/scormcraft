@@ -364,6 +364,7 @@ pub fn FeedbackDialog() -> Element {
                                 move |_| {
                                     close();
                                     ctl.send(Input::Remediate { question_id: id.clone() });
+                                    crate::focus::focus_id_later(crate::app::ROOT_ID);
                                 }
                             },
                             {tr("Review the topic")}

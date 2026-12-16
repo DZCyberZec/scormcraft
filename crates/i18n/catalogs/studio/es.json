@@ -51,7 +51,7 @@
   "A drawer from the left": "Un cajón desde la izquierda",
   "A hidden slide still plays when it is reached.": "Una diapositiva oculta se reproduce igualmente cuando se llega a ella.",
   "A layer is shown": "Se muestra una capa",
-  "A learner who answers wrong can go to this slide from the feedback; the course's navigation rules don't stop it": "Un alumno que responde mal puede ir a esta diapositiva desde la retroalimentación; las reglas de navegación del curso no se lo impiden",
+  "A learner who answers wrong can go to this slide from the feedback, whatever the course's navigation rules, and a button takes them back to the question": "Quien responde mal puede ir a esta diapositiva desde los comentarios, sean cuales sean las reglas de navegación del curso, y un botón lo lleva de vuelta a la pregunta",
   "A master draws its blocks (a logo, a footer) and background behind every slide that uses it.": "Un patrón dibuja sus bloques (un logo, un pie de página) y su fondo detrás de cada diapositiva que lo usa.",
   "A new link for them; the old one stops working": "Un enlace nuevo para ellos; el anterior deja de funcionar",
   "A new tab": "Una pestaña nueva",

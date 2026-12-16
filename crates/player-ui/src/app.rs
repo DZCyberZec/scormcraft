@@ -21,6 +21,7 @@ use crate::dialog::Dialog;
 use crate::captions::CaptionSettings;
 use crate::focus;
 use crate::prefs::{self, CaptionLook, CaptionPrefs, Prefs};
+use crate::icons::{self, Icon};
 use crate::guard::{mobile_device, use_video_guard, GuardDialog};
 use crate::lms::{self, Lms};
 use crate::look::look;
@@ -739,6 +740,7 @@ pub fn Player(
 
     rsx! {
         div {
+            id: ROOT_ID,
             class: "scormcraft-player",
             style: "{look.style}",
             "data-scheme": look.scheme,
@@ -799,6 +801,7 @@ pub fn Player(
                         SidePanel { region: RegionName::Left }
                     }
                     main { class: "scormcraft-main",
+                        ReturnToQuestion {}
                         div { class: "scormcraft-stagearea",
                             if ctl.engine.read().state().lightbox.is_some() {
                                 button {
@@ -842,6 +845,40 @@ pub fn Player(
             }
             if *ctl.guard_open.read() {
                 GuardDialog {}
+            }
+        }
+    }
+}
+
+/// The player itself, which takes focus when what had it goes away.
+pub(crate) const ROOT_ID: &str = "scormcraft-player";
+
+/// While the learner reviews a wrong answer: the way back to the question.
+/// Its own line over the slide, so every player layout has it.
+#[component]
+fn ReturnToQuestion() -> Element {
+    let ctl = use_context::<Ctl>();
+    let shown = {
+        let engine = ctl.engine.read();
+        engine.state().review_return.is_some() && engine.state().lightbox.is_none()
+    };
+    if !shown {
+        return rsx! {};
+    }
+    rsx! {
+        div { class: "scormcraft-review-return",
+            button {
+                r#type: "button",
+                class: "scormcraft-button",
+                // An arrow key pressed on it changes slides as anywhere; Enter and Space are its own.
+                onkeydown: activation_stays_here,
+                onclick: move |_| {
+                    ctl.send(Input::ReturnFromReview);
+                    // The button goes; the arrow keys must still work.
+                    focus::focus_id_later(ROOT_ID);
+                },
+                Icon { path: icons::PREV, size: 18, stroke: 2.2 }
+                span { {tr("Back to the question")} }
             }
         }
     }
