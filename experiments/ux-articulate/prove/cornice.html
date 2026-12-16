@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><title>Cornice di prova (solo collaudo)</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#888}iframe{border:0;background:#fff;transform-origin:0 0;display:block}</style></head>
+<body><!-- Serve per provare la demo a una finestra di dimensioni esatte: ?w=1366&h=768&z=0.9 (z = riduzione per stare nello schermo) -->
+<iframe id="f"></iframe>
+<script>
+const q = new URLSearchParams(location.search), w = +q.get('w') || 1366, h = +q.get('h') || 768, z = +q.get('z') || 1;
+const f = document.getElementById('f');
+f.style.width = w + 'px'; f.style.height = h + 'px'; f.style.transform = `scale(${z})`;
+f.src = q.get('src') || '../demo/index.html';
+</script></body></html>

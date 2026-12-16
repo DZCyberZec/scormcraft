@@ -15,7 +15,7 @@ use scormcraft_core::{Id, MediaSrc};
 
 use crate::css::{self, Assets, BaseUrl};
 use crate::flow::FlowParent;
-use crate::{motion, states, theme};
+use crate::{html, motion, states, theme};
 
 mod captions;
 mod content;
@@ -24,6 +24,35 @@ pub(crate) mod video;
 pub use captions::Captions;
 pub use content::EMBED_CSP;
 use content::BlockContent;
+
+/// Provided by an accordion's header column to the buttons inside it.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct InAccordion;
+
+/// A column of tabs (`tablist`): the Rise import's accordion headers. To a
+/// screen reader and the keyboard they are buttons that open and close.
+fn is_accordion(block: &Block) -> bool {
+    matches!(block.kind, BlockKind::Container { layout: scormcraft_core::schema::ContainerLayout::Column, .. })
+        && block.base.a11y.as_ref().is_some_and(|a| a.role.as_deref() == Some("tablist"))
+}
+
+/// The name of the accordion header `id` on `slide`, if it is one: the player
+/// puts focus back on it, whatever its click opened or closed.
+pub fn accordion_header(slide: &Slide, id: &Id) -> Option<String> {
+    slide.all_blocks().into_iter().filter(|b| is_accordion(b)).find_map(|list| match &list.kind {
+        BlockKind::Container { children, .. } => children.iter().find(|c| c.id() == id)?.base.a11y.as_ref()?.aria_label.clone(),
+        _ => None,
+    })
+}
+
+/// A round numbered point of a labeled picture, as the Rise import names it
+/// ("Punto 2: ...", "Point 2: ..."): a phone gets a bigger place to tap.
+fn is_marker(block: &Block) -> bool {
+    let BlockKind::Button { label, .. } = &block.kind else { return false };
+    let label = label.0.values().next().map_or("", String::as_str);
+    let name = block.base.name.as_deref().unwrap_or("");
+    label.parse::<u32>().is_ok() && ["Punto ", "Point "].iter().any(|p| name.strip_prefix(p).and_then(|r| r.strip_prefix(label)).is_some_and(|r| r.starts_with(": ")))
+}
 
 /// Lay flow slides out for a phone held upright (see [`crate::flow`]),
 /// `width` stage pixels wide and at least `min_height` tall. Provided by
@@ -291,6 +320,41 @@ pub fn Stage(slide_id: Id, #[props(default)] children: Element) -> Element {
     }
 }
 
+/// The words above a question placed on its slide (its heading, its instructions), for a
+/// phone held upright, where the question is asked in the player's panel and the slide is
+/// not drawn. The copy of the question itself is left out.
+#[component]
+pub fn PlacedIntro(slide: Slide) -> Element {
+    let env = use_context::<Env>();
+    let SlideKind::Quiz { question } = &slide.kind else { return rsx! {} };
+    let prompt = env.text(&question.base.prompt);
+    let words: Vec<(bool, String)> = slide
+        .base
+        .blocks
+        .iter()
+        .filter_map(|b| match &b.kind {
+            BlockKind::Text { content, style } if b.base.visible && b.base.initial_state != "hidden" => {
+                let html = html::with_values(&html::sanitize(&env.text(content)), &env.view.read().values);
+                (html::plain(&html).trim() != prompt.trim()).then_some((style.font_size >= HEADING_FONT, html))
+            }
+            _ => None,
+        })
+        .collect();
+    if words.is_empty() {
+        return rsx! {};
+    }
+    rsx! {
+        div { class: "scormcraft-placed-intro",
+            for (i , (heading , html)) in words.into_iter().enumerate() {
+                div { key: "{i}", class: if heading { "heading" } else { "" }, dangerous_inner_html: "{html}" }
+            }
+        }
+    }
+}
+
+/// A text at least this large on the stage is a heading.
+const HEADING_FONT: f64 = 32.0;
+
 /// A question placed on its slide, drawn as it looks before an answer: a
 /// mark and the words of each choice, in its box.
 #[component]
@@ -404,7 +468,9 @@ fn LayerView(layer: SlideLayer) -> Element {
     let closable = layer.is_dialog && !closes_layer(&env.course(), &layer.id);
     let close_id = layer.id.clone();
     let dialog_look = if layer.is_dialog { "border-radius:8px;box-shadow:0 24px 64px rgba(15,20,30,0.35);" } else { "" };
-    let (outer, inner) = layer_boxes(&layer, size.width as f64, size.height as f64, (left, top, w, h), try_consume_context::<Reflow>());
+    let reflow = try_consume_context::<Reflow>();
+    let (outer, inner) = layer_boxes(&layer, size.width as f64, size.height as f64, (left, top, w, h), reflow);
+    let sheet = (reflow.is_some() && crate::flow::is_popup(&layer.blocks, size.width as f64)).then_some(FlowParent::REFLOWED_PANEL);
     rsx! {
         if layer.is_dialog {
             div { class: "scormcraft-layer-scrim", style: "position:absolute;inset:0;background:rgba(15,20,30,0.5);" }
@@ -420,7 +486,7 @@ fn LayerView(layer: SlideLayer) -> Element {
             div {
                 style: "{inner}",
                 for block in layer.blocks.iter() {
-                    BlockView { key: "{block.id()}", block: block.clone(), t_ms: t, timeline: layer.timeline.clone() }
+                    BlockView { key: "{block.id()}", block: block.clone(), t_ms: t, timeline: layer.timeline.clone(), flow_parent: sheet }
                 }
             }
             if closable {
@@ -447,7 +513,8 @@ fn LayerView(layer: SlideLayer) -> Element {
 ///
 /// On the stage, layer blocks use slide coordinates, so the inner box is the
 /// stage offset back to the layer's corner. On a page reflowed for a phone
-/// (decision 0004), a layer with a flow root reflows like the slide; any
+/// (decision 0004), a layer with a flow root reflows like the slide; a popup
+/// (see [`crate::flow::is_popup`]) is a sheet at the foot of the page; any
 /// other layer is drawn at the page's width, scaled down whole, at the top of
 /// the page, so nothing on it is cut off past the phone's edge. Showing a
 /// layer focuses it, which scrolls it into view.
@@ -458,6 +525,10 @@ fn layer_boxes(layer: &SlideLayer, stage_w: f64, stage_h: f64, place: (f64, f64,
         Some(_) if layer.blocks.iter().any(crate::flow::is_reflow_root) => (
             "position:absolute;left:0;top:0;width:100%;min-height:100%;".to_owned(),
             "position:relative;min-height:inherit;display:flex;flex-direction:column;".to_owned(),
+        ),
+        Some(_) if crate::flow::is_popup(&layer.blocks, stage_w) => (
+            "position:absolute;left:0;right:0;bottom:0;max-height:100%;overflow:auto;".to_owned(),
+            "position:relative;display:flex;flex-direction:column;align-items:center;padding:8px;".to_owned(),
         ),
         Some(r) => {
             let s = r.width / stage_w;
@@ -592,7 +663,14 @@ pub fn BlockView(
     // image, a shape) is a button to the keyboard: it takes Tab, and Enter or
     // Space is a click.
     let keyboard = !env.editing && !a11y.decorative && !is_control(&block.kind) && has_click_trigger(&env.course(), &id);
+    let accordion = is_accordion(&block);
+    if accordion {
+        provide_context(InAccordion);
+    }
+    let header = a11y.selected.is_some() && matches!(block.kind, BlockKind::Button { .. }) && try_consume_context::<InAccordion>().is_some();
     let role = a11y.role.clone().or(keyboard.then(|| "button".to_owned()));
+    // An accordion says it on the button itself (see `content::button`).
+    let role = if accordion { Some("group".to_owned()) } else { role.filter(|_| !header) };
     let label = label.or_else(|| keyboard.then(|| unnamed(&block)).flatten());
     let key_id = id.clone();
     // Decorative blocks leave the focus order; a disabled block can't be used.
@@ -604,8 +682,9 @@ pub fn BlockView(
             "data-id": "{id}",
             style: "{style}",
             "aria-hidden": if a11y.decorative { "true" } else { "false" },
-            "aria-label": label,
-            "aria-selected": a11y.selected.map(|s| s.to_string()),
+            "aria-label": label.filter(|_| !header),
+            "aria-selected": a11y.selected.filter(|_| !header).map(|s| s.to_string()),
+            "data-marker": is_marker(&block).then_some("true"),
             "inert": inert.then_some("true"),
             tabindex: keyboard.then_some("0"),
             role,
@@ -695,7 +774,7 @@ pub fn BlockView(
             onmouseleave: move |_| env.emit.call(BlockEvent::Leave(leave_id.clone())),
             onmousedown: move |_| env.emit.call(BlockEvent::Down(down_id.clone())),
             onmouseup: move |_| env.emit.call(BlockEvent::Up(up_id.clone())),
-            BlockContent { block: block.clone(), t_ms, typed, parts: (!frame.parts.is_empty()).then(|| frame.clone()) }
+            BlockContent { block: block.clone(), t_ms, typed, parts: (!frame.parts.is_empty()).then(|| frame.clone()), reflowed: flow_parent.is_some_and(|p| p.reflow) }
         }
     }
 }
@@ -827,6 +906,41 @@ pub(crate) async fn term(at: Option<(f64, f64)>) -> Option<usize> {
 pub(crate) use crate::native::blocks::term;
 
 #[cfg(test)]
+mod import_shape_tests {
+    use super::*;
+    use serde_json::{json, Value};
+
+    fn id(n: u8) -> String {
+        format!("000000{n:02}-0000-4000-8000-000000000000")
+    }
+
+    fn button(n: u8, name: &str, label: &str) -> Value {
+        json!({ "id": id(n), "type": "button", "name": name, "label": { "it": label }, "a11y": { "role": "tab", "selected": false, "ariaLabel": label },
+                "position": { "x": 0, "y": 0 }, "size": { "width": 48, "height": 48 } })
+    }
+
+    #[test]
+    fn a_column_of_tabs_is_an_accordion_and_a_row_is_not() {
+        let list = |n: u8, layout: &str, child: Value| {
+            json!({ "id": id(n), "type": "container", "layout": layout, "a11y": { "role": "tablist" }, "children": [child],
+                    "position": { "x": 0, "y": 0 }, "size": { "width": 100, "height": 48 } })
+        };
+        let layer = json!({ "id": id(9), "name": "L", "blocks": [list(3, "column", button(4, "Scheda: B", "B"))] });
+        let slide: Slide = serde_json::from_value(json!({ "id": id(8), "name": "S", "type": "content",
+            "blocks": [list(1, "row", button(2, "Scheda: A", "A"))], "layers": [layer] })).unwrap();
+        let of = |n| accordion_header(&slide, &Id::try_from(id(n)).unwrap());
+        assert_eq!((of(2), of(4)), (None, Some("B".to_owned())));
+    }
+
+    #[test]
+    fn only_the_importers_numbered_points_are_markers() {
+        let of = |name: &str, label: &str| is_marker(&serde_json::from_value(button(1, name, label)).unwrap());
+        assert!(of("Punto 2: Valvola", "2") && of("Point 12: Valve", "12"));
+        assert!(!of("Punto 2: Valvola", "3") && !of("Avanti", "2") && !of("Point of sale", "of") && !of("Punto 2: x", "Vai"));
+    }
+}
+
+#[cfg(test)]
 mod layer_tests {
     use super::*;
     use serde_json::json;
@@ -855,6 +969,14 @@ mod layer_tests {
         // 1280 by 720 drawn 480 wide: 0.375 of its size.
         assert!(outer.contains("width:480px;height:270px;"), "{outer}");
         assert!(inner.contains("width:1280px;height:720px;transform:scale(0.375)"), "{inner}");
+    }
+
+    #[test]
+    fn on_a_phone_a_popup_bubble_is_a_sheet_at_the_foot_of_the_page() {
+        let bubble = json!({ "id": "00000003-0000-4000-8000-000000000000", "type": "container", "layout": "column",
+                             "position": { "x": 700, "y": 200 }, "size": { "width": 440, "height": 200 }, "children": [] });
+        let (outer, inner) = layer_boxes(&layer(json!([bubble])), 1280.0, 720.0, (0.0, 0.0, 100.0, 100.0), PHONE);
+        assert!(outer.contains("bottom:0;") && !inner.contains("scale"), "{outer}{inner}");
     }
 
     #[test]

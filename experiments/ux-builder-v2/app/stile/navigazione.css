@@ -1,0 +1,127 @@
+/* Indice del corso (virtualizzato), trascinamento di blocchi e lezioni, finestre "Scorciatoie" e "Vai a una lezione".
+   Caricato dopo interfaccia.css: ne ridefinisce solo l'indice. Solo token di token.css. */
+
+/* ---------- indice ---------- */
+.indice { gap: var(--s2); }
+.indice-ricerca { position: relative; flex: none; display: flex; align-items: center; }
+.indice-ricerca > .i { position: absolute; left: var(--s3); color: var(--inchiostro-2); pointer-events: none; }
+.indice-cerca { width: 100%; min-height: var(--bersaglio); padding: 0 var(--s3) 0 36px; border: 1px solid var(--bordo); border-radius: var(--r-m); background: var(--foglio); font-size: 14px; }
+.indice-cerca::placeholder { color: var(--inchiostro-3); }
+.indice-stato { flex: none; padding: 0 var(--s2); font-size: 13px; color: var(--inchiostro-2); }
+
+.indice .albero { display: block; gap: 0; padding-right: 0; position: relative; overflow-x: hidden; overscroll-behavior: contain; }
+.albero-pista { position: relative; width: 100%; }
+.albero-lista { display: contents; }
+
+.riga { position: absolute; left: 0; right: 0; top: 0; height: 40px; display: flex; align-items: center; gap: 2px; padding-right: 2px; border-radius: var(--r-m); color: var(--inchiostro); will-change: transform; }
+.riga:hover { background: #E7E1D4; }
+.riga:focus-visible { outline-offset: -3px; }
+.nav-voce { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: var(--s2); cursor: pointer; font-size: 14px; }
+.riga-testo { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* capitoli e lezioni: fino a due linee (l'altezza della riga, 40 o 56, la decide navigazione-modello.js); il testo prende lo spazio libero cosi si puo misurare */
+.riga-cap .riga-testo, .riga-lez .riga-testo { flex: 1 1 auto; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
+.riga .i { color: var(--inchiostro-3); }
+
+/* livelli: corso, capitolo, lezione */
+.riga-corso { padding-left: var(--s2); }
+.riga-corso .riga-testo { font: 600 17px/1.2 var(--serif); }
+.riga-corso .i { color: var(--abete); }
+.riga-cap { padding-left: 24px; font-weight: 600; } /* oltre la maniglia (2-22px): non copre la freccia */
+.riga-cap .nav-voce { gap: var(--s1); }
+.riga-chev { transition: none; }
+.riga-cap[aria-expanded="true"] .riga-chev { transform: rotate(90deg); }
+.riga-num { flex: none; min-width: 20px; height: 20px; padding: 0 4px; display: inline-grid; place-items: center; border-radius: var(--r-pill); background: var(--incavo); border: 1px solid var(--linea); font-size: 12px; color: var(--inchiostro-2); }
+.riga-conta { flex: none; margin-left: auto; padding-right: var(--s1); font-size: 12px; font-weight: 500; color: var(--inchiostro-2); }
+.riga-cap.contiene-corrente .riga-num { background: var(--abete); border-color: var(--abete); color: var(--foglio); }
+.riga-lez, .riga-nuova { padding-left: 26px; }
+.riga-lez .nav-voce { padding: 0 var(--s2) 0 var(--s2); border-radius: var(--r-m); }
+.riga-lez .lezione-voce:hover, .riga-lez.corrente .lezione-voce { background: transparent; box-shadow: none; } /* lo sfondo e della riga, non della voce (interfaccia.css li ridisegnava a meta) */
+.riga-nuova .nav-voce { padding-left: var(--s3); color: var(--inchiostro-2); font-size: 13px; }
+.riga-nuova:hover .nav-voce { color: var(--inchiostro); }
+.riga-nuova .i { color: var(--abete); }
+
+/* lezione corrente: sfondo, bordo e segno a sinistra (mai solo colore) */
+.riga-lez.corrente { background: var(--abete-tinta); color: var(--abete); font-weight: 600; box-shadow: inset 0 0 0 1.5px var(--abete); }
+.riga-lez.corrente .i { color: var(--abete); }
+.riga-lez.corrente::before { content: ""; position: absolute; left: 10px; top: 10px; bottom: 10px; width: 3px; border-radius: 2px; background: var(--abete); }
+
+/* maniglia e menu: compaiono al passaggio, sul fuoco, sulla riga corrente e sempre con il touch */
+.riga-grip, .maniglia { flex: none; width: 14px; height: 28px; border-radius: var(--r-s); cursor: grab; opacity: 0; touch-action: none;
+  background: radial-gradient(circle, var(--inchiostro-2) 1.4px, transparent 1.7px) 0 0 / 7px 8px; background-position: center; }
+.riga-grip { position: absolute; left: 2px; width: 20px; } /* fuori da .nav-voce: con il dito il tocco non viene "corretto" sulla voce */
+.riga:hover > .riga-grip, .riga:focus-within > .riga-grip, .riga.corrente > .riga-grip { opacity: .75; }
+.riga-menu { flex: none; width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--r-m); background: transparent; color: var(--inchiostro-2); opacity: 0; }
+.riga:hover > .riga-menu, .riga:focus-within > .riga-menu, .riga.corrente > .riga-menu, .riga-menu[aria-expanded="true"] { opacity: 1; }
+.riga-menu:hover { background: #D9D2C1; color: var(--inchiostro); }
+@media (hover: none) { .riga-grip { opacity: .6; } .riga-menu { opacity: 1; } }
+
+.riga-input { flex: 1; min-width: 0; height: 32px; margin: 0 var(--s1); padding: 0 var(--s2); border: 2px solid var(--abete); border-radius: var(--r-m); background: var(--foglio); font-size: 14px; }
+.riga-corso .riga-input { font: 600 16px/1 var(--serif); }
+.riga.in-modifica { background: transparent; box-shadow: none; }
+.riga.in-modifica::before { display: none; }
+
+.indice-piede { flex: none; display: flex; flex-direction: column; border-top: 1px solid var(--linea); padding-top: var(--s2); }
+
+/* menu azioni di riga: nel body, posizionato a mano */
+.menu.menu-nav { position: fixed; right: auto; z-index: 40; min-width: 230px; max-width: calc(100vw - 16px); }
+.menu-nav .menu-voce { align-items: center; }
+.menu-nav .menu-voce .i { margin-top: 0; }
+.menu-nav .menu-testo { flex: 1; font-size: 14px; }
+.menu-nav .menu-voce kbd { margin-left: var(--s3); }
+.menu-nav .menu-voce.pericolo .i, .menu-nav .menu-voce.pericolo .menu-testo { color: var(--terracotta); }
+/* voce non disponibile: resta visibile col suo motivo, ma non sembra attiva (niente rosso, niente evidenziazione al passaggio) */
+.menu-nav .menu-voce.disabilitata, .menu-nav .menu-voce.disabilitata .i, .menu-nav .menu-voce.disabilitata .menu-testo { color: var(--inchiostro-2); cursor: default; }
+.menu-nav .menu-voce.disabilitata:hover { background: transparent; }
+.menu-nav .menu-voce.disabilitata:focus-visible { background: var(--abete-tinta); }
+
+/* ---------- trascinamento: indicatori ---------- */
+.riga-bersaglio { position: absolute; left: 8px; right: 8px; top: 0; height: 3px; border-radius: 2px; background: var(--abete); pointer-events: none; z-index: 3; }
+.riga-bersaglio::after { content: "Sposta qui"; position: absolute; right: 0; top: -22px; padding: 3px 8px; border-radius: var(--r-pill); background: var(--abete); color: var(--foglio); font: 600 12px/1.2 var(--sans); white-space: nowrap; }
+.riga.bersaglio-dentro { background: var(--abete-tinta); box-shadow: inset 0 0 0 2px var(--abete); }
+.riga.in-trascinamento { opacity: .4; }
+.fantasma-nav, .fantasma-blocco { position: fixed; left: 0; top: 0; z-index: 60; display: flex; align-items: center; gap: var(--s2); max-width: 280px; padding: var(--s2) var(--s3); border: 1.5px solid var(--abete); border-radius: var(--r-l); background: var(--foglio); color: var(--inchiostro); box-shadow: var(--ombra-fluttuante); font: 600 14px/1.3 var(--sans); pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fantasma-blocco .i { color: var(--abete); }
+.fantasma-blocco span { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 400; color: var(--inchiostro-2); }
+body.trascinando-indice, body.trascinando { user-select: none; -webkit-user-select: none; cursor: grabbing; }
+body.trascinando * { cursor: grabbing !important; }
+
+/* ---------- trascinamento dei blocchi nella pagina ---------- */
+.margine { width: 56px; justify-content: flex-end; align-items: flex-start; } /* largo fino al blocco: l'hover non si interrompe tra maniglia e blocco */
+.maniglia { width: 28px; height: 40px; }
+.blocco:hover > .margine .maniglia, .blocco.selezionato > .margine .maniglia, .blocco:focus-within > .margine .maniglia { opacity: .8; }
+.maniglia:hover { opacity: 1 !important; background-color: var(--incavo); }
+@media (hover: none) { .blocco.selezionato > .margine .maniglia { opacity: 1; } }
+.blocco.in-trascinamento { opacity: .45; }
+.trascinando .tra .piu { opacity: 0 !important; }
+.tra.visibile::before { opacity: 1; height: 3px; margin-top: -1px; border-radius: 2px; }
+.tra.visibile::after { content: "Sposta qui"; position: absolute; left: 50%; top: 50%; z-index: 5; transform: translate(-50%, -50%); padding: 4px 12px; border-radius: var(--r-pill); background: var(--abete); color: var(--foglio); font: 600 12px/1.2 var(--sans); white-space: nowrap; }
+@media (max-width: 900px) {
+  .margine { left: -34px; width: 30px; }
+  .maniglia { width: 26px; }
+}
+
+/* ---------- finestre ---------- */
+#contenuto:focus { outline: none; }
+.dialogo-cerca { width: min(560px, calc(100vw - 32px)); }
+.cerca-corpo { display: flex; flex-direction: column; min-height: 0; overflow: auto; }
+.cerca-nota { padding: var(--s2) var(--s5) 0; }
+.cerca-risultati { list-style: none; margin: 0; padding: var(--s2) var(--s3) var(--s3); }
+.cerca-voce { display: flex; align-items: center; gap: var(--s3); width: 100%; min-height: var(--bersaglio); padding: var(--s1) var(--s3); border: 0; border-radius: var(--r-m); background: transparent; text-align: left; }
+.cerca-voce:hover { background: var(--incavo); }
+.cerca-voce[aria-current="page"] { background: var(--abete-tinta); color: var(--abete); font-weight: 600; }
+.cerca-titolo { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cerca-voce small { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--inchiostro-2); font-size: 12px; }
+.dialogo-scorciatoie { width: min(680px, calc(100vw - 32px)); }
+.scorciatoie-corpo { overflow: auto; padding: 0 var(--s5) var(--s5); }
+.scorciatoie-corpo .nota { padding: var(--s3) 0; }
+.scorciatoie-gruppo h3 { margin: var(--s3) 0 var(--s1); font: 700 15px/1.3 var(--serif); }
+.scorciatoie-gruppo table { width: 100%; border-collapse: collapse; }
+.scorciatoie-gruppo tr + tr { border-top: 1px solid var(--linea); }
+.scorciatoie-gruppo th, .scorciatoie-gruppo td { padding: var(--s2) 0; text-align: left; font-size: 14px; vertical-align: top; }
+.scorciatoie-gruppo th { width: 42%; padding-right: var(--s3); font-weight: 500; }
+.scorciatoie-gruppo kbd { margin-right: 2px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .riga-chev { transition: transform var(--durata); }
+  .riga-grip, .riga-menu, .maniglia { transition: opacity var(--durata); }
+}

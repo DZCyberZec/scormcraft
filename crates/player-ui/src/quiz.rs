@@ -5,7 +5,7 @@ use crate::i18n::{mark, tr};
 use std::collections::BTreeMap;
 
 use dioxus::prelude::*;
-use scormcraft_core::schema::{AnswerChoice, DecorationPosition, DragItem, DropZone, MatchPair, Question, QuestionDecoration, QuestionKind, Widget};
+use scormcraft_core::schema::{AnswerChoice, BlockKind, ButtonActionType, DecorationPosition, DragItem, DropZone, MatchPair, Question, QuestionDecoration, QuestionKind, Widget};
 use scormcraft_core::Id;
 use scormcraft_player::{Answer, Input};
 use scormcraft_render::css::Assets as _;
@@ -139,6 +139,31 @@ pub(crate) fn theme_submit_label(ctl: &Ctl) -> Option<String> {
     engine.course().theme.question_chrome.as_ref()?.submit_label.clone().filter(|l| !l.trim().is_empty())
 }
 
+/// The colours of the slide's own Submit button: a question placed on the slide is asked in
+/// the panel on a phone, and its button looks the same there.
+/// shortcut: `fill`, text colour and border only, not a `background` gradient or picture.
+fn slide_button_style(ctl: &Ctl) -> String {
+    let engine = ctl.engine.peek();
+    let mut css = String::new();
+    for b in &engine.current_slide().base.blocks {
+        let BlockKind::Button { style, action: Some(action), .. } = &b.kind else { continue };
+        if action.kind != ButtonActionType::Submit {
+            continue;
+        }
+        if let Some(fill) = &b.base.fill {
+            css += &format!("background:{fill};");
+        }
+        if let Some(style) = style {
+            css += &format!("color:{};", style.color);
+        }
+        if let Some(border) = &b.base.border {
+            css += &format!("border:{}px solid {};", border.width, border.color);
+        }
+        break;
+    }
+    css
+}
+
 /// One question: its prompt, the inputs for its type, Submit, and the grade.
 /// The inputs report the answer so far; Submit sends it.
 #[component]
@@ -159,6 +184,7 @@ fn QuestionView(question: Question) -> Element {
         }
     };
     let submit_label = theme_submit_label(&ctl).unwrap_or_else(|| tr("Submit").into());
+    let submit_style = if question.base.placement.is_some() { slide_button_style(&ctl) } else { String::new() };
     // A Submit button elsewhere in the chrome takes this one's place.
     let outside = shell.layout().regions().iter().any(|(_, r)| r.widgets.iter().any(|w| matches!(w, Widget::Submit { .. })));
 
@@ -195,7 +221,7 @@ fn QuestionView(question: Question) -> Element {
             {body}
             div { class: "scormcraft-question-footer",
                 if !outside {
-                    button { r#type: "button", class: "scormcraft-button", onclick: submit, "{submit_label}" }
+                    button { r#type: "button", class: "scormcraft-button", style: "{submit_style}", onclick: submit, "{submit_label}" }
                 }
                 if let Some(r) = record {
                     span { class: "scormcraft-attempts", {trf!("Attempt {n}", n = r.attempts)} }

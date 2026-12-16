@@ -1,0 +1,5 @@
+r-fix-1..6: prove con eventi reali delle correzioni (Ctrl+Z e finestra di raggruppamento, "Annulla" legato all'azione, fuoco dopo
+Trasforma/Annulla/Chiudi/Riprova, frecce nei gruppi radio, incolla su piu righe e formattazione sul campo giusto, D-1 (primo clic su
+"Aggiungi una scheda"), video (host e link, javascript: rifiutato), data: non svuotato, scorciatoia Tema, leggibilita del testo
+secondario, proporzione e raggio del tema, finestre a 683x384 e 341x192, forced-colors).
+Uso: dalla cartella ux-builder-v2: python3 -m http.server 4193 --bind 127.0.0.1 &   poi:  node prove/collaudo/r-fix-1.mjs

@@ -10,11 +10,19 @@
 //! response knowledge check becomes a quiz slide. Any other block (accordion,
 //! tabs, ...) keeps its text and media as plain content, and is named in the
 //! notes; a block with nothing to keep is named as left out.
+//!
+//! Some blocks keep their shape: tabs and accordions (buttons and layers), flashcards
+//! (cards that flip), a labeled picture (markers that open bubbles) and text over a
+//! picture (one slide, the picture behind).
 
 use std::collections::{BTreeMap, HashMap};
 
 use base64::{engine::general_purpose::STANDARD, Engine};
 use regex::Regex;
+use scormcraft_core::schema::{
+    Block, BlockKind, Border, ButtonAction, ButtonActionType, Fill, FlowAlign, FlowItem, FlowJustify, ImageFit, Position, Sides, Size, Sizing, TextAlign,
+};
+use scormcraft_core::{CaptionSrc, Color, LocaleKey};
 use scraper::{ElementRef, Html, Node};
 use serde_json::{json, Value};
 
@@ -22,7 +30,7 @@ use crate::archive::Package;
 use crate::assets::AssetSink;
 use crate::build::{self, Built, Ctx, Kind};
 use crate::error::ImportError;
-use crate::html::{self, Piece};
+use crate::html::{self, Piece, GAP};
 use crate::manifest::{Manifest, ScormVersion};
 use crate::model::{self, Choice, MediaKind, Stem};
 
@@ -31,6 +39,9 @@ const MAX_PARA_CHARS: usize = html::MAX_TEXT_LINES * html::CHARS_PER_LINE;
 
 /// The most bytes of `runtime-data.js` read (it holds the course JSON as base64).
 const MAX_RUNTIME_BYTES: u64 = 16 * 1024 * 1024;
+
+/// The column the presentation page's text sits in.
+const PRESENTATION_W: f64 = 800.0;
 
 /// Titles longer than this stay in the body of the slide.
 const MAX_TITLE_CHARS: usize = 80;
@@ -192,6 +203,21 @@ fn paragraphs(text: &str) -> Vec<String> {
     out
 }
 
+/// The course's language as its Rise label set names it. It beats the package metadata, where
+/// Rise writes `en` whatever the course; the set's `iso639Code` is not used either, as a set
+/// copied from another keeps the old code (Italian labels declared as `fr`).
+fn label_language(data: &Value) -> Option<&'static str> {
+    Some(match s(&data["labelSet"], "name").trim().to_lowercase().as_str() {
+        "italiano" | "italian" => "it",
+        "english" => "en",
+        "français" | "french" => "fr",
+        "español" | "spanish" => "es",
+        "deutsch" | "german" => "de",
+        "português" | "portuguese" => "pt",
+        _ => return None,
+    })
+}
+
 pub(crate) fn build(pkg: &Package, path: &str, data: &Value, manifest: Option<Manifest>, language: Option<&str>) -> Result<Built, ImportError> {
     let course = &data["course"];
     let mut manifest = manifest.unwrap_or(Manifest {
@@ -206,7 +232,7 @@ pub(crate) fn build(pkg: &Package, path: &str, data: &Value, manifest: Option<Ma
         mastery: None,
         notes: Vec::new(),
     });
-    if let Some(l) = language {
+    if let Some(l) = language.or_else(|| label_language(data)) {
         manifest.language = Some(l.into());
     }
     let mut cx = Ctx {
@@ -229,21 +255,29 @@ pub(crate) fn build(pkg: &Package, path: &str, data: &Value, manifest: Option<Ma
     let loc = cx.locale.clone();
     let mut scenes = Vec::new();
     let mut total = 0;
-    for lesson in arr(course, "lessons") {
-        if scenes.len() >= build::MAX_SCENES || total >= build::MAX_IMPORT_SLIDES {
+    let mut origin = Vec::new();
+    // The lesson list of the presentation page: each title, with the lesson's first slide.
+    let mut toc = Vec::new();
+    // A course holds 100 scenes; the presentation page takes one.
+    let room = build::MAX_SCENES - usize::from(course["theme"]["hideCoverPage"].as_bool() != Some(true));
+    for (lesson_no, lesson) in arr(course, "lessons").iter().enumerate() {
+        if scenes.len() >= room || total >= build::MAX_IMPORT_SLIDES {
             let (sc, sl) = (count(&loc, scenes.len(), SCENES.0, SCENES.1), count(&loc, total, SLIDES.0, SLIDES.1));
             cx.notes.push(say(&loc, format!("Import interrotto a {sc} e {sl}: le lezioni restanti sono state escluse."), format!("Import stopped at {sc} and {sl}; the remaining lessons were left out.")));
             break;
         }
         let lesson_title = plain(s(lesson, "title"));
         if s(lesson, "type") != "blocks" {
+            if s(lesson, "type") == "section" && arr(lesson, "items").is_empty() && !lesson_title.is_empty() {
+                toc.push((lesson_title.clone(), None));
+            }
             if !arr(lesson, "items").is_empty() {
                 let (name, ty) = (model::clip(&lesson_title, 60), s(lesson, "type"));
                 cx.notes.push(say(&loc, format!("La lezione Rise \"{name}\" è di tipo {ty}, non supportato, ed è stata esclusa."), format!("Rise lesson \"{name}\" is a {ty} lesson, which is not supported, and was left out.")));
             }
             continue;
         }
-        let mut b = Lesson { cx: &mut cx, from: path, title: lesson_title.clone(), slides: Vec::new(), cur: Vec::new(), cur_title: None, title_center: false, extra: false, unmapped: BTreeMap::new(), n: 0, block_no: 0 };
+        let mut b = Lesson::new(&mut cx, path, lesson_title.clone());
         for block in arr(lesson, "items") {
             if total + b.slides.len() >= build::MAX_IMPORT_SLIDES {
                 break;
@@ -252,7 +286,11 @@ pub(crate) fn build(pkg: &Package, path: &str, data: &Value, manifest: Option<Ma
             b.block(block);
         }
         b.flush();
-        let Lesson { mut slides, unmapped, .. } = b;
+        let Lesson { mut slides, unmapped, origin: found, .. } = b;
+        origin.extend(found.into_iter().map(|mut o| {
+            o["lesson"] = json!(lesson_no + 1);
+            o
+        }));
         slides.truncate(build::MAX_IMPORT_SLIDES - total);
         total += slides.len();
         for (kind, (count, kept)) in unmapped {
@@ -275,7 +313,11 @@ pub(crate) fn build(pkg: &Package, path: &str, data: &Value, manifest: Option<Ma
                 ),
             });
         }
+        let listed = scenes.len();
         build::push_scene(&mut cx.notes, &mut scenes, &lesson_title, slides);
+        if let Some(scene) = scenes.get(listed) {
+            toc.push((lesson_title.clone(), scene["slides"][0]["id"].as_str().map(str::to_owned)));
+        }
     }
     if scenes.is_empty() {
         return Err(ImportError::Empty);
@@ -289,9 +331,28 @@ pub(crate) fn build(pkg: &Package, path: &str, data: &Value, manifest: Option<Ma
     ));
     let description = Some(lines_of(s(course, "description")).join("\n"));
     let mut course = model::course(model::Draft { title: course_title.clone(), description, locale: cx.locale.clone(), scenes, pools: Vec::new(), pass_percent: None, has_quiz: cx.has_quiz });
-    look.apply(&mut cx, &mut course, &course_title);
+    look.apply(&cx.locale, &mut course);
     rules(data, &cx.locale, &mut course, &mut cx.notes);
-    Ok(Built { course, assets: cx.assets.into_assets(), notes: cx.notes })
+    if look.hide_cover {
+        cx.notes.push(say(&loc, "Il corso Rise non mostra la pagina di copertina: non c'è la pagina di presentazione; la descrizione resta fra le informazioni del corso.".into(), "The Rise course hides its cover page: there is no presentation page; the description stays in the course information.".into()));
+    } else {
+        look.present(&mut cx, path, data, &mut course, &course_title, &toc);
+    }
+    Ok(Built { course, assets: cx.assets.into_assets(), notes: cx.notes, origin })
+}
+
+/// `text` cut to `max` characters at a word, with an ellipsis.
+fn shorten(text: &str, max: usize) -> String {
+    if text.chars().count() <= max {
+        return text.to_owned();
+    }
+    let cut = model::clip(text, max - 1);
+    format!("{}\u{2026}", cut.rsplit_once(' ').map_or(cut.as_str(), |(a, _)| a).trim_end_matches([',', ';', ':', ' ']))
+}
+
+/// The text blocks of a slide, however deeply nested, in reading order.
+fn texts(blocks: &[Value]) -> Vec<&Value> {
+    blocks.iter().flat_map(|b| if b["type"] == "text" { vec![b] } else { [texts(arr(b, "children")), texts(arr(b, "innerBlocks"))].concat() }).collect()
 }
 
 /// Rise titles every video "Watch the following video" and every question "Answer the following
@@ -301,10 +362,12 @@ fn name_repeated_slides(locale: &str, scenes: &mut [Value]) {
     let slides = || scenes.iter().flat_map(|sc| sc["slides"].as_array().into_iter().flatten());
     let mut seen: HashMap<String, usize> = HashMap::new();
     slides().for_each(|sl| *seen.entry(s(sl, "name").to_owned()).or_default() += 1);
-    let (mut question, mut video, mut twin) = (0, 0, HashMap::<String, usize>::new());
+    let (mut question, mut video) = (0, 0);
     for sl in scenes.iter_mut().flat_map(|sc| sc["slides"].as_array_mut().into_iter().flatten()) {
         let name = s(sl, "name").to_owned();
-        let has_video = sl["blocks"].as_array().is_some_and(|b| b.iter().any(|b| b["type"] == "video"));
+        let mut shown = Vec::new();
+        media_shown(arr(sl, "blocks"), &mut shown);
+        let has_video = shown.iter().any(|b| b["type"] == "video");
         let is_quiz = sl["type"] == "quiz";
         // Numbered in course order, whether or not this one is a twin.
         let (kind, n) = if is_quiz {
@@ -314,11 +377,10 @@ fn name_repeated_slides(locale: &str, scenes: &mut [Value]) {
             video += 1;
             (model::tr(locale, "Video", "Video"), video)
         } else {
-            let k = twin.entry(name.clone()).or_default();
-            *k += 1;
-            ("", *k)
+            ("", 0)
         };
-        if seen[&name] < 2 {
+        // Twins without a kind of their own keep their name: a number would be made up.
+        if seen[&name] < 2 || kind.is_empty() {
             continue;
         }
         // The question's words, or the first text after the title: what tells the slide apart.
@@ -326,14 +388,24 @@ fn name_repeated_slides(locale: &str, scenes: &mut [Value]) {
         let detail = if is_quiz {
             first(&sl["question"]["prompt"])
         } else {
-            sl["blocks"].as_array().into_iter().flatten().filter(|b| b["type"] == "text").skip(1).map(|b| first(&b["content"])).find(|t| !t.is_empty()).unwrap_or_default()
+            texts(arr(sl, "blocks")).into_iter().map(|b| first(&b["content"])).find(|t| !t.is_empty() && *t != name).unwrap_or_default()
         };
-        let new = match (kind.is_empty(), detail.is_empty()) {
-            (true, _) => format!("{name} ({n})"),
-            (false, true) => format!("{kind} {n}"),
-            (false, false) => format!("{kind} {n}: {}", model::clip(&detail, 40)),
-        };
+        let new = if detail.is_empty() { format!("{kind} {n}") } else { format!("{kind} {n}: {}", shorten(&detail, 40)) };
         sl["name"] = model::slide_name(&new).into();
+    }
+}
+
+/// The video and audio blocks the learner meets on opening a slide, however
+/// deeply nested (a card's front, a picture beside text, a scrolling column).
+/// What starts hidden (a card's back, like the layers not yet opened) does not
+/// hold Next: a learner who never turns the card could not go on.
+fn media_shown<'v>(blocks: &'v [Value], out: &mut Vec<&'v Value>) {
+    for b in blocks.iter().filter(|b| b["initialState"] != "hidden" && b["visible"] != false) {
+        if matches!(s(b, "type"), "video" | "audio") {
+            out.push(b);
+        }
+        media_shown(arr(b, "children"), out);
+        media_shown(arr(b, "innerBlocks"), out);
     }
 }
 
@@ -360,17 +432,22 @@ fn rules(data: &Value, locale: &str, course: &mut Value, notes: &mut Vec<String>
         let mut has_video = false;
         let tr = |it, en| model::tr(locale, it, en);
         for (no, slide) in course["scenes"].as_array_mut().into_iter().flatten().flat_map(|sc| sc["slides"].as_array_mut()).flatten().enumerate() {
-            let media: Vec<Value> = arr(slide, "blocks").iter().filter(|b| matches!(s(b, "type"), "video" | "audio")).map(|b| b["id"].clone()).collect();
-            has_video |= arr(slide, "blocks").iter().any(|b| s(b, "type") == "video");
+            let mut shown = Vec::new();
+            media_shown(arr(slide, "blocks"), &mut shown);
+            for layer in arr(slide, "layers").iter().filter(|l| l["visible"] == true) {
+                media_shown(arr(layer, "blocks"), &mut shown);
+            }
+            let media: Vec<Value> = shown.iter().map(|b| b["id"].clone()).collect();
+            let has_video_here = shown.iter().any(|b| s(b, "type") == "video");
+            has_video |= has_video_here;
             let quiz = s(slide, "type") == "quiz";
             if media.is_empty() && !quiz {
                 continue;
             }
             // The lock is raised on every visit, so a flag remembers that the slide was done once.
             let var = model::new_id("var");
-            let has_video = arr(slide, "blocks").iter().any(|b| s(b, "type") == "video");
             // (done, lock, unlock) names, Italian or English.
-            let (done, lock, open) = match (quiz, has_video) {
+            let (done, lock, open) = match (quiz, has_video_here) {
                 (true, _) => (tr("domanda superata", "question passed"), tr("Blocca Avanti finché la domanda non è superata", "Lock Next until the question is passed"), tr("Sblocca Avanti con risposta corretta", "Unlock Next on a correct answer")),
                 (_, true) => (tr("video guardato", "video watched"), tr("Blocca Avanti finché il video non finisce", "Lock Next until the video ends"), tr("Sblocca Avanti a fine video", "Unlock Next at the end of the video")),
                 _ => (tr("audio ascoltato", "audio played"), tr("Blocca Avanti finché l'audio non finisce", "Lock Next until the audio ends"), tr("Sblocca Avanti a fine audio", "Unlock Next at the end of the audio")),
@@ -485,7 +562,7 @@ impl Look {
         };
         let heading = face(cx, s(course, "headingTypeface"));
         let body = if s(course, "bodyTypeface") == s(course, "headingTypeface") { heading.clone() } else { face(cx, s(course, "bodyTypeface")) };
-        let mut lesson = Lesson { cx, from, title: String::new(), slides: Vec::new(), cur: Vec::new(), cur_title: None, title_center: false, extra: false, unmapped: BTreeMap::new(), n: 0, block_no: 0 };
+        let mut lesson = Lesson::new(cx, from, String::new());
         let hide_cover = theme["hideCoverPage"].as_bool().unwrap_or(false);
         let cover_img = &course["coverImage"]["media"]["image"];
         let cover = (!hide_cover && cover_img.is_object()).then(|| lesson.asset(image_key(cover_img), "Cover image", Kind::Image)).flatten();
@@ -510,19 +587,25 @@ impl Look {
                         b["style"]["color"] = self.color.clone().into();
                     }
                 }
-                // A tab not shown is pale with the accent as its text; the shown tab and Submit are solid.
-                // Tabs and Close are boxes with a thin accent border, rounded and lightly shadowed;
-                // a point's marker is a round white-rimmed dot.
+                // Tabs as Rise draws them: a bar of grey boxes, the shown one white with the accent
+                // as its text and a line on top. Close and Submit are solid, a point's marker a round
+                // white-rimmed dot, a card's flip button see-through over the card.
                 Some("button") => {
                     let name = b["name"].as_str().unwrap_or("").to_owned();
                     let tab = model::is_tab_name(locale, &name);
                     let pale = tab && name.starts_with(model::idle_tab_prefix(locale));
-                    b["fill"] = if pale { mix(&self.color, "#ffffff", 0.88) } else { self.color.clone() }.into();
-                    if pale {
-                        b["style"]["color"] = self.color.clone().into();
+                    let flip = name.starts_with(model::flip_prefix(locale));
+                    b["fill"] = if flip { "transparent" } else if pale { "#f4f4f4" } else if tab { "#ffffff" } else { &self.color }.into();
+                    if tab || flip {
+                        b["style"]["color"] = if pale { "#333333" } else { &self.color }.into();
                     }
                     let shadow = serde_json::json!({ "offsetX": 0, "offsetY": 2, "blur": 8, "spread": 0, "color": "rgba(0,0,0,0.18)", "inset": false });
-                    if tab || name.starts_with(model::close_prefix(locale)) {
+                    if tab {
+                        b["border"] = serde_json::json!({ "width": 1, "color": "#dddddd", "style": "solid", "radius": 0 });
+                        if !pale {
+                            b["shadow"] = serde_json::json!({ "offsetX": 0, "offsetY": 4, "blur": 0, "spread": 0, "color": self.color, "inset": true });
+                        }
+                    } else if name.starts_with(model::close_prefix(locale)) {
                         b["border"] = serde_json::json!({ "width": 2, "color": self.color, "style": "solid", "radius": if self.rounded { 12 } else { 0 } });
                         b["shadow"] = shadow;
                     } else if name.starts_with(model::marker_prefix(locale)) {
@@ -548,9 +631,9 @@ impl Look {
         }
     }
 
-    /// Theme, fonts, cover slide and title/media styling on the built course.
-    fn apply(self, cx: &mut Ctx, course: &mut Value, title: &str) {
-        let (white, locale) = ("#ffffff", cx.locale.clone());
+    /// Theme, fonts and title/media styling on the built lessons.
+    fn apply(&self, locale: &str, course: &mut Value) {
+        let white = "#ffffff";
         course["theme"] = serde_json::json!({
             "id": "rise-import", "name": "Rise",
             "colors": { "primary": self.color, "accent": self.color, "secondary": mix(&self.color, "#000000", 0.35), "background": white, "surface": mix(&self.color, white, 0.93), "text": "#333333", "textLight": "#666666" },
@@ -559,59 +642,177 @@ impl Look {
         course["fonts"] = Value::Object(self.fonts.clone());
         for scene in course["scenes"].as_array_mut().into_iter().flatten() {
             for slide in scene["slides"].as_array_mut().into_iter().flatten() {
+                // Only a slide of text on a picture has its own background here: its text is white.
+                let on_picture = slide.get("backgroundStack").is_some();
                 if let Some(blocks) = slide.get_mut("blocks").and_then(Value::as_array_mut) {
-                    self.style(&locale, blocks);
+                    self.style(locale, blocks);
+                    if on_picture {
+                        whiten(blocks);
+                    }
                 }
                 for layer in slide.get_mut("layers").and_then(Value::as_array_mut).into_iter().flatten() {
                     if let Some(blocks) = layer.get_mut("blocks").and_then(Value::as_array_mut) {
-                        self.style(&locale, blocks);
+                        self.style(locale, blocks);
                     }
                 }
             }
         }
-        if self.hide_cover {
-            return;
-        }
-        let mut blocks = Vec::new();
-        let mut t = model::centered(model::title_block(&locale, title));
-        t.base.position = scormcraft_core::schema::Position { x: model::MARGIN, y: 200.0 };
-        t.base.size = scormcraft_core::schema::Size { width: model::CONTENT_W, height: 320.0 };
-        if let scormcraft_core::schema::BlockKind::Text { style, .. } = &mut t.kind {
-            style.font_size = 56.0;
-            style.color = scormcraft_core::Color::hex(white);
-            style.vertical_align = scormcraft_core::schema::VerticalAlign::Center;
-            style.font_family = "var(--pd-font-heading)".into();
-        }
-        blocks.push(t);
-        if let Some(b) = self.logo.as_ref().and_then(|(src, w, h)| model::image_block(&locale, src, "Logo", 40.0, *w, *h)) {
-            let mut b = b;
-            b.base.position.x = model::MARGIN / 2.0;
-            b.base.fill = Some(scormcraft_core::Color::hex(white));
-            blocks.push(b);
-        }
-        let mut layers = Vec::new();
-        if let Some(src) = &self.cover {
-            layers.push(serde_json::json!({ "kind": "image", "src": src, "fit": "cover" }));
-        }
-        layers.push(serde_json::json!({ "kind": "color", "value": self.color, "opacity": if self.cover.is_some() { self.alpha / 100.0 } else { 1.0 } }));
-        let mut slide = model::content_slide(title, &blocks, None);
-        slide["backgroundStack"] = serde_json::json!({ "layers": layers, "mode": "replace" });
-        if let Some(first) = course["scenes"][0]["slides"].as_array_mut() {
-            if first.len() >= scormcraft_core::limits::MAX_ITEMS {
-                first.pop();
-                let max = scormcraft_core::limits::MAX_ITEMS;
-                cx.notes.push(say(
-                    &locale,
-                    format!("L'ultima slide della prima scena è stata esclusa per far posto alla slide di copertina (al massimo {max} slide per scena)."),
-                    format!("The first scene's last slide was left out to make room for the cover slide (at most {max} slides a scene)."),
-                ));
+    }
+
+    /// Rise's opening page as a scene of its own, before the lessons: the cover picture with the
+    /// course title and the start button, then the logo, the description and the lesson list. One
+    /// page that scrolls, and reflows on a phone. Its scene id starts with `presentation-`.
+    fn present(&self, cx: &mut Ctx, from: &str, data: &Value, course: &mut Value, title: &str, toc: &[(String, Option<String>)]) {
+        let locale = cx.locale.clone();
+        let corner = |w: f64, h: f64| (Position { x: 0.0, y: 0.0 }, Size { width: w, height: h });
+        let hug = |min_height: Option<f64>| Some(FlowItem { height: Some(Sizing::Hug), min_height, ..Default::default() });
+        let stage = |children: Vec<Block>, w: f64, h: f64, gap: f64, space: Option<Sides>| {
+            let (pos, size) = corner(w, h);
+            let mut b = model::column(children, pos, size);
+            if let BlockKind::Container { gap: g, padding_sides, justify, .. } = &mut b.kind {
+                (*g, *padding_sides, *justify) = (Some(gap), space, Some(FlowJustify::Center));
             }
-            first.insert(0, slide);
+            b.base.flow = hug(None);
+            b
+        };
+        let white = Color::hex("#ffffff");
+
+        let mut heading = model::centered(model::title_block(&locale, title));
+        heading.base.size = Size { width: 1000.0, height: 160.0 };
+        if let BlockKind::Text { style, .. } = &mut heading.kind {
+            (style.font_size, style.color, style.font_family) = (56.0, white.clone(), "var(--pd-font-heading)".into());
+        }
+        heading.base.flow = hug(None);
+        let label = Some(s(&data["labelSet"]["labels"], "courseStart").trim()).filter(|l| !l.is_empty()).unwrap_or(model::tr(&locale, "Inizia il corso", "Start course"));
+        let next = ButtonAction { kind: ButtonActionType::NextSlide, target: None };
+        let mut start = model::button(&locale, label, model::tr(&locale, "Inizia il corso", "Start course"), Some(next), corner(300.0, 56.0));
+        start.base.fill = Some(white.clone());
+        start.base.border = Some(Border { width: 1.0, color: white.clone(), style: Default::default(), radius: 999.0, radii: None });
+        if let BlockKind::Button { style: Some(style), .. } = &mut start.kind {
+            style.color = Color::hex("#111111");
+        }
+        let mut veil = stage(vec![heading, start], model::STAGE_W, 500.0, 32.0, Some(Sides { top: 40.0, right: 40.0, bottom: 40.0, left: 40.0 }));
+        let alpha = if self.cover.is_some() { self.alpha / 100.0 } else { 0.0 };
+        // Black, as Rise veils the picture; no veil on the plain band.
+        veil.base.fill = Color::try_from(format!("#000000{:02x}", (alpha * 255.0).round() as u8).as_str()).ok();
+        veil.base.flow = hug(Some(500.0));
+        let mut hero = stage(vec![veil], model::STAGE_W, 500.0, 0.0, None);
+        hero.base.background = Some(match &self.cover {
+            Some(src) => Fill::Image { src: src.clone(), fit: ImageFit::Cover, position: "center".into() },
+            None => Fill::Solid { color: Color::try_from(self.color.as_str()).unwrap_or_else(|_| Color::hex("#0066cc")) },
+        });
+
+        let mut body = Vec::new();
+        if let Some(mut logo) = self.logo.as_ref().and_then(|(src, w, h)| model::image_block(&locale, src, "Logo", 0.0, *w, *h)) {
+            logo.base.position.x = 0.0;
+            body.push(logo);
+        }
+        let mut lesson = Lesson::new(cx, from, String::new());
+        lesson.text(s(&data["course"], "description"));
+        let about = std::mem::take(&mut lesson.cur);
+        let mut about = html::place(&locale, about, 0.0, f64::INFINITY).unwrap_or_default();
+        html::hug(&mut about, false);
+        for b in &mut about {
+            b.base.position.x = 0.0;
+            b.base.size.width = PRESENTATION_W;
+        }
+        body.extend(about);
+        // shortcut: rows jump to their lesson only under free navigation; Rise unlocks them one by one when restricted.
+        let free = course["navigation"]["mode"] == "free";
+        let mut first = true;
+        for (name, slide) in toc {
+            let row = corner(PRESENTATION_W, 56.0);
+            let action = match slide {
+                // The first lesson is simply the next page.
+                Some(_) if first => Some(ButtonAction { kind: ButtonActionType::NextSlide, target: None }),
+                Some(id) if free => Some(ButtonAction { kind: ButtonActionType::GoToSlide, target: Some(id.clone()) }),
+                _ => None,
+            };
+            first &= slide.is_none();
+            let mut b = match action {
+                Some(action) => {
+                    let mut b = model::button(&locale, name, &model::clip(&format!("{}: {name}", model::tr(&locale, "Lezione", "Lesson")), 255), Some(action), row);
+                    b.base.fill = Some(white.clone());
+                    b.base.border = Some(Border { width: 1.0, color: Color::hex("#dddddd"), style: Default::default(), radius: 8.0, radii: None });
+                    if let BlockKind::Button { style: Some(style), .. } = &mut b.kind {
+                        (style.color, style.text_align, style.font_family) = (Color::hex("#333333"), TextAlign::Left, "var(--pd-font-heading)".into());
+                        style.inset = Some(Sides { top: 10.0, right: GAP, bottom: 10.0, left: GAP });
+                    }
+                    b.base.flow = Some(FlowItem { min_height: Some(56.0), ..Default::default() });
+                    b
+                }
+                // A section heading, or a lesson not open yet.
+                None => {
+                    let mut b = model::body_block(&locale, &format!("<p><strong>{}</strong></p>", model::escape(name)), 0.0, 56.0);
+                    b.base.flow = hug(None);
+                    b
+                }
+            };
+            b.base.position.x = 0.0;
+            b.base.size.width = PRESENTATION_W;
+            body.push(b);
+        }
+        for b in &mut body {
+            if let BlockKind::Text { style, .. } = &mut b.kind {
+                style.font_family = "var(--pd-font-body)".into();
+            }
+        }
+        let mut body = stage(body, PRESENTATION_W + 48.0, 220.0, GAP, Some(Sides { top: 24.0, right: 24.0, bottom: 48.0, left: 24.0 }));
+        if let BlockKind::Container { align, .. } = &mut body.kind {
+            *align = Some(FlowAlign::Start);
+        }
+
+        let (pos, size) = corner(model::STAGE_W, model::STAGE_H);
+        let mut page = model::page(vec![model::scrolled(vec![hero, body], pos, size)]);
+        if let BlockKind::Container { padding_sides, .. } = &mut page.kind {
+            *padding_sides = None;
+        }
+        let name = model::tr(&locale, "Presentazione", "Presentation");
+        let mut scene = model::scene(name, vec![model::content_slide(title, &[page], None)]);
+        scene["id"] = model::new_id("presentation").into();
+        if let Some(scenes) = course["scenes"].as_array_mut() {
+            scenes.insert(0, scene);
         }
         if self.cover.is_none() {
-            cx.notes.push(say(&locale, "Il corso non ha un'immagine di copertina: la slide di copertina è a tinta unita.".into(), "The course has no cover picture: the cover slide is the plain main colour.".into()));
+            cx.notes.push(say(&locale, "Il corso non ha un'immagine di copertina: la pagina di presentazione ha una fascia a tinta unita.".into(), "The course has no cover picture: the presentation page opens with a plain band of the main colour.".into()));
         }
     }
+}
+
+fn whiten(blocks: &mut [Value]) {
+    for b in blocks {
+        if b["type"] == "text" {
+            b["style"]["color"] = "#ffffff".into();
+        }
+        for key in ["children", "innerBlocks"] {
+            if let Some(children) = b.get_mut(key).and_then(Value::as_array_mut) {
+                whiten(children);
+            }
+        }
+    }
+}
+
+/// The WCAG contrast of white text on the colour `#rrggbb`.
+fn white_contrast(color: &str) -> f64 {
+    let lin = |i: usize| {
+        let v = f64::from(u8::from_str_radix(&color[1 + 2 * i..3 + 2 * i], 16).unwrap_or(0)) / 255.0;
+        if v <= 0.03928 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+    };
+    1.05 / (0.2126 * lin(0) + 0.7152 * lin(1) + 0.0722 * lin(2) + 0.05)
+}
+
+/// The veil Rise lays over a picture behind white text (`opacity`, `opacityColor`), made
+/// dense enough for the text to read (4.5:1) even where the picture is white. A colour
+/// too light for that at any density gives way to black.
+fn veil(settings: &Value) -> (String, f64) {
+    let color = Some(s(settings, "opacityColor")).filter(|c| c.len() == 7 && c.starts_with('#') && c[1..].chars().all(|d| d.is_ascii_hexdigit()));
+    let color = color.filter(|c| white_contrast(&mix("#ffffff", c, 0.85)) >= 4.5).unwrap_or("#000000");
+    // Rise's own default is 0.6.
+    let mut alpha = settings["opacity"].as_f64().filter(|a| *a > 0.0).unwrap_or(0.6).min(1.0);
+    while alpha < 0.85 && white_contrast(&mix("#ffffff", color, alpha)) < 4.5 {
+        alpha = (alpha + 0.05).min(0.85);
+    }
+    (color.to_owned(), (alpha * 100.0).round() / 100.0)
 }
 
 /// `a` moved `t` of the way towards `b`, as `#rrggbb`.
@@ -631,6 +832,8 @@ struct Lesson<'c, 'a> {
     cur_title: Option<String>,
     /// The pending title was centred in Rise.
     title_center: bool,
+    /// The block just read was a lone heading that stayed in the body, its slide having a title already.
+    demoted: Option<(String, bool)>,
     /// Text was read from keys `item` does not know, for the block being read.
     extra: bool,
     /// Rise block kind to how many were seen and whether anything was kept.
@@ -639,22 +842,37 @@ struct Lesson<'c, 'a> {
     n: usize,
     /// The block being read, counted from 1, for notes.
     block_no: usize,
+    /// Where each Rise block went (see `Imported::origin`).
+    origin: Vec<Value>,
 }
 
-impl Lesson<'_, '_> {
+impl<'c, 'a> Lesson<'c, 'a> {
+    fn new(cx: &'c mut Ctx<'a>, from: &'c str, title: String) -> Self {
+        Lesson { cx, from, title, slides: Vec::new(), cur: Vec::new(), cur_title: None, title_center: false, demoted: None, extra: false, unmapped: BTreeMap::new(), n: 0, block_no: 0, origin: Vec::new() }
+    }
+
     /// Close the slide being built.
     fn flush(&mut self) {
         if self.cur.is_empty() && self.cur_title.is_none() {
             return;
         }
         self.n += 1;
-        let name = self.cur_title.take().unwrap_or_else(|| if self.n == 1 { self.title.clone() } else { format!("{} {}", self.title, self.n) });
         let pieces = std::mem::take(&mut self.cur);
+        // Only a heading Rise shows heads a slide: its own, or the lesson's on the first one.
+        let heading = self.cur_title.take();
+        let titled = heading.is_some() || self.n == 1;
+        let name = heading.unwrap_or_else(|| {
+            // For the menu, a slide without one is named by its first words (a video's caption).
+            let words = pieces.iter().find_map(|p| if let Piece::Text { html, .. } = p { Some(shorten(&plain(html), 60)) } else { None });
+            words.filter(|w| self.n > 1 && !w.is_empty()).unwrap_or_else(|| self.title.clone())
+        });
         // A slide that is only a title (a closing heading) is centred too.
         let center = std::mem::take(&mut self.title_center) || pieces.is_empty();
-        let mut slides = html::layout(&self.cx.locale, &name, pieces);
-        if center {
-            slides.iter_mut().for_each(|s| s["blocks"][0]["style"]["textAlign"] = "center".into());
+        let mut slides = html::layout(&self.cx.locale, &name, pieces, html::Layout::Page { titled });
+        if center && titled {
+            if let Some(first) = slides.first_mut() {
+                first["blocks"][0]["children"][0]["style"]["textAlign"] = "center".into();
+            }
         }
         self.slides.extend(slides);
     }
@@ -699,6 +917,7 @@ impl Lesson<'_, '_> {
                 "Image" => "immagine",
                 "Media file" => "file multimediale",
                 "Attachment" => "allegato",
+                "Captions" => "file dei sottotitoli",
                 other => other,
             };
             self.cx.notes.push(say(&loc, format!("Manca nel pacchetto ed è escluso: {noun} \"{key}\"."), format!("{what} \"{key}\" is not in the package and was left out.")));
@@ -724,11 +943,31 @@ impl Lesson<'_, '_> {
         for (field, kind, want) in [("video", MediaKind::Video, Kind::Video), ("audio", MediaKind::Audio, Kind::Audio)] {
             let Some(m) = media.get(field) else { continue };
             if let Some(src) = self.asset(s(m, "key"), "Media file", want) {
-                self.cur.push(Piece::Media { kind, src });
+                let captions = self.captions(m);
+                self.cur.push(Piece::Media { kind, src, captions });
                 got = true;
             }
         }
         got
+    }
+
+    /// The subtitle files of a video or audio, by language. Only WebVTT plays in a browser.
+    fn captions(&mut self, media: &Value) -> Option<BTreeMap<LocaleKey, CaptionSrc>> {
+        let mut out = BTreeMap::new();
+        for c in arr(media, "captions") {
+            let key = s(c, "key");
+            if !key.to_ascii_lowercase().ends_with(".vtt") {
+                let (lesson, loc, shown) = (model::clip(&self.title, 60), self.cx.locale.clone(), model::clip(key, 80));
+                self.cx.notes.push(say(&loc, format!("Sottotitoli \"{shown}\" in \"{lesson}\" non importati: serve un file WebVTT (.vtt)."), format!("Subtitles \"{shown}\" in \"{lesson}\" were not imported: a WebVTT (.vtt) file is needed.")));
+                continue;
+            }
+            let lang = LocaleKey::try_from(s(c, "code")).or_else(|_| LocaleKey::try_from(self.cx.locale.as_str()));
+            let src = self.asset(key, "Captions", Kind::Other).and_then(|p| CaptionSrc::try_from(p.as_str()).ok());
+            if let (Ok(lang), Some(src)) = (lang, src) {
+                out.insert(lang, src);
+            }
+        }
+        (!out.is_empty()).then_some(out)
     }
 
     /// A file attached to the lesson (a PDF...): kept as a course file with a "Download" button.
@@ -739,7 +978,8 @@ impl Lesson<'_, '_> {
         let mime = crate::assets::mime_for(key);
         let (loc, lesson) = (self.cx.locale.clone(), model::clip(&self.title, 60));
         let shown = model::clip(&name, 80);
-        if mime != "application/pdf" && !["image/", "video/", "audio/"].iter().any(|p| mime.starts_with(p)) {
+        // An SVG opened as a page of its own runs its scripts on the LMS's domain: not offered as a file.
+        if mime == "image/svg+xml" || mime != "application/pdf" && !["image/", "video/", "audio/"].iter().any(|p| mime.starts_with(p)) {
             self.cx.notes.push(say(&loc, format!("Allegato \"{shown}\" in \"{lesson}\" non importato: aggiungilo di nuovo come file."), format!("Attachment \"{shown}\" in \"{lesson}\" was not imported: add it again as a file.")));
             return false;
         }
@@ -756,7 +996,13 @@ impl Lesson<'_, '_> {
         let mut got = false;
         if let Some(h) = ["heading", "title"].iter().map(|k| (*k, s(it, k))).find(|(_, h)| !plain(h).is_empty()) {
             let text = plain(h.1);
-            if promote && text.chars().count() <= MAX_TITLE_CHARS && (self.cur_title.is_none() || !self.cur.is_empty()) {
+            let free = self.cur_title.is_none() || !self.cur.is_empty();
+            if let Some((head, rest)) = split_heading(h.1).filter(|_| promote && free && text.chars().count() > MAX_TITLE_CHARS) {
+                self.flush();
+                self.cur_title = Some(plain(head));
+                self.title_center = html::centered(head);
+                got |= self.text(rest);
+            } else if promote && text.chars().count() <= MAX_TITLE_CHARS && free {
                 // A new title closes the slide before it, so it does not end up in that slide's body.
                 self.flush();
                 self.cur_title = Some(text);
@@ -765,7 +1011,11 @@ impl Lesson<'_, '_> {
             } else if h.0 == "title" {
                 got |= self.text(&format!("<p><strong>{}</strong></p>", model::escape(&text)));
             } else {
-                got |= self.text(h.1);
+                let kept = self.text(h.1);
+                if kept && promote && text.chars().count() <= MAX_TITLE_CHARS && plain(s(it, "paragraph")).is_empty() {
+                    self.demoted = Some((text, html::centered(h.1)));
+                }
+                got |= kept;
             }
         }
         if it["media"].is_object() && !media_last {
@@ -788,14 +1038,41 @@ impl Lesson<'_, '_> {
         got
     }
 
+    /// One `origin` entry for the block being read. `slide` and `items` pair Rise ids with
+    /// course ids; both are empty for blocks that are not a slide of their own.
+    fn record(&mut self, b: &Value, outcome: &str, slide: Option<&Value>, items: Vec<Value>) {
+        let kind = match s(b, "variant") {
+            "" => s(b, "type").to_owned(),
+            v => format!("{}/{v}", s(b, "type")),
+        };
+        let mut o = json!({ "block": self.block_no, "riseId": s(b, "id"), "type": kind, "outcome": outcome });
+        if let Some(slide) = slide {
+            o["slide"] = slide["id"].clone();
+            o["items"] = json!(items);
+        }
+        self.origin.push(o);
+    }
+
+    /// The `origin` entry of a block that became one slide with a layer per item.
+    fn record_layers(&mut self, b: &Value, items: &[&Value], slide: &Value) {
+        let pairs = items.iter().zip(slide["layers"].as_array().into_iter().flatten()).map(|(it, l)| json!({ "riseId": s(it, "id"), "id": l["id"] })).collect();
+        self.record(b, "slide", Some(slide), pairs);
+    }
+
     fn block(&mut self, b: &Value) {
         let (ty, variant) = (s(b, "type"), s(b, "variant"));
         let items = arr(b, "items");
         self.extra = false;
+        // The last heading before an interaction is its title, not the foot of the slide before.
+        if let Some((title, center)) = self.demoted.take().filter(|_| matches!(ty, "interactive" | "gallery")) {
+            self.cur.pop();
+            self.flush();
+            (self.cur_title, self.title_center) = (Some(title), center);
+        }
         match (ty, variant) {
             ("divider", "continue") => return self.flush(),
             ("divider", _) => return,
-            ("knowledgeCheck", _) => return items.iter().for_each(|it| self.knowledge(it)),
+            ("knowledgeCheck", _) => return items.iter().for_each(|it| self.knowledge(b, it)),
             _ => {}
         }
         let got = if ty == "list" {
@@ -824,13 +1101,20 @@ impl Lesson<'_, '_> {
                 self.note_split(groups.len());
             }
             groups.iter().fold(false, |got, (g, _)| self.text(&format!("<{tag}>{g}</{tag}>")) | got)
-        } else if self.labeled(b) || self.tabs(b) {
+        } else if self.overlay(b) || self.aside(b) || self.labeled(b) || self.tabs(b) {
             return;
         } else {
             let promote = ty == "text" && matches!(variant, "heading" | "subheading" | "heading paragraph");
             items.iter().enumerate().fold(false, |got, (i, it)| self.item(it, promote && i == 0) | got)
         };
-        if !got || self.extra || !matches!(ty, "text" | "multimedia" | "list" | "quote" | "image") {
+        let simplified = !got || self.extra || !matches!(ty, "text" | "multimedia" | "list" | "quote" | "image");
+        let outcome = match (got, simplified) {
+            (false, _) => "lost",
+            (true, true) => "partial",
+            (true, false) => "converted",
+        };
+        self.record(b, outcome, None, Vec::new());
+        if simplified {
             let e = self.unmapped.entry(format!("{ty}/{variant}")).or_default();
             e.0 += 1;
             e.1 |= got;
@@ -855,19 +1139,126 @@ impl Lesson<'_, '_> {
         paragraphs(&text).iter().map(|p| p.trim_start_matches("<p>").trim_end_matches("</p>")).map(|p| (format!("<li>{p}</li>"), lines(p))).collect()
     }
 
-    /// A card as a tab entry: the front's text is the button's label (and the layer's heading),
-    /// the back's text and picture are the layer's content; a card whose front is only a picture
-    /// is "Card N", its picture shown in the layer when the back has none.
-    fn card(&self, it: &Value, n: usize) -> (String, Value) {
-        let side = |v: &Value| if v.is_string() { json!({ "description": v }) } else { v.clone() };
-        let (front, back) = (side(&it["front"]), side(&it["back"]));
-        let text = |v: &Value| ["title", "heading", "description", "paragraph"].iter().map(|k| plain(s(v, k))).find(|t| !t.is_empty() && !is_card_placeholder(t)).unwrap_or_default();
-        let has_media = |v: &Value| v["media"].as_object().is_some_and(|m| m.contains_key("video") || m.contains_key("audio") || m.get("image").is_some_and(|i| s(i, "sourcedFrom") != "DEFAULT"));
-        let media = if has_media(&back) { &back["media"] } else { &front["media"] };
-        let label = text(&front);
-        let body = if s(&back, "description").is_empty() { format!("<p>{}</p>", model::escape(&text(&back))) } else { s(&back, "description").to_owned() };
-        let shown = if label.is_empty() { format!("{} {n}", model::tr(&self.cx.locale, "Carta", "Card")) } else { label.clone() };
-        (shown, json!({ "title": label, "description": body, "media": media }))
+    /// The front and the back of a card, each as an item: its title and text (Rise's untouched
+    /// default texts left out) and its media. A front with neither is "Card N".
+    fn card(&self, it: &Value, n: usize) -> [Value; 2] {
+        let face = |v: &Value| {
+            let v = if v.is_string() { json!({ "description": v }) } else { v.clone() };
+            let written = |key: &str| Some(s(&v, key)).filter(|h| !plain(h).is_empty() && !is_card_placeholder(&plain(h)));
+            let mut body = String::new();
+            if let Some(title) = written("title").or_else(|| written("heading")) {
+                body = format!("<p><strong>{}</strong></p>", model::escape(&plain(title)));
+            }
+            body.push_str(written("description").or_else(|| written("paragraph")).unwrap_or_default());
+            json!({ "description": body, "media": v["media"] })
+        };
+        let [mut front, back] = [face(&it["front"]), face(&it["back"])];
+        let has_media = front["media"].as_object().is_some_and(|m| m.contains_key("video") || m.contains_key("audio") || m.get("image").is_some_and(|i| s(i, "sourcedFrom") != "DEFAULT"));
+        if !has_media && s(&front, "description").is_empty() {
+            front["description"] = format!("<p><strong>{} {n}</strong></p>", model::tr(&self.cx.locale, "Carta", "Card")).into();
+        }
+        [front, back]
+    }
+
+    /// Flashcards of 2 to 8 cards become one slide of cards side by side that flip on a click.
+    /// `false` (nothing changed) when a face holds too much.
+    fn cards(&mut self, b: &Value, items: &[&Value]) -> bool {
+        let (prior, notes) = (std::mem::take(&mut self.cur), self.cx.notes.len());
+        let (loc, lesson) = (self.cx.locale.clone(), model::clip(&self.title, 60));
+        let mut cards = Vec::new();
+        for (i, it) in items.iter().enumerate() {
+            let faces = self.card(it, i + 1).map(|face| {
+                self.item(&face, false);
+                let mut pieces = std::mem::take(&mut self.cur);
+                // The picture sits above the words.
+                pieces.sort_by_key(|p| matches!(p, Piece::Text { .. }));
+                let mut blocks = html::place(&loc, pieces, 0.0, html::MAX_SCROLL_H)?;
+                html::hug(&mut blocks, false);
+                Some(blocks)
+            });
+            let [Some(front), Some(back)] = faces else { break };
+            cards.push(model::Card { front, back });
+        }
+        let name = if prior.is_empty() { self.cur_title.clone() } else { None };
+        let title = name.clone().unwrap_or_else(|| self.title.clone());
+        let complete = cards.len() == items.len();
+        self.cur = prior;
+        if !complete {
+            self.cx.notes.truncate(notes);
+            return false;
+        }
+        let (slide, ids) = model::cards_slide(&loc, &title, &title, cards);
+        let pairs = items.iter().zip(ids).map(|(it, id)| json!({ "riseId": s(it, "id"), "id": id })).collect();
+        self.record(b, "slide", Some(&slide), pairs);
+        self.push_interactive(slide, name.is_some());
+        let variant = format!("{}/{}", s(b, "type"), s(b, "variant"));
+        self.cx.notes.push(say(
+            &loc,
+            format!("Il blocco Rise \"{variant}\" in \"{lesson}\" è diventato una slide con le carte affiancate: ogni carta si gira con un clic e mostra il retro."),
+            format!("Rise block \"{variant}\" in \"{lesson}\" became a slide of cards side by side: each card flips on a click to show its back."),
+        ));
+        true
+    }
+
+    /// A picture with text over it ("text overlay") becomes one slide: the picture behind,
+    /// its veil, and the text on top. `false` (nothing changed) for any other block, or
+    /// without a picture or a text.
+    fn overlay(&mut self, b: &Value) -> bool {
+        let items = arr(b, "items");
+        if (s(b, "type"), s(b, "variant")) != ("image", "text overlay") || items.len() != 1 {
+            return false;
+        }
+        let image = &items[0]["media"]["image"];
+        if !image.is_object() || s(image, "sourcedFrom") == "DEFAULT" {
+            return false;
+        }
+        let (prior, notes) = (std::mem::take(&mut self.cur), self.cx.notes.len());
+        let loc = self.cx.locale.clone();
+        let mut item = items[0].clone();
+        if let Some(media) = item["media"].as_object_mut() {
+            media.remove("image");
+        }
+        self.item(&item, false);
+        let pieces = std::mem::take(&mut self.cur);
+        let written = pieces.iter().any(|p| matches!(p, Piece::Text { .. }));
+        let blocks = written.then(|| html::place(&loc, pieces, model::BODY_Y, model::BODY_Y + html::MAX_SCROLL_H)).flatten();
+        let src = blocks.is_some().then(|| self.asset(image_key(image), "Image", Kind::Image)).flatten();
+        self.cur = prior;
+        let Some((mut blocks, src)) = blocks.zip(src) else {
+            self.cx.notes.truncate(notes);
+            return false;
+        };
+        html::hug(&mut blocks, false);
+        let name = if self.cur.is_empty() { self.cur_title.clone() } else { None };
+        let title = name.clone().unwrap_or_else(|| self.title.clone());
+        let (color, alpha) = veil(&b["settings"]);
+        let slide = model::picture_slide(&loc, &title, name.as_deref(), blocks, &src, &color, alpha);
+        self.record(b, "slide", Some(&slide), Vec::new());
+        self.push_interactive(slide, name.is_some());
+        true
+    }
+
+    /// A picture with its text at one side ("text aside") stays one piece: side by side on the
+    /// slide, one under the other on a phone. `false` (nothing changed) for any other block.
+    fn aside(&mut self, b: &Value) -> bool {
+        let items = arr(b, "items");
+        if (s(b, "type"), s(b, "variant")) != ("image", "text aside") || items.len() != 1 {
+            return false;
+        }
+        let image = &items[0]["media"]["image"];
+        let start = self.cur.len();
+        if !self.item(&items[0], false) {
+            return false;
+        }
+        let dims = &image["dimensions"];
+        let aspect = dims["originalWidth"].as_f64().zip(dims["originalHeight"].as_f64()).filter(|(w, h)| *w > 0.0 && *h > 0.0).map_or(16.0 / 9.0, |(w, h)| w / h);
+        // Too long for one slide (or no picture): the pieces go one after the other, as any block's.
+        match html::beside(self.cur.split_off(start), aspect, s(image, "align") != "right") {
+            Ok(row) => self.cur.push(row),
+            Err(pieces) => self.cur.extend(pieces),
+        }
+        self.record(b, "converted", None, Vec::new());
+        true
     }
 
     /// An accordion, tabs or flashcards block of 2 to 8 items becomes one slide: a button per item
@@ -875,19 +1266,24 @@ impl Lesson<'_, '_> {
     /// that shape; the caller then keeps the items as titled text.
     fn tabs(&mut self, b: &Value) -> bool {
         let (ty, variant) = (s(b, "type"), s(b, "variant"));
-        let items: Vec<&Value> = arr(b, "items").iter().filter(|it| it["isHidden"].as_bool() != Some(true)).collect();
+        let mut items: Vec<&Value> = arr(b, "items").iter().filter(|it| it["isHidden"].as_bool() != Some(true)).collect();
+        // Rise shows a process summary after the steps, wherever it sits in the list.
+        if variant == "process" {
+            items.sort_by_key(|it| s(it, "type") == "summary");
+        }
         let cards = !items.is_empty() && items.iter().all(|it| it.get("front").is_some() && it.get("back").is_some());
         let (process, gallery) = (variant == "process", ty == "gallery" && variant == "carousel");
         let known = ty == "interactive" && (cards || matches!(variant, "accordion" | "tabs" | "labeledgraphic" | "timeline" | "process"));
         if !(known || gallery) || !(2..=8).contains(&items.len()) {
             return false;
         }
+        if cards {
+            return self.cards(b, &items);
+        }
         let (loc, mut step) = (self.cx.locale.clone(), 0);
         let mut entries: Vec<(String, Value)> = Vec::new();
         for (i, it) in items.iter().enumerate() {
-            entries.push(if cards {
-                self.card(it, i + 1)
-            } else if gallery {
+            entries.push(if gallery {
                 (format!("{} {}", model::tr(&loc, "Immagine", "Image"), i + 1), (*it).clone())
             } else if process && s(it, "type") == "step" {
                 step += 1;
@@ -902,15 +1298,31 @@ impl Lesson<'_, '_> {
             });
         }
         let labels: Vec<String> = entries.iter().map(|(l, _)| l.clone()).collect();
-        let content_y = model::tab_content_y(&labels);
+        let (accordion, plain_tabs) = (variant == "accordion", variant == "tabs");
+        let content_y = if accordion { model::BODY_Y } else { model::tab_content_y(&labels) };
         let (prior, notes) = (std::mem::take(&mut self.cur), self.cx.notes.len());
         let mut tabs = Vec::new();
-        for (label, it) in entries {
+        for (label, mut it) in entries {
+            // Rise shows an item's title once, on its tab or header: not again above the content.
+            if accordion || (plain_tabs && label.trim().chars().count() <= model::TAB_LABEL_MAX) {
+                if let Some(item) = it.as_object_mut() {
+                    item.remove("title");
+                }
+            }
             self.item(&it, false);
             let pieces = std::mem::take(&mut self.cur);
             // Text past the room scrolls inside its layer; only a huge one is given up.
-            let blocks = (!label.is_empty()).then(|| html::place_or_scroll(&self.cx.locale, pieces, content_y, model::BODY_END)).flatten();
-            match blocks {
+            let blocks = (!label.is_empty()).then(|| {
+                if !accordion {
+                    return html::place_or_scroll(&self.cx.locale, pieces, content_y, model::BODY_END, plain_tabs);
+                }
+                // An accordion's content scrolls together with its headers (see `tabs_slide`).
+                let wide = pieces.iter().any(|p| matches!(p, Piece::Text { .. }));
+                let mut blocks = html::place(&self.cx.locale, pieces, content_y, content_y + html::MAX_SCROLL_H)?;
+                html::hug(&mut blocks, wide);
+                Some(blocks)
+            });
+            match blocks.flatten() {
                 Some(blocks) => tabs.push(model::Tab { label, blocks }),
                 None => break,
             }
@@ -918,7 +1330,7 @@ impl Lesson<'_, '_> {
         // The slide's title: the heading just before the block, when nothing else is waiting.
         let name = if prior.is_empty() { self.cur_title.clone() } else { None };
         let title = name.clone().unwrap_or_else(|| self.title.clone());
-        let built = (tabs.len() == items.len()).then(|| model::tabs_slide(&self.cx.locale, &title, &title, tabs));
+        let built = (tabs.len() == items.len()).then(|| model::tabs_slide(&self.cx.locale, &title, &title, tabs, accordion));
         self.cur = prior;
         let lesson = model::clip(&self.title, 60);
         let variant = format!("{ty}/{variant}");
@@ -931,10 +1343,9 @@ impl Lesson<'_, '_> {
             ));
             return false;
         };
+        self.record_layers(b, &items, &slide);
         self.push_interactive(slide, name.is_some());
-        let (it, en) = if cards {
-            ("una scheda per carta: il fronte è sul pulsante, il retro nel livello", "a tab per card: the front is on the button, the back in the layer")
-        } else if process {
+        let (it, en) = if process {
             ("un pulsante per passo (\"Passo N\", più introduzione e conclusioni) e un livello con il contenuto del passo", "a button per step (\"Step N\", plus the introduction and summary) and a layer with the step's content")
         } else {
             ("un pulsante e un livello per voce", "a button and a layer per item")
@@ -950,7 +1361,7 @@ impl Lesson<'_, '_> {
     /// Close the slide being gathered and add the slide of an interactive block after it.
     fn push_interactive(&mut self, slide: Value, title_used: bool) {
         if title_used {
-            self.cur_title = None;
+            (self.cur_title, self.title_center) = (None, false);
         }
         self.flush();
         self.slides.push(slide);
@@ -974,7 +1385,8 @@ impl Lesson<'_, '_> {
             item["media"] = Value::Null;
             self.item(&item, false);
             let pieces = std::mem::take(&mut self.cur);
-            let Some(blocks) = html::place_or_scroll(&loc, pieces, model::BODY_Y, model::POINT_CONTENT_END) else { break };
+            let Some(mut blocks) = html::place(&loc, pieces, model::BODY_Y, model::BODY_Y + html::MAX_SCROLL_H) else { break };
+            html::hug(&mut blocks, false);
             points.push(model::Point { x, y, label: plain(s(it, "title")), blocks });
         }
         let name = if prior.is_empty() { self.cur_title.clone() } else { None };
@@ -988,18 +1400,19 @@ impl Lesson<'_, '_> {
             self.cx.notes.truncate(notes);
             return false;
         };
+        self.record_layers(b, &items.iter().collect::<Vec<_>>(), &slide);
         self.push_interactive(slide, name.is_some());
         self.cx.notes.push(say(
             &loc,
-            format!("Il blocco Rise \"interactive/labeledgraphic\" in \"{lesson}\" è diventato una slide con l'immagine e un pulsante numerato per punto, che apre un livello con il testo e il pulsante Chiudi."),
-            format!("Rise block \"interactive/labeledgraphic\" in \"{lesson}\" became a slide with the picture and a numbered button per point, which opens a layer with the text and a Close button."),
+            format!("Il blocco Rise \"interactive/labeledgraphic\" in \"{lesson}\" è diventato una slide con l'immagine e un pulsante numerato per punto, che apre accanto al punto un fumetto con il testo e il pulsante Chiudi."),
+            format!("Rise block \"interactive/labeledgraphic\" in \"{lesson}\" became a slide with the picture and a numbered button per point, which opens a bubble beside it with the text and a Close button."),
         ));
         true
     }
 
     /// A multiple-choice or multiple-response question becomes a quiz slide;
     /// any other kind keeps its prompt and answers as text.
-    fn knowledge(&mut self, it: &Value) {
+    fn knowledge(&mut self, b: &Value, it: &Value) {
         let prompt = plain(s(it, "title"));
         let answers = arr(it, "answers");
         let choices: Vec<Choice> = answers
@@ -1011,28 +1424,57 @@ impl Lesson<'_, '_> {
             let locale = self.cx.locale.clone();
             let texts: Vec<String> = choices.iter().map(|c| c.text.clone()).collect();
             let q = model::multiple_choice(&Stem { locale: &locale, prompt: &prompt, correct_feedback: None, incorrect_feedback: None }, choices, correct > 1 || s(it, "type") == "MULTIPLE_RESPONSE");
+            // Text waiting for a slide introduces the question: they share one, when it all fits.
+            let merged = (!self.cur.is_empty() && self.cur.iter().all(|p| matches!(p, Piece::Text { .. })))
+                .then(|| html::place(&locale, self.cur.clone(), 0.0, html::MAX_SCROLL_H))
+                .flatten()
+                .and_then(|intro| {
+                    let title = self.cur_title.as_deref();
+                    let name = title.map_or_else(|| model::clip(&prompt, 80), str::to_owned);
+                    model::placed_quiz_slide(&locale, &name, title, intro, &prompt, &texts, &q)
+                });
+            if merged.is_some() {
+                self.cur.clear();
+                (self.cur_title, self.title_center) = (None, false);
+            }
             let name = if self.cur.is_empty() { self.cur_title.take() } else { None };
             self.flush();
             let slide_name = name.clone().unwrap_or_else(|| model::clip(&prompt, 80));
-            let slide = model::placed_quiz_slide(&locale, &slide_name, name.as_deref(), &prompt, &texts, &q).unwrap_or_else(|| {
+            let slide = merged.or_else(|| model::placed_quiz_slide(&locale, &slide_name, name.as_deref(), Vec::new(), &prompt, &texts, &q)).unwrap_or_else(|| {
                 let (lesson, ask) = (model::clip(&self.title, 60), model::clip(&prompt, 60));
                 self.cx.notes.push(say(
                     &locale,
                     format!("Lezione Rise \"{lesson}\": la domanda \"{ask}\" è troppo lunga per essere posta sulla slide; è nel pannello della domanda."),
                     format!("Rise lesson \"{lesson}\": the question \"{ask}\" is too long to be asked on the slide; it is in the question panel."),
                 ));
-                model::quiz_slide(&slide_name, &q)
+                // The heading stays on the slide under the panel.
+                let mut slide = model::quiz_slide(&slide_name, &q);
+                if let Some(t) = name.as_deref() {
+                    slide["blocks"] = json!([model::title_block(&locale, t)]);
+                }
+                slide
             });
+            let pairs = answers.iter().zip(slide["question"]["choices"].as_array().into_iter().flatten()).map(|(a, c)| json!({ "riseId": s(a, "id"), "id": c["id"] })).collect();
+            self.record(b, "slide", Some(&slide), pairs);
             self.slides.push(slide);
             self.cx.has_quiz = true;
             return;
         }
         let list: String = choices.iter().map(|c| format!("<li>{}</li>", model::escape(&c.text))).collect();
         let kept = self.text(&format!("<p>{}</p><ul>{list}</ul>", model::escape(&prompt)));
+        self.record(b, if kept { "partial" } else { "lost" }, None, Vec::new());
         let e = self.unmapped.entry(format!("knowledgeCheck/{}", s(it, "type"))).or_default();
         e.0 += 1;
         e.1 |= kept;
     }
+}
+
+/// A heading too long for a title whose first line is one (a label over its instructions):
+/// that line and what follows it.
+fn split_heading(html: &str) -> Option<(&str, &str)> {
+    let end = ["</h1>", "</h2>", "</h3>", "</h4>", "</h5>", "</h6>", "</p>"].iter().filter_map(|t| html.find(t).map(|i| i + t.len())).min()?;
+    let (head, rest) = html.split_at(end);
+    ((1..=MAX_TITLE_CHARS).contains(&plain(head).chars().count()) && !plain(rest).is_empty()).then_some((head, rest))
 }
 
 /// Rise's untouched default texts ("Front of card 2", "Back of card"): not worth showing to learners.
@@ -1047,6 +1489,17 @@ mod tests {
     use scormcraft_core::schema::{BlockKind, SlideKind, TriggerAction, TriggerEvent};
     use super::*;
     use crate::archive::testing::zip_of;
+
+    /// The blocks of a slide: those of its page, when it is a flow page.
+    fn radice(s: &scormcraft_core::schema::Slide) -> &[scormcraft_core::schema::Block] {
+        match s.base.blocks.as_slice() {
+            [b] => match &b.kind {
+                BlockKind::Container { children, .. } if b.base.size.width == model::STAGE_W => children,
+                _ => &s.base.blocks,
+            },
+            all => all,
+        }
+    }
 
     fn runtime(data: &Value) -> Vec<u8> {
         format!("__jsonp(\"runtime-data.js\",\"{}\")", STANDARD.encode(serde_json::to_vec(data).unwrap())).into_bytes()
@@ -1090,8 +1543,8 @@ mod tests {
         assert_eq!(got.assets[0].mime_type, "video/mp4");
         let slides: Vec<_> = got.course.slides().collect();
         assert_eq!(slides.iter().filter(|s| s.kind != SlideKind::Content).count(), 1, "one quiz slide");
-        assert_eq!(slides[1].base.name, "Intro");
-        assert!(slides[1].base.blocks.iter().any(|b| matches!(b.kind, BlockKind::Video { .. })));
+        assert_eq!((slides[0].base.name.as_str(), slides[1].base.name.as_str()), ("Corso", "Video 1: Hello there"));
+        assert!(radice(slides[1]).iter().any(|b| matches!(b.kind, BlockKind::Video { .. })));
         let json = serde_json::to_string(&got.course).unwrap();
         assert!(json.contains("<li>two</li>") && json.contains("Inside") && !json.contains("<script") && !json.contains("color:red"), "{json}");
         let notes = got.notes.join("\n");
@@ -1112,7 +1565,7 @@ mod tests {
         assert!(notes.contains("Comic not available") && notes.contains("vertically"), "{notes}");
         let slides: Vec<_> = got.course.slides().collect();
         assert_eq!(slides[0].base.name, "Corso", "cover first");
-        assert!(slides[0].base.background_stack.is_some() && slides[1].base.name == "Hi");
+        assert_eq!(slides[1].base.name, "Hi");
         assert_eq!(got.assets.len(), 3, "font, logo, cover: nothing pending");
         assert!(got.assets.iter().all(|a| json.contains(&a.placeholder)));
     }
@@ -1127,6 +1580,110 @@ mod tests {
             vec![("scormcontent/runtime-data.js", &rt), ("imsmanifest.xml", b"<manifest><organizations><organization><title>T</title></organization></organizations></manifest>")];
         files.extend_from_slice(extra);
         crate::import(&zip_of(&files)).unwrap()
+    }
+
+    fn page_root(s: &scormcraft_core::schema::Slide) -> bool {
+        matches!(s.base.blocks.as_slice(), [b] if matches!(b.kind, BlockKind::Container { .. }) && b.base.position.x == 0.0 && b.base.position.y == 0.0)
+    }
+
+    fn texts_of(s: &scormcraft_core::schema::Slide) -> String {
+        serde_json::to_string(&s.base.blocks).unwrap()
+    }
+
+    #[test]
+    fn every_content_slide_is_a_flow_page_and_no_heading_is_made_up() {
+        let video = || block("multimedia", "video", json!([{ "media": { "video": { "key": "v.mp4" } }, "caption": "<p>Fuga di gas</p>" }]));
+        let long: String = (1..=14).map(|i| format!("<p>Paragrafo numero {i}.</p>")).collect();
+        let blocks = vec![
+            block("text", "heading", json!([{ "heading": "<p>Primo</p>" }])),
+            block("divider", "continue", json!([{}])),
+            video(),
+            block("divider", "continue", json!([{}])),
+            block("text", "heading paragraph", json!([{ "heading": "<p>Lungo</p>", "paragraph": long }])),
+        ];
+        let got = import_of(&one_lesson(blocks), &[("scormcontent/assets/v.mp4", b"v")]);
+        let slides: Vec<_> = got.course.slides().filter(|s| s.kind == SlideKind::Content).collect();
+        // The presentation page aside.
+        let slides = &slides[1..];
+        assert!(slides.len() > 3 && slides.iter().all(|s| page_root(s)), "{}", slides.len());
+        assert_eq!(slides[1].base.name.as_str(), "Fuga di gas", "the menu uses the video's caption");
+        assert!(radice(slides[1]).iter().all(|b| !matches!(&b.kind, BlockKind::Text { style, .. } if style.font_size == model::TITLE_FONT)), "no title on a slide without a heading");
+        let all: String = slides.iter().map(|s| texts_of(s)).collect();
+        assert_eq!(all.matches(">Lungo<").count(), 1, "the heading is not repeated on the slides its text runs on to");
+        assert!(slides.iter().all(|s| !s.base.name.contains("(2)")));
+    }
+
+    #[test]
+    fn a_heading_over_its_instructions_titles_the_question() {
+        let q = block("knowledgeCheck", "multiple choice", json!([{ "type": "MULTIPLE_CHOICE", "title": "Quale?", "answers": [{ "title": "A", "correct": true }, { "title": "B", "correct": false }] }]));
+        let intro = "<div><h3><strong>QUIZ</strong></h3><p>Rispondi scegliendo una voce: tra i quattro colori inventati per questo esempio soltanto uno va bene.</p></div>";
+        let got = import_of(&one_lesson(vec![block("text", "subheading", json!([{ "heading": intro }])), q]), &[]);
+        let quiz = got.course.slides().find(|s| s.kind != SlideKind::Content).unwrap();
+        let texts: Vec<_> = quiz.base.blocks.iter().filter_map(|b| if let BlockKind::Text { content, style } = &b.kind { Some((style.font_size, content.0.values().next().unwrap().clone())) } else { None }).collect();
+        assert_eq!(texts[0], (model::TITLE_FONT, "<p>QUIZ</p>".to_owned()));
+        assert!(texts[1].1.contains("Rispondi"), "{texts:?}");
+
+        // A longer question and longer answers: the layout closes up so they still share the slide.
+        let answers: Vec<Value> = [65, 123, 81, 68].iter().enumerate().map(|(i, n)| json!({ "title": "r".repeat(*n), "correct": i == 0 })).collect();
+        let q = block("knowledgeCheck", "multiple choice", json!([{ "type": "MULTIPLE_CHOICE", "title": "d".repeat(114), "answers": answers }]));
+        let got = import_of(&one_lesson(vec![block("text", "subheading", json!([{ "heading": intro }])), q]), &[]);
+        assert_eq!(got.course.slides().filter(|s| s.kind == SlideKind::Content).count(), 1, "only the presentation");
+    }
+
+    #[test]
+    fn a_long_question_stays_on_its_slide_with_wider_answers() {
+        let answer = "Una risposta lunga abbastanza da occupare due righe in un riquadro stretto ma non in uno largo.";
+        let answers: Vec<Value> = (0..4).map(|i| json!({ "title": answer, "correct": i == 0 })).collect();
+        let q = block("knowledgeCheck", "multiple choice", json!([{ "type": "MULTIPLE_CHOICE", "title": "Nel magazzino immaginario di questo esempio, quale cartello colorato indica ai visitatori il punto di ritrovo?", "answers": answers }]));
+        let got = import_of(&one_lesson(vec![block("text", "heading", json!([{ "heading": "<p>Domanda</p>" }])), q]), &[]);
+        let quiz = got.course.slides().find(|s| s.kind != SlideKind::Content).unwrap();
+        let SlideKind::Quiz { question } = &quiz.kind else { panic!() };
+        let place = question.base.placement.as_ref().expect("asked on the slide");
+        assert!(place.choices.iter().all(|c| c.size.width == model::CONTENT_W));
+    }
+
+    #[test]
+    fn a_tab_whose_picture_would_be_cut_shows_it_beside_the_text() {
+        let text: String = (1..=5).map(|i| format!("<li>Punto {i}: una frase abbastanza lunga da prendere più di una riga sulla diapositiva larga, con altre parole in coda.</li>")).collect();
+        let item = |t: &str| json!({ "title": t, "description": format!("<ul>{text}</ul>"), "media": { "image": { "key": "p.png" } } });
+        let got = import_of(&one_lesson(vec![block("interactive", "tabs", json!([item("Uno"), item("Due")]))]), &[("scormcontent/assets/p.png", b"p")]);
+        let slide = got.course.slides().find(|s| !s.base.layers.is_empty()).unwrap();
+        let json = serde_json::to_string(&slide.base.layers[0].blocks).unwrap();
+        let row = json.find("\"layout\":\"row\",").filter(|_| json.contains("\"width\":400.0"));
+        assert!(row.is_some(), "{json}");
+    }
+
+    #[test]
+    fn origin_keeps_rise_ids_types_and_item_order() {
+        let it = |id: &str, title: &str| json!({ "id": id, "title": title, "description": "<p>Inside</p>" });
+        let mut tabs = block("interactive", "tabs", json!([it("i1", "First"), it("i2", "Second")]));
+        tabs["id"] = "b-tabs".into();
+        let mut q = block("knowledgeCheck", "multiple choice", json!([{ "type": "MULTIPLE_CHOICE", "title": "<p>Which?</p>", "answers": [{ "id": "a1", "title": "A", "correct": false }, { "id": "a2", "title": "B", "correct": true }] }]));
+        q["id"] = "b-quiz".into();
+        let text = block("text", "paragraph", json!([{ "paragraph": "<p>Plain</p>" }]));
+        let empty = block("gallery", "carousel", json!([{ "nothing": 1 }]));
+        let got = import_of(&one_lesson(vec![text, tabs, q, empty]), &[]);
+        let o = &got.origin;
+        let pick = |k: &str| o.iter().map(|e| e[k].as_str().unwrap_or("")).collect::<Vec<_>>();
+        assert_eq!(pick("type"), ["text/paragraph", "interactive/tabs", "knowledgeCheck/multiple choice", "gallery/carousel"]);
+        assert_eq!(pick("outcome"), ["converted", "slide", "slide", "lost"]);
+        assert_eq!((o[1]["lesson"].as_u64(), o[1]["block"].as_u64(), o[1]["riseId"].as_str()), (Some(1), Some(2), Some("b-tabs")));
+        let c = serde_json::to_value(&got.course).unwrap();
+        let slides = c["scenes"][1]["slides"].as_array().unwrap();
+        let tabbed = slides.iter().find(|s| s["id"] == o[1]["slide"]).unwrap();
+        let layers = tabbed["layers"].as_array().unwrap();
+        assert_eq!(o[1]["items"], json!([{ "riseId": "i1", "id": layers[0]["id"] }, { "riseId": "i2", "id": layers[1]["id"] }]));
+        let quiz = slides.iter().find(|s| s["id"] == o[2]["slide"]).unwrap();
+        assert_eq!(o[2]["items"][1], json!({ "riseId": "a2", "id": quiz["question"]["choices"][1]["id"] }));
+    }
+
+    #[test]
+    fn untouched_card_backs_are_not_shown() {
+        let card = |front: &str, back: &str| json!({ "front": { "description": format!("<p>{front}</p>") }, "back": { "description": back } });
+        let items = json!([card("One", "<p>Back of card 1</p>"), card("Two", "Back of card"), card("Three", "<p>Front of card 3</p>"), card("Four", "<p>A real back</p>")]);
+        let got = import_of(&one_lesson(vec![block("interactive", "stack", items)]), &[]);
+        let json = serde_json::to_string(&got.course).unwrap();
+        assert!(json.contains("A real back") && !json.to_lowercase().contains("of card"), "{json}");
     }
 
     #[test]
@@ -1155,6 +1712,27 @@ mod tests {
     }
 
     #[test]
+    fn restricted_navigation_waits_for_nested_media_but_not_for_what_starts_hidden() {
+        let card = |front: Value, back: Value| json!({ "front": front, "back": back });
+        let video = json!({ "media": { "video": { "key": "v.mp4" } } });
+        let text = json!({ "description": "<p>T</p>" });
+        for (front, back, gated) in [(video.clone(), text.clone(), true), (text.clone(), video.clone(), false)] {
+            let cards = block("interactive", "flashcards", json!([card(front, back), card(text.clone(), text.clone())]));
+            let mut data = one_lesson(vec![cards]);
+            data["course"]["navigationMode"] = "restricted".into();
+            let got = import_of(&data, &[("scormcontent/assets/v.mp4", b"video")]);
+            let locked = got.course.slides().flat_map(|s| &s.base.triggers).any(|t| matches!(t.event, TriggerEvent::MediaComplete { .. }));
+            assert_eq!(locked, gated);
+            assert_eq!(serde_json::to_value(&got.course.navigation).unwrap()["videoGuard"] == "always", gated);
+        }
+        // A picture with a video beside it, inside a flow row.
+        let slide = [json!({ "type": "container", "children": [{ "type": "scroll-panel", "innerBlocks": [{ "type": "video", "id": "v" }, { "type": "audio", "initialState": "hidden" }] }] })];
+        let mut shown = Vec::new();
+        super::media_shown(&slide, &mut shown);
+        assert_eq!(shown.iter().map(|b| b["id"].as_str()).collect::<Vec<_>>(), [Some("v")]);
+    }
+
+    #[test]
     fn restricted_navigation_locks_next_on_video_and_quiz_slides() {
         use scormcraft_core::schema::{CourseCompletionRule, NavDirection, NavigationMode};
         let got = restricted(json!({ "navigationMode": "restricted", "exportSettings": { "completionPercentage": 100 } }));
@@ -1162,8 +1740,8 @@ mod tests {
         assert_eq!((c.navigation.mode, c.navigation.allow_skip), (NavigationMode::Linear, false));
         assert_eq!(c.completion.as_ref().unwrap().course_rules, [CourseCompletionRule::AllSlides]);
         let slides: Vec<_> = c.slides().collect();
-        let video = slides.iter().find(|s| s.base.blocks.iter().any(|b| matches!(b.kind, BlockKind::Video { .. }))).unwrap();
-        let media_id = video.base.blocks.iter().find(|b| matches!(b.kind, BlockKind::Video { .. })).unwrap().id().clone();
+        let video = slides.iter().find(|s| radice(s).iter().any(|b| matches!(b.kind, BlockKind::Video { .. }))).unwrap();
+        let media_id = radice(video).iter().find(|b| matches!(b.kind, BlockKind::Video { .. })).unwrap().id().clone();
         let acts = |s: &scormcraft_core::schema::Slide, ev: fn(&TriggerEvent) -> bool| s.base.triggers.iter().filter(|t| ev(&t.event)).flat_map(|t| t.actions.clone()).collect::<Vec<_>>();
         assert!(matches!(&acts(video, |e| matches!(e, TriggerEvent::SlideStart))[..], [TriggerAction::LockNavigation { direction: NavDirection::Next }]));
         let t = video.base.triggers.iter().find(|t| matches!(&t.event, TriggerEvent::MediaComplete { object_id } if object_id == &media_id)).expect("mediaComplete on the video");
@@ -1172,7 +1750,7 @@ mod tests {
         assert!(matches!(&acts(quiz, |e| matches!(e, TriggerEvent::SlideStart))[..], [TriggerAction::LockNavigation { .. }]));
         assert!(matches!(&acts(quiz, |e| matches!(e, TriggerEvent::QuizPass { .. }))[..], [TriggerAction::UnlockNavigation { .. }, _]));
         assert!(matches!(&quiz.kind, SlideKind::Quiz { question } if question.base.max_attempts == Some(0)));
-        let plain = slides.iter().find(|s| s.base.name.contains("Plain") || s.base.blocks.iter().any(|b| serde_json::to_string(b).unwrap().contains("Plain"))).unwrap();
+        let plain = slides.iter().find(|s| s.base.name.contains("Plain") || radice(s).iter().any(|b| serde_json::to_string(b).unwrap().contains("Plain"))).unwrap();
         assert!(plain.base.triggers.is_empty());
         assert!(got.notes.iter().any(|n| n.contains("restricted") && n.contains("Next is locked on 2 slides")), "{:?}", got.notes);
         assert_eq!(c.navigation.video_guard, scormcraft_core::schema::VideoGuard::Always);
@@ -1258,6 +1836,7 @@ mod tests {
     fn flat_children(b: &scormcraft_core::schema::Block) -> Vec<&scormcraft_core::schema::Block> {
         match &b.kind {
             BlockKind::Container { children, .. } => flat(children),
+            BlockKind::ScrollPanel { inner_blocks, .. } => flat(inner_blocks),
             _ => Vec::new(),
         }
     }
@@ -1278,8 +1857,10 @@ mod tests {
             let s = slides[0];
             assert_eq!(s.base.name, "Sezione");
             let buttons: Vec<_> = flat(&s.base.blocks).into_iter().filter(|b| matches!(b.kind, BlockKind::Button { .. })).collect();
-            assert_eq!((buttons.len(), s.base.layers.len(), s.base.triggers.len()), (n, n, n + n * (n - 1)));
-            assert!(s.base.layers.iter().enumerate().all(|(i, l)| l.visible == (i == 0) && l.hide_other_layers && l.hide_base_objects));
+            // Tabs start on the first item; an accordion starts closed, and its open header closes it.
+            let accordion = variant == "accordion";
+            assert_eq!((buttons.len(), s.base.layers.len(), s.base.triggers.len()), (n, n, n + n * (n - usize::from(!accordion))));
+            assert!(s.base.layers.iter().enumerate().all(|(i, l)| l.visible == (!accordion && i == 0) && l.hide_other_layers && l.hide_base_objects));
             let layer_ids: Vec<_> = s.base.layers.iter().map(|l| l.id.clone()).collect();
             // Each layer repeats the row (same size as the base buttons, own id), its own button solid.
             let mut all_ids = std::collections::HashSet::new();
@@ -1302,6 +1883,9 @@ mod tests {
                     if j != i {
                         let t = s.base.triggers.iter().find(|t| matches!(&t.event, TriggerEvent::Click { target_id } if target_id == b.id())).expect("trigger on layer button");
                         assert!(matches!(&t.actions[..], [TriggerAction::ShowLayer { layer_id }] if layer_id == &layer_ids[j]));
+                    } else if accordion {
+                        let t = s.base.triggers.iter().find(|t| matches!(&t.event, TriggerEvent::Click { target_id } if target_id == b.id())).expect("close trigger");
+                        assert!(matches!(&t.actions[..], [TriggerAction::HideLayer { layer_id }] if layer_id == &layer_ids[j]));
                     }
                 }
             }
@@ -1310,15 +1894,21 @@ mod tests {
                 assert!(matches!(&t.actions[..], [TriggerAction::ShowLayer { layer_id }] if layer_id == &layer_ids[i]));
             }
             let json = serde_json::to_string(&s.base.layers).unwrap();
-            assert!(json.contains(&format!("Testo {n}")) && json.contains("<strong>Voce 1</strong>"));
+            // The title is on the button only, not repeated above the content.
+            assert!(json.contains(&format!("Testo {n}")) && !json.contains("<strong>Voce 1</strong>"));
+            // In an accordion the content sits right under its header, the other headers after it.
+            if accordion {
+                let shown = serde_json::to_string(&s.base.layers[0].blocks).unwrap();
+                assert!(shown.find("Voce 1") < shown.find("Testo 1") && shown.find("Testo 1") < shown.find("Voce 2"), "{shown}");
+            }
             assert!(got.notes.iter().any(|n| n.contains("a button and a layer per item")), "{:?}", got.notes);
             // The rows are tab lists, and the slide and each layer reflow on a phone (a flow root).
             assert!(flat(&s.base.layers[0].blocks).iter().any(|b| b.base.a11y.as_ref().and_then(|a| a.role.as_deref()) == Some("tablist")));
             let root = |b: &scormcraft_core::schema::Block| matches!(&b.kind, BlockKind::Container { layout, .. } if layout.is_flow()) && b.base.position.x == 0.0 && b.base.position.y == 0.0;
-            assert!(s.base.blocks.iter().any(root));
+            assert!(radice(s).iter().any(root));
             assert!(s.base.layers.iter().all(|l| l.blocks.iter().any(root)));
             // Everything stays on the stage.
-            for b in s.base.blocks.iter().chain(s.base.layers.iter().flat_map(|l| &l.blocks)) {
+            for b in radice(s).iter().chain(s.base.layers.iter().flat_map(|l| &l.blocks)) {
                 let (p, z) = (b.base.position, b.base.size);
                 assert!(p.x >= 0.0 && p.y >= 0.0 && p.x + z.width <= model::STAGE_W && p.y + z.height <= model::BODY_END + 40.0, "{p:?} {z:?}");
             }
@@ -1357,28 +1947,32 @@ mod tests {
         }
         let panel = flat(&s.base.layers[0].blocks).into_iter().find(|b| matches!(b.kind, BlockKind::ScrollPanel { .. })).expect("the long text scrolls");
         assert!(panel.base.position.y + panel.base.size.height <= model::BODY_END);
+        // The panel holds one flow column at its corner, so the text reflows on a phone.
         let BlockKind::ScrollPanel { inner_blocks, .. } = &panel.kind else { unreachable!() };
-        assert!(inner_blocks.iter().any(|b| b.base.position.y + b.base.size.height > panel.base.size.height) && inner_blocks.iter().all(|b| b.base.position.x >= 0.0));
+        let [column] = &inner_blocks[..] else { panic!("{inner_blocks:?}") };
+        assert!(matches!(&column.kind, BlockKind::Container { layout, .. } if layout.is_flow()) && column.base.position.x == 0.0 && column.base.position.y == 0.0);
+        assert!(flat_children(column).iter().map(|b| b.base.size.height).sum::<f64>() > panel.base.size.height);
         assert!(s.base.layers[1..].iter().all(|l| !flat(&l.blocks).iter().any(|b| matches!(b.kind, BlockKind::ScrollPanel { .. }))));
         assert!(got.notes.iter().any(|n| n.contains("a button and a layer per item")), "{:?}", got.notes);
     }
 
     #[test]
-    fn tabs_are_boxes_with_a_mark_a_border_and_a_shadow() {
+    fn tabs_are_a_bar_of_capitals_with_the_shown_one_white() {
         let got = import_of(&one_lesson(vec![tabs_block("tabs", 3)]), &[]);
         let s = got.course.slides().find(|s| !s.base.layers.is_empty()).unwrap();
         let layer = flat(&s.base.layers[1].blocks);
         let buttons: Vec<_> = layer.into_iter().filter(|b| matches!(b.kind, BlockKind::Button { .. })).collect();
         for (j, b) in buttons.iter().enumerate() {
             let BlockKind::Button { style: Some(st), icon, .. } = &b.kind else { panic!() };
-            assert_eq!(icon.as_deref(), Some(if j == 1 { "check" } else { "chevron-right" }));
+            assert!(icon.is_none() && st.text_transform == scormcraft_core::schema::TextTransform::Uppercase);
             let border = b.base.border.as_ref().expect("border");
-            assert_eq!((border.width, border.radius), (2.0, 12.0));
-            assert!(b.base.shadow.is_some() && st.font_size >= 20.0);
+            assert_eq!((border.width, border.radius), (1.0, 0.0));
+            // The shown tab is also marked by a line on top, not by colour alone.
+            assert_eq!(b.base.shadow.as_ref().is_some_and(|s| s.inset), j == 1);
+            assert!(st.font_size >= 20.0);
         }
-        // The whole page is on the stage's flow: nothing but the shown tab is solid.
         let fills: Vec<_> = buttons.iter().map(|b| b.base.fill.clone().unwrap().to_string()).collect();
-        assert!(fills[0] == fills[2] && fills[0] != fills[1], "{fills:?}");
+        assert_eq!(fills, ["#f4f4f4", "#ffffff", "#f4f4f4"]);
     }
 
     #[test]
@@ -1387,25 +1981,65 @@ mod tests {
     }
 
     #[test]
-    fn flashcards_become_tabs_with_the_front_on_the_button_and_the_back_in_the_layer() {
+    fn flashcards_become_cards_side_by_side_that_flip_on_a_click() {
         let placeholder = json!({ "media": { "image": { "key": "mountains.jpg", "sourcedFrom": "DEFAULT" } }, "description": "<p>RETRO uno</p>" });
         let items = json!([
             { "front": { "type": "fullimage", "media": { "image": { "key": "f.jpg" } }, "description": "<div></div>" }, "back": placeholder },
             { "front": { "title": "F2" }, "back": "R2" },
-            { "front": { "description": "<p>FRONTE tre</p>" }, "back": { "description": "<p>RETRO tre</p>" } }]);
+            { "front": { "description": "<p>FRONTE tre</p>" }, "back": { "description": "<p><strong>RETRO</strong> tre</p>" } }]);
         for variant in ["flashcards", "stack"] {
-            let got = import_of(&one_lesson(vec![block("interactive", variant, items.clone())]), &[("scormcontent/assets/f.jpg", b"img")]);
-            let s = got.course.slides().find(|s| !s.base.layers.is_empty()).expect("tabs slide");
-            let json = serde_json::to_string(&s.base).unwrap();
-            for k in ["Card 1", "F2", "FRONTE tre"] {
-                assert!(json.contains(k), "{k} missing");
+            let blocks = vec![block("text", "heading", json!([{ "heading": "<h2>Sapevi</h2>" }])), block("interactive", variant, items.clone())];
+            let got = import_of(&one_lesson(blocks), &[("scormcontent/assets/f.jpg", b"img")]);
+            let slides: Vec<_> = got.course.slides().filter(|s| !s.base.triggers.is_empty()).collect();
+            let [s] = slides[..] else { panic!("one slide of cards") };
+            assert!(s.base.name == "Sapevi" && s.base.layers.is_empty() && s.base.triggers.len() == 6);
+            let cards: Vec<_> = flat(&s.base.blocks).into_iter().filter(|b| matches!(&b.kind, BlockKind::Container { layout, .. } if !layout.is_flow())).collect();
+            assert_eq!(cards.len(), 3);
+            assert!(cards.iter().all(|c| c.base.size.width <= 360.0 && c.base.position.x == 0.0));
+            for (i, card) in cards.iter().enumerate() {
+                let inside = flat_children(card);
+                // The last block is the flip button over the whole card; a click toggles it.
+                let (flip, faces) = inside.split_last().unwrap();
+                assert!(matches!(&flip.kind, BlockKind::Button { .. }) && flip.base.size == card.base.size);
+                assert!(flip.base.states.iter().any(|s| s.name == "selected"));
+                assert!(faces.iter().any(|b| b.base.initial_state == "hidden") && faces.iter().any(|b| b.base.initial_state == "normal"));
+                let back = serde_json::to_string(&faces.iter().filter(|b| b.base.initial_state == "hidden").collect::<Vec<_>>()).unwrap();
+                assert!(back.contains(["RETRO uno", "R2", "<strong>RETRO</strong> tre"][i]), "{back}");
+                let flips = s.base.triggers.iter().filter(|t| matches!(&t.event, TriggerEvent::StateChange { target_id, .. } if target_id == flip.id()));
+                assert!(flips.clone().count() == 2 && flips.flat_map(|t| &t.actions).count() == 2 * faces.len());
             }
-            let layers: Vec<String> = s.base.layers.iter().map(|l| serde_json::to_string(&l.blocks).unwrap()).collect();
-            assert!(layers[0].contains("RETRO uno") && layers[0].contains("\"type\":\"image\""), "{}", layers[0]);
-            assert!(layers[1].contains("R2") && layers[1].contains("<strong>F2</strong>"), "{}", layers[1]);
-            assert!(layers[2].contains("RETRO tre"));
-            assert!(got.notes.iter().any(|n| n.contains("the front is on the button")), "{:?}", got.notes);
+            // A front that is only a picture is covered by it.
+            assert!(flat_children(cards[0]).iter().any(|b| matches!(b.kind, BlockKind::Image { .. }) && b.base.size.width == cards[0].base.size.width));
+            let json = serde_json::to_string(&s.base.blocks).unwrap();
+            assert!(json.contains("<strong>F2</strong>") && json.contains("FRONTE tre"));
+            assert!(got.notes.iter().any(|n| n.contains("cards side by side")), "{:?}", got.notes);
         }
+    }
+
+    #[test]
+    fn text_over_a_picture_is_one_slide_with_the_picture_behind_and_a_veil() {
+        let overlay = |settings: Value, text: &str| {
+            let mut b = block("image", "text overlay", json!([{ "media": { "image": { "key": "p.jpg" } }, "caption": text, "paragraph": "" }]));
+            b["settings"] = settings;
+            vec![block("text", "heading", json!([{ "heading": "<h2>Inneschi</h2>" }])), b]
+        };
+        let got = import_of(&one_lesson(overlay(json!({ "opacity": 0.2, "opacityColor": "#ffffff" }), "<p><strong>A:</strong> b</p>")), &[("scormcontent/assets/p.jpg", b"img")]);
+        let slides: Vec<_> = got.course.slides().collect();
+        // The cover, then one slide.
+        assert_eq!(slides.len(), 2, "{slides:?}");
+        let json = serde_json::to_value(slides[1]).unwrap();
+        let layers = &json["backgroundStack"]["layers"];
+        assert_eq!((layers[0]["kind"].as_str(), layers[1]["value"].as_str()), (Some("image"), Some("#000000")), "{layers}");
+        assert!(layers[1]["opacity"].as_f64().unwrap() >= 0.53, "white text reads on a white picture");
+        let texts: Vec<_> = flat(&slides[1].base.blocks).into_iter().filter(|b| matches!(&b.kind, BlockKind::Text { style, .. } if style.color.to_string() == "#ffffff")).collect();
+        let all = serde_json::to_string(&texts).unwrap();
+        assert!(texts.len() == 2 && all.contains("Inneschi") && all.contains("<strong>A:</strong> b"), "{all}");
+
+        let long = format!("<p>{}</p>", "Una frase di testo abbastanza lunga. ".repeat(80));
+        let got = import_of(&one_lesson(overlay(json!({ "opacity": 0.7, "opacityColor": "#102030" }), &long)), &[("scormcontent/assets/p.jpg", b"img")]);
+        let s = got.course.slides().nth(1).unwrap();
+        assert!(flat(&s.base.blocks).iter().any(|b| matches!(b.kind, BlockKind::ScrollPanel { .. })), "long text scrolls");
+        assert!(serde_json::to_string(s).unwrap().contains("\"value\":\"#102030\",\"opacity\":0.7"));
     }
 
     fn graphic(items: Value) -> Value {
@@ -1424,10 +2058,14 @@ mod tests {
         let got = import_of(&one_lesson(blocks), &[("scormcontent/assets/pic.jpg", b"img")]);
         let s = got.course.slides().find(|s| !s.base.layers.is_empty()).expect("graphic slide");
         assert_eq!((s.base.name.as_str(), s.base.layers.len(), s.base.triggers.len()), ("Ambienti", 2, 4));
-        let picture = s.base.blocks.iter().find(|b| matches!(b.kind, BlockKind::Image { .. })).expect("picture");
+        // One free drawing under the title, shrunk whole on a phone; its blocks are placed inside it.
+        let drawing = radice(s).iter().find(|b| matches!(b.kind, BlockKind::Container { layout: scormcraft_core::schema::ContainerLayout::Free, .. })).expect("drawing");
+        let BlockKind::Container { children, .. } = &drawing.kind else { unreachable!() };
+        let on_stage: Vec<_> = children.iter().map(|b| { let mut b = b.clone(); b.base.position.x += drawing.base.position.x; b.base.position.y += drawing.base.position.y; b }).collect();
+        let picture = on_stage.iter().find(|b| matches!(b.kind, BlockKind::Image { .. })).expect("picture");
         let (pw, ph) = (picture.base.size.width, picture.base.size.height);
         assert!((pw / ph - 16.0 / 9.0).abs() < 0.01);
-        let markers: Vec<_> = s.base.blocks.iter().filter(|b| matches!(b.kind, BlockKind::Button { .. })).collect();
+        let markers: Vec<_> = on_stage.iter().filter(|b| matches!(b.kind, BlockKind::Button { .. })).collect();
         assert_eq!(markers.len(), 2);
         // Centred on the point (50 %, 25.5 %) of the picture, and 44 px at least.
         let (m, p) = (markers[0], picture.base.position);
@@ -1443,7 +2081,12 @@ mod tests {
             let t = s.base.triggers.iter().find(|t| matches!(&t.event, TriggerEvent::Click { target_id } if target_id == m.id())).expect("marker trigger");
             assert!(matches!(&t.actions[..], [TriggerAction::ShowLayer { layer_id }] if layer_id == &s.base.layers[i].id));
             let layer = &s.base.layers[i];
-            assert!(!layer.visible && layer.hide_base_objects && layer.hide_other_layers);
+            // A bubble beside the point, over the picture: inside the slide and clear of its marker.
+            assert!(!layer.visible && !layer.hide_base_objects && layer.hide_other_layers);
+            let [bubble] = &layer.blocks[..] else { panic!("one bubble") };
+            let (at, size) = (bubble.base.position, bubble.base.size);
+            assert!(at.x >= 0.0 && at.x + size.width <= model::STAGE_W && at.y >= 0.0 && at.y + size.height <= model::BODY_END);
+            assert!(at.x >= m.base.position.x + m.base.size.width || at.x + size.width <= m.base.position.x, "covers its marker");
             let close = flat(&layer.blocks).into_iter().find(|b| matches!(&b.kind, BlockKind::Button { label, .. } if label.0.values().next().is_some_and(|l| l == "Close"))).expect("Close button");
             assert!(close.base.size.height >= 44.0);
             let t = s.base.triggers.iter().find(|t| matches!(&t.event, TriggerEvent::Click { target_id } if target_id == close.id())).expect("close trigger");
@@ -1461,7 +2104,7 @@ mod tests {
         let got = import_of(&one_lesson(vec![graphic(items)]), &[("scormcontent/assets/pic.jpg", b"img")]);
         let s = got.course.slides().find(|s| !s.base.layers.is_empty()).expect("tabs slide");
         assert_eq!(s.base.layers.len(), 2);
-        assert!(!s.base.blocks.iter().any(|b| matches!(b.kind, BlockKind::Image { .. })));
+        assert!(!radice(s).iter().any(|b| matches!(b.kind, BlockKind::Image { .. })));
         assert!(got.notes.iter().any(|n| n.contains("a button and a layer per item")), "{:?}", got.notes);
     }
 
@@ -1478,7 +2121,7 @@ mod tests {
             let SlideKind::Quiz { question } = &s.kind else { panic!() };
             let place = question.base.placement.as_ref().expect("placed");
             assert_eq!(place.choices.len(), 4);
-            let texts: Vec<_> = s.base.blocks.iter().filter(|b| matches!(b.kind, BlockKind::Text { .. })).collect();
+            let texts: Vec<_> = radice(s).iter().filter(|b| matches!(b.kind, BlockKind::Text { .. })).collect();
             let text_end = texts.iter().map(|b| b.base.position.y + b.base.size.height).fold(0.0, f64::max);
             assert!(place.choices[0].position.y >= text_end, "answers start under the question text");
             for w in place.choices.windows(2) {
@@ -1487,7 +2130,7 @@ mod tests {
             for c in &place.choices {
                 assert!(c.position.x >= 0.0 && c.position.x + c.size.width <= model::STAGE_W && c.position.y + c.size.height <= model::BODY_END);
             }
-            let submit = s.base.blocks.iter().find_map(|b| match &b.kind { BlockKind::Button { action, .. } => action.as_ref(), _ => None });
+            let submit = radice(s).iter().find_map(|b| match &b.kind { BlockKind::Button { action, .. } => action.as_ref(), _ => None });
             assert!(submit.is_some_and(|a| a.kind == scormcraft_core::schema::ButtonActionType::Submit));
         }
     }
@@ -1518,7 +2161,7 @@ mod tests {
 
     #[test]
     fn words_of_neighbouring_blocks_do_not_run_together() {
-        assert_eq!(plain("<p>addetto vendita</p><p>Settore: <b>Rischio</b> Basso</p>"), "addetto vendita Settore: Rischio Basso");
+        assert_eq!(plain("<p>primo gruppo</p><p>Colore: <b>Verde</b> Chiaro</p>"), "primo gruppo Colore: Verde Chiaro");
         assert_eq!(plain("<div>uno<br>due</div><ul><li>tre</li><li>quattro</li></ul>"), "uno due tre quattro");
         let mut data = one_lesson(vec![block("text", "heading", json!([{ "heading": "<p>Primo</p><p>Secondo</p>" }]))]);
         data["course"]["description"] = json!("<p>Una</p><p>Due</p>");
@@ -1535,7 +2178,7 @@ mod tests {
     fn text_blocks_are_tall_enough_and_never_clip_their_last_line() {
         let paras: String = (1..=5).map(|i| format!("<p>Riga {i}</p>")).collect::<String>() + "<p><a href=\"https://x.test/\">PORTALE</a></p>";
         let got = import_of(&one_lesson(vec![block("text", "paragraph", json!([{ "paragraph": paras }]))]), &[]);
-        let text = got.course.slides().flat_map(|s| s.base.blocks.iter()).find(|b| matches!(&b.kind, BlockKind::Text { content, .. } if serde_json::to_string(content).unwrap().contains("PORTALE"))).unwrap();
+        let text = got.course.slides().flat_map(|s| radice(s).iter()).find(|b| matches!(&b.kind, BlockKind::Text { content, .. } if serde_json::to_string(content).unwrap().contains("PORTALE"))).unwrap();
         let BlockKind::Text { style, .. } = &text.kind else { unreachable!() };
         assert_eq!(style.overflow, Some(scormcraft_core::schema::TextOverflow::ExpandY));
         assert!(text.base.size.height >= 6.0 * 44.0, "{}", text.base.size.height);
@@ -1553,7 +2196,7 @@ mod tests {
         let names: Vec<_> = got.course.slides().map(|s| s.base.name.to_string()).collect();
         assert_eq!(names, ["C", "Uno", "Due", "Fine"], "{names:?}");
         let last = got.course.slides().last().unwrap();
-        let BlockKind::Text { style, .. } = &last.base.blocks[0].kind else { panic!() };
+        let BlockKind::Text { style, .. } = &radice(last)[0].kind else { panic!() };
         assert_eq!(style.text_align, scormcraft_core::schema::TextAlign::Center, "closing title is centred");
     }
 
@@ -1590,8 +2233,10 @@ mod tests {
         let aligns: Vec<_> = got
             .course
             .slides()
-            .flat_map(|s| s.base.blocks.iter().skip(1))
-            .filter_map(|b| if let BlockKind::Text { style, .. } = &b.kind { Some(style.text_align) } else { None })
+            .flat_map(|s| radice(s).iter())
+            .filter_map(|b| if let BlockKind::Text { style, .. } = &b.kind { Some(style) } else { None })
+            .filter(|style| style.font_size != model::TITLE_FONT)
+            .map(|style| style.text_align)
             .collect();
         assert_eq!(aligns, [scormcraft_core::schema::TextAlign::Center, scormcraft_core::schema::TextAlign::Left]);
     }
@@ -1614,7 +2259,7 @@ mod tests {
     /// Every block of every slide ends inside the slide's body area.
     fn assert_fits(got: &crate::Imported) {
         for s in got.course.slides() {
-            for b in s.base.blocks.iter().filter(|b| matches!(b.kind, BlockKind::Text { .. })) {
+            for b in radice(s).iter().filter(|b| matches!(b.kind, BlockKind::Text { .. })) {
                 assert!(b.base.position.y + b.base.size.height <= model::BODY_END + 0.5 || b.base.position.y < model::BODY_Y, "{} + {}", b.base.position.y, b.base.size.height);
             }
         }
@@ -1632,14 +2277,13 @@ mod tests {
     }
 
     #[test]
-    fn a_full_first_scene_still_gets_its_cover() {
+    fn a_full_first_scene_keeps_every_slide_beside_the_cover() {
         let blocks: Vec<Value> = (0..600).flat_map(|i| [block("text", "paragraph", json!([{ "paragraph": format!("<p>s{i}</p>") }])), block("divider", "continue", json!([{}]))]).collect();
         let mut data = one_lesson(blocks);
         data["course"]["fonts"] = json!([]);
         data["course"]["headingTypeface"] = json!("x".repeat(300));
         let got = import_of(&data, &[]);
-        assert_eq!(got.course.scenes[0].slides.len(), 500);
-        assert!(got.notes.iter().any(|n| n.contains("make room for the cover")), "{:?}", got.notes);
+        assert_eq!((got.course.scenes[0].slides.len(), got.course.scenes[1].slides.len()), (1, 500));
     }
 
     #[test]
@@ -1674,7 +2318,7 @@ mod tests {
         let got = import_of(&one_lesson(blocks), &[]);
         let names: Vec<_> = got.course.slides().map(|s| s.base.name.to_string()).collect();
         assert_eq!(names.len(), 4, "{names:?}");
-        assert!(names[0] == "C" && names[1].contains("Quiz time") && names[2] == "L" && names[3] == "L 2", "{names:?}");
+        assert!(names[0] == "C" && names[1].contains("Quiz time") && names[2] == "L" && names[3] == "b", "{names:?}");
     }
 
     #[test]
@@ -1768,18 +2412,20 @@ mod tests {
 
     #[test]
     fn an_attachment_becomes_a_course_file_with_a_download_button() {
-        let data = one_lesson(vec![attachment("Scheda%20uno.pdf", "Scheda uno.pdf"), attachment("note.docx", "note.docx"), attachment("gone.pdf", "gone.pdf")]);
-        let mut got = import_of(&data, &[("scormcontent/assets/Scheda uno.pdf", b"%PDF-1.7"), ("scormcontent/assets/note.docx", b"PK")]);
+        let data = one_lesson(vec![attachment("Scheda%20uno.pdf", "Scheda uno.pdf"), attachment("note.docx", "note.docx"), attachment("gone.pdf", "gone.pdf"), attachment("logo.SVG", "logo.svg")]);
+        let mut got = import_of(&data, &[("scormcontent/assets/Scheda uno.pdf", b"%PDF-1.7"), ("scormcontent/assets/note.docx", b"PK"), ("scormcontent/assets/logo.SVG", b"<svg/>")]);
         assert_eq!(got.assets.len(), 1);
         assert_eq!((got.assets[0].mime_type.as_str(), got.assets[0].name.as_str()), ("application/pdf", "Scheda uno.pdf"));
-        let button = got.course.slides().flat_map(|s| s.base.blocks.iter()).find(|b| matches!(b.kind, BlockKind::Button { .. })).expect("download button");
+        let button = got.course.slides().flat_map(|s| radice(s).iter()).find(|b| matches!(b.kind, BlockKind::Button { .. })).expect("download button");
         let BlockKind::Button { label, action: Some(action), .. } = &button.kind else { panic!("{button:?}") };
         assert_eq!(label.0.values().next().unwrap(), "Download: Scheda uno.pdf");
         assert!(matches!(action.kind, scormcraft_core::schema::ButtonActionType::OpenUrl));
         assert_eq!(action.target.as_deref(), Some(got.assets[0].placeholder.as_str()));
         assert!(button.base.fill.is_some(), "painted with the course colour");
+        assert_eq!(button.base.flow.as_ref().and_then(|f| f.min_height), Some(model::FILE_BUTTON_H), "tall enough to tap on a phone");
         let notes = got.notes.join("\n");
         assert!(notes.contains("\"note.docx\" in \"L\" was not imported: add it again as a file") && notes.contains("\"gone.pdf\" is not in the package"), "{notes}");
+        assert!(notes.contains("\"logo.svg\" in \"L\" was not imported"), "{notes}");
         // Once uploaded, the button's target is the asset's path, which the export packages.
         let media = std::collections::BTreeMap::from([(got.assets[0].placeholder.clone(), "media/abc.pdf".to_owned())]);
         crate::resolve(&mut got.course, &media, &Default::default()).unwrap();
@@ -1787,47 +2433,124 @@ mod tests {
         assert!(json.contains("\"target\":\"media/abc.pdf\""), "{json}");
     }
 
-    /// The root examples that carry a process and a PDF, when present.
+    /// Any private Rise export left in the repo root (never committed): only general properties.
     #[test]
-    fn real_rise_process_and_attachment_import() {
+    fn local_rise_exports_import_with_their_media() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        for (prefix, name) in [("copy-of-11", "process"), ("20-", "pdf")] {
-            let Some(file) = std::fs::read_dir(&root).unwrap().flatten().map(|e| e.path()).find(|p| p.extension().is_some_and(|e| e == "zip") && p.file_name().is_some_and(|n| n.to_string_lossy().starts_with(prefix))) else { continue };
+        for file in std::fs::read_dir(&root).unwrap().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "zip")) {
             let got = crate::import(&std::fs::read(&file).unwrap()).unwrap();
-            if name == "process" {
-                let labels = tab_labels(&got);
-                assert!(labels.iter().any(|l| l.ends_with("Step 1")) && labels.iter().any(|l| l.ends_with("Step 2")) && labels.len() == 4, "{labels:?}");
-                assert!(!got.notes.iter().any(|n| n.contains("interactive/process") && n.contains("kept as titled")), "{:?}", got.notes);
-            } else {
-                assert!(got.assets.iter().any(|a| a.mime_type == "application/pdf"));
-                assert!(got.course.slides().flat_map(|s| s.base.blocks.iter()).any(|b| matches!(&b.kind, BlockKind::Button { action: Some(a), .. } if a.target.as_deref().is_some_and(|t| t.ends_with(".pdf")))));
+            assert!(got.course.slides().count() > 0);
+            assert!(got.assets.iter().any(|a| a.mime_type == "video/mp4"));
+            assert!(!got.notes.iter().any(|n| n.contains("paraglide") || n.contains("interactive/process") && n.contains("kept as titled")), "{:?}", got.notes);
+            if got.assets.iter().any(|a| a.mime_type == "application/pdf") {
+                assert!(got.course.slides().flat_map(|s| radice(s).iter()).any(|b| matches!(&b.kind, BlockKind::Button { action: Some(a), .. } if a.target.as_deref().is_some_and(|t| t.ends_with(".pdf")))));
             }
         }
     }
 
-    /// The two published example packages in the repo root, when present.
     #[test]
-    fn real_rise_exports_import_with_their_video() {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        for prefix in ["16-", "22-"] {
-            let files: Vec<_> = std::fs::read_dir(&root)
-                .unwrap()
-                .flatten()
-                .map(|e| e.path())
-                .filter(|p| p.extension().is_some_and(|e| e == "zip") && p.file_name().is_some_and(|n| n.to_string_lossy().starts_with(prefix)))
-                .collect();
-            for file in files {
-                let got = crate::import(&std::fs::read(&file).unwrap()).unwrap();
-                assert!(got.course.slides().count() > 0);
-                assert!(got.assets.iter().any(|a| a.mime_type == "video/mp4"));
-                if file.to_string_lossy().contains("ddRBkRan") {
-                    let text: String = got.course.slides().filter(|s| s.base.name.starts_with("Quando un infortunio")).map(|s| serde_json::to_string(&s.base.blocks).unwrap()).collect();
-                    let at = |k: &str| text.find(k).unwrap_or_else(|| panic!("{k} missing"));
-                    let order = ["Tragitto tra casa e lavoro", "Percorso tra due luoghi di lavoro", "Tragitto per consumazione dei pasti"].map(at);
-                    assert!(order.windows(2).all(|w| w[0] < w[1]), "{order:?}");
-                    assert!(!got.notes.iter().any(|n| n.contains("paraglide")), "{:?}", got.notes);
-                }
-            }
-        }
+    fn the_cover_page_is_a_scene_of_its_own_before_the_lessons() {
+        let lesson = |title: &str| json!({ "type": "blocks", "title": title, "items": [block("text", "paragraph", json!([{ "paragraph": "<p>Body</p>" }]))] });
+        let mut data = json!({ "labelSet": { "labels": { "courseStart": "BEGIN" } }, "course": { "title": "C", "navigationMode": "free",
+            "description": "<p>About this course</p><ul><li>first aim</li></ul>",
+            "lessons": [lesson("First"), { "type": "section", "title": "Part two", "items": [] }, lesson("Second")] } });
+        let got = import_of(&data, &[]);
+        let scenes = &got.course.scenes;
+        assert_eq!(scenes.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(), ["Presentation", "First", "Second"]);
+        assert!(scenes[0].id.to_string().starts_with("presentation-"));
+        assert_eq!(scenes[0].slides.len(), 1);
+        let root = &scenes[0].slides[0].base.blocks[0];
+        assert!(matches!(root.kind, BlockKind::Container { .. }) && root.base.position.x == 0.0 && root.base.position.y == 0.0, "a flow root, so a phone reflows it");
+        let json = serde_json::to_string(&scenes[0]).unwrap();
+        let at = |w: &str| json.find(w).unwrap_or_else(|| panic!("{w}: {json}"));
+        assert!(at("BEGIN") < at("About this course") && at("<li>first aim</li>") < at("Lesson: First") && at("Lesson: First") < at("Part two") && at("Part two") < at("Lesson: Second"), "{json}");
+        assert!(json.contains("\"nextSlide\"") && json.contains(&format!("\"target\":\"{}\"", scenes[2].slides[0].id())), "{json}");
+        // Restricted navigation: no jumping ahead.
+        data["course"]["navigationMode"] = json!("restricted");
+        assert!(!serde_json::to_string(&import_of(&data, &[]).course).unwrap().contains("goToSlide"));
+        // Without Rise's cover page the learner never saw it.
+        data["course"]["theme"] = json!({ "hideCoverPage": true });
+        let got = import_of(&data, &[]);
+        assert_eq!(got.course.scenes.len(), 2);
+        assert!(got.notes.iter().any(|n| n.contains("no presentation page")), "{:?}", got.notes);
+    }
+
+    #[test]
+    fn video_subtitles_come_along_and_other_formats_are_said() {
+        let video = block("multimedia", "video", json!([{ "media": { "video": { "key": "v.mp4", "captions": [{ "key": "s.vtt", "code": "it" }, { "key": "s.srt", "code": "de" }] } } }]));
+        let got = import_of(&one_lesson(vec![video]), &[("scormcontent/assets/v.mp4", b"v"), ("scormcontent/assets/s.vtt", b"WEBVTT"), ("scormcontent/assets/s.srt", b"1")]);
+        let b = got.course.slides().flat_map(|s| radice(s).iter()).find(|b| matches!(b.kind, BlockKind::Video { .. })).unwrap();
+        let BlockKind::Video { captions: Some(c), .. } = &b.kind else { panic!("no captions") };
+        assert_eq!(c.keys().map(|l| l.as_str()).collect::<Vec<_>>(), ["it"]);
+        assert_eq!(b.base.size.width, model::CONTENT_W, "room for the transcript beside the video");
+        assert!(got.assets.iter().any(|a| a.mime_type == "text/vtt"));
+        assert!(got.notes.iter().any(|n| n.contains("s.srt") && n.contains("not imported")), "{:?}", got.notes);
+    }
+
+    #[test]
+    fn the_label_set_name_gives_the_language_when_nobody_else_does() {
+        let mut data = one_lesson(vec![tabs_block("tabs", 2)]);
+        data["labelSet"] = json!({ "name": " italiano", "iso639Code": "fr" });
+        let rt = runtime(&data);
+        // Rise declares English in the package metadata of an Italian course too.
+        let manifest = b"<manifest><metadata><lom:lom><lom:general><lom:language>en </lom:language></lom:general></lom:lom></metadata><organizations><organization><title>T</title></organization></organizations></manifest>";
+        let z = zip_of(&[("scormcontent/runtime-data.js", &rt), ("imsmanifest.xml", manifest)]);
+        let lang = |l| crate::import_with_language(&z, u64::MAX, l, None).unwrap().course.metadata.language.as_str().to_owned();
+        assert_eq!((lang(None).as_str(), lang(Some("de")).as_str()), ("it", "de"));
+    }
+
+    fn question() -> Value {
+        block("knowledgeCheck", "multiple choice", json!([{ "type": "MULTIPLE_CHOICE", "title": "<p>Which?</p>", "answers": [{ "title": "A", "correct": false }, { "title": "B", "correct": true }] }]))
+    }
+
+    #[test]
+    fn the_text_before_a_question_shares_its_slide() {
+        let intro = |text: String| block("text", "subheading", json!([{ "heading": format!("<p>{text}</p>") }]));
+        let got = import_of(&one_lesson(vec![intro(format!("Read this first. {}", "word ".repeat(20))), question()]), &[]);
+        let slides: Vec<_> = got.course.slides().skip(1).collect();
+        assert_eq!(slides.len(), 1);
+        assert!(matches!(slides[0].kind, SlideKind::Quiz { .. }));
+        assert_eq!(slides[0].base.name, "Which?");
+        let json = serde_json::to_string(&slides[0]).unwrap();
+        assert!(json.find("Read this first").unwrap() < json.rfind("Which?").unwrap(), "{json}");
+        // Too long to fit above the answers: it keeps a slide of its own, nothing lost.
+        let long = import_of(&one_lesson(vec![intro(format!("Read this first. {}", "word ".repeat(250))), question()]), &[]);
+        assert_eq!(long.course.slides().skip(1).count(), 2);
+    }
+
+    #[test]
+    fn the_last_heading_before_an_interaction_titles_it() {
+        let heading = |h: &str| block("text", "subheading", json!([{ "heading": format!("<p><strong>{h}</strong></p>") }]));
+        let got = import_of(&one_lesson(vec![heading("Download it"), heading("More on this"), tabs_block("tabs", 2)]), &[]);
+        let slides: Vec<_> = got.course.slides().skip(1).collect();
+        assert_eq!(slides.iter().map(|s| s.base.name.as_str()).collect::<Vec<_>>(), ["Download it", "More on this"]);
+        assert!(!serde_json::to_string(&slides[0]).unwrap().contains("More on this") && !slides[1].base.layers.is_empty());
+    }
+
+    #[test]
+    fn a_picture_beside_its_text_stays_on_one_slide_that_reflows() {
+        let aside = block("image", "text aside", json!([{ "paragraph": "<p>Beside the picture</p>", "media": { "image": { "key": "p.png", "align": "left", "dimensions": { "originalWidth": 400, "originalHeight": 200 } } } }]));
+        let got = import_of(&one_lesson(vec![aside]), &[("scormcontent/assets/p.png", b"p")]);
+        let slides: Vec<_> = got.course.slides().skip(1).collect();
+        assert_eq!(slides.len(), 1);
+        assert_eq!(slides[0].base.blocks.len(), 1);
+        let v = serde_json::to_value(slides[0]).unwrap();
+        let page = &v["blocks"][0];
+        let row = &page["children"][1];
+        assert_eq!((page["layout"].as_str(), row["layout"].as_str()), (Some("column"), Some("row")));
+        assert_eq!((row["children"][0]["type"].as_str(), row["children"][1]["layout"].as_str()), (Some("image"), Some("column")));
+        assert!(row.to_string().contains("Beside the picture"));
+        // The text is as wide as its column, not the slide.
+        assert_eq!(row["children"][1]["children"][0]["size"]["width"], row["children"][1]["size"]["width"]);
+    }
+
+    #[test]
+    fn a_process_summary_comes_after_its_steps() {
+        let item = |ty: &str, title: &str| json!({ "id": title, "type": ty, "title": title, "description": "<p>x</p>" });
+        let items = json!([item("intro", "Start"), item("summary", "Recap"), item("step", "one"), item("step", "two")]);
+        let got = import_of(&one_lesson(vec![block("interactive", "process", items)]), &[]);
+        let slide = got.course.slides().find(|s| !s.base.layers.is_empty()).unwrap();
+        assert_eq!(slide.base.layers.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(), ["Start", "Step 1", "Step 2", "Recap"]);
+        assert_eq!(got.origin[0]["items"][3]["riseId"], "Recap");
     }
 }

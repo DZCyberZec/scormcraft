@@ -19,7 +19,7 @@ use scormcraft_core::{CaptionSrc, Color, Id, LocaleKey, MediaSrc, SafeKey};
 use super::video::{AudioPlayer, VideoPlayer};
 use super::{BlockEvent, BlockView, Env, Glossary, WordMarks};
 use crate::css;
-use crate::flow::FlowParent;
+use crate::flow::{scrolls_a_column, FlowParent};
 use crate::html;
 use crate::icons;
 use crate::motion::Frame;
@@ -34,6 +34,9 @@ pub(super) fn BlockContent(
     /// The effects playing a paragraph at a time.
     #[props(default)]
     parts: Option<Frame>,
+    /// The block sits in a flow container laid out for a phone.
+    #[props(default)]
+    reflowed: bool,
 ) -> Element {
     let env = use_context::<Env>();
     let id = block.id().clone();
@@ -46,13 +49,16 @@ pub(super) fn BlockContent(
         }
         BlockKind::Image { src, alt, fit, filter, crop } => image(&env, src, alt, *fit, filter.as_ref(), crop.as_ref()),
         BlockKind::Video { src, provider, autoplay, captions, chapters } => {
-            video(env, &block, src, *provider, *autoplay, captions, chapters)
+            video(env, &block, src, *provider, *autoplay, captions, chapters, reflowed)
         }
         BlockKind::Audio { src, autoplay, show_on_canvas, captions, .. } => {
             audio(env, &block, src, *autoplay, show_on_canvas.unwrap_or(false), captions)
         }
         BlockKind::Shape { shape, icon_id, color } => shape_content(*shape, icon_id.as_deref(), color.as_ref()),
-        BlockKind::Button { label, style, icon, .. } => button(&env, label, style.as_ref(), icon.as_deref()),
+        BlockKind::Button { label, style, icon, .. } => {
+            let header = try_consume_context::<super::InAccordion>().and(block.base.a11y.as_ref()).and_then(|a| Some((a.aria_label.clone()?, a.selected?)));
+            button(&env, label, style.as_ref(), icon.as_deref(), header)
+        }
         BlockKind::Hotspot { shape, feedback, .. } => hotspot(&env, &block, *shape, feedback.as_ref()),
         BlockKind::Embed { html } => embed(html),
         BlockKind::Slider { min, max, step, default_value, variable_id, label, show_value, fill_color, .. } => rsx! {
@@ -69,6 +75,9 @@ pub(super) fn BlockContent(
         },
         BlockKind::Marker { label, content, color, .. } => rsx! {
             MarkerView { uid: id.to_string(), title: html::plain(&env.text(label)), body: html::sanitize(&env.text(content)), color: color.as_ref().map(|c| c.to_string()) }
+        },
+        BlockKind::ScrollPanel { inner_blocks, .. } if reflowed && scrolls_a_column(&block.kind) => rsx! {
+            Children { blocks: inner_blocks.clone(), t_ms, flow_parent: Some(FlowParent::REFLOWED_PANEL) }
         },
         BlockKind::ScrollPanel { inner_blocks, scroll_direction, show_scrollbar } => {
             scroll_panel(inner_blocks, *scroll_direction, *show_scrollbar, t_ms)
@@ -193,6 +202,7 @@ const WIDE_VIDEO: f64 = 720.0;
 
 /// A provider link plays in the provider's iframe; anything else is a
 /// `<video>` with caption tracks that reports when it ends.
+#[allow(clippy::too_many_arguments)]
 fn video(
     env: Env,
     block: &Block,
@@ -201,6 +211,7 @@ fn video(
     autoplay: bool,
     captions: &Option<BTreeMap<LocaleKey, CaptionSrc>>,
     chapters: &[VideoChapter],
+    reflowed: bool,
 ) -> Element {
     let id = block.id().clone();
     let width = block.base.size.width;
@@ -221,7 +232,7 @@ fn video(
     if !chapters.is_empty() || captions.as_ref().is_some_and(|c| !c.is_empty()) {
         let tracks = captions.iter().flatten().map(|(lang, track)| (lang.to_string(), format!("{base}/{track}"))).collect();
         return rsx! {
-            VideoPlayer { block: id, src: env.url(src), autoplay: autoplay && !env.editing, tracks, chapters: chapters.to_vec(), wide: width >= WIDE_VIDEO }
+            VideoPlayer { block: id, src: env.url(src), autoplay: autoplay && !env.editing, tracks, chapters: chapters.to_vec(), wide: width >= WIDE_VIDEO && !reflowed, stacked: reflowed }
         };
     }
     rsx! {
@@ -282,7 +293,8 @@ fn shape_content(_shape: ShapeKind, icon_id: Option<&str>, color: Option<&Color>
 const DEFAULT_BUTTON_TEXT: &str =
     "color:#fff;font:600 16px system-ui,sans-serif;display:flex;align-items:center;justify-content:center;width:100%;height:100%;";
 
-fn button(env: &Env, label: &BlockLocalizedString, style: Option<&TextStyle>, icon: Option<&str>) -> Element {
+/// `header` is an accordion header's name and whether it is open.
+fn button(env: &Env, label: &BlockLocalizedString, style: Option<&TextStyle>, icon: Option<&str>, header: Option<(String, bool)>) -> Element {
     let text_css = style.map(css::text).unwrap_or_else(|| DEFAULT_BUTTON_TEXT.into());
     let text = html::plain(&env.text(label));
     // Inline, so the button's own text alignment still places icon and label together.
@@ -298,6 +310,9 @@ fn button(env: &Env, label: &BlockLocalizedString, style: Option<&TextStyle>, ic
         button {
             r#type: "button",
             style: "all:unset;box-sizing:border-box;cursor:pointer;width:100%;height:100%;{text_css}",
+            "aria-label": header.as_ref().map(|h| h.0.clone()),
+            "aria-expanded": header.as_ref().map(|h| h.1.to_string()),
+            "data-accordion": header.map(|h| h.0),
             if let Some(icon) = icon {
                 span { style: "display:block;", {icon} "{text}" }
             } else {

@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alternativa B · Studio a diapositive · Accoglienza in azienda</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- Icone locali (nessun file esterno) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-logo" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="5" fill="currentColor"/><rect x="6" y="7.5" width="8" height="5.5" rx="1.2" fill="#fff"/><rect x="10" y="11" width="8" height="5.5" rx="1.2" fill="#fff" fill-opacity=".72"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10.5l5 5 5-5M4 20h16"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></symbol>
+    <symbol id="i-text" viewBox="0 0 24 24"><path d="M5 7V4.5h14V7M12 4.5v15M9 19.5h6"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5L5 20"/></symbol>
+    <symbol id="i-tabs" viewBox="0 0 24 24"><path d="M3 19V5h7l2 3h9v11z"/></symbol>
+    <symbol id="i-accordion" viewBox="0 0 24 24"><rect x="3" y="3.5" width="18" height="5" rx="1.2"/><rect x="3" y="10.5" width="18" height="10" rx="1.2"/><path d="M7 15h10"/></symbol>
+    <symbol id="i-quiz" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1.1 1-1.1 1.7"/><path d="M12 17h.01"/></symbol>
+    <symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m10 9 5.5 3-5.5 3z" fill="currentColor"/></symbol>
+    <symbol id="i-arrange" viewBox="0 0 24 24"><rect x="3" y="3" width="9" height="9" rx="1.5"/><rect x="12" y="12" width="9" height="9" rx="1.5"/></symbol>
+    <symbol id="i-desktop" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1.8"/><path d="M8 20h8M12 16v4"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.4"/><path d="M11 18h2"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-chev-up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.8h.01"/></symbol>
+    <symbol id="i-frame" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2.5"/><rect x="6.5" y="6.5" width="6.5" height="5" rx="1"/><rect x="14.5" y="13" width="4" height="5.5" rx="1"/></symbol>
+    <symbol id="i-flow" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="5" rx="1.2"/><rect x="5" y="10" width="14" height="4" rx="1.2"/><rect x="5" y="16" width="14" height="5" rx="1.2"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5.5 11 6.5-11 6.5z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="currentColor" stroke="none"/></symbol>
+  </defs>
+</svg>
+
+<a class="salta" href="#diapositiva">Vai alla diapositiva</a>
+
+<!-- ============ Intestazione ============ -->
+<header class="testata">
+  <div class="testata__corso">
+    <svg class="ico ico--logo" aria-hidden="true"><use href="#i-logo"/></svg>
+    <h1 class="corso-nome">Accoglienza in azienda</h1>
+    <span class="stato" role="status"><svg class="ico ico--sm" aria-hidden="true"><use href="#i-dot"/></svg>Modifiche nella demo</span>
+  </div>
+
+  <div class="testata__azioni">
+    <div class="modo" role="group" aria-label="Modalità dell'editor">
+      <button class="modo__voce" type="button" aria-pressed="true">Semplice</button>
+      <button class="modo__voce" type="button" aria-pressed="false" title="Solo illustrativa: in questa demo mostra gli stessi strumenti">Avanzata <span class="modo__nota">illustrativa</span></button>
+    </div>
+    <button class="btn" type="button"><svg class="ico" aria-hidden="true"><use href="#i-eye"/></svg>Anteprima</button>
+    <button class="btn btn--primario" type="button"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>Esporta SCORM</button>
+  </div>
+</header>
+
+<!-- ============ Nastro compatto ============ -->
+<div class="nastro" role="toolbar" aria-label="Strumenti">
+  <div class="gruppo" role="group" aria-label="Modifica">
+    <button class="strum strum--icona" type="button" title="Annulla" aria-label="Annulla"><svg class="ico" aria-hidden="true"><use href="#i-undo"/></svg></button>
+    <button class="strum strum--icona" type="button" title="Ripristina" aria-label="Ripristina"><svg class="ico" aria-hidden="true"><use href="#i-redo"/></svg></button>
+  </div>
+
+  <div class="gruppo" role="group" aria-label="Inserisci">
+    <span class="gruppo__nome">Inserisci</span>
+    <button class="strum" type="button"><svg class="ico" aria-hidden="true"><use href="#i-text"/></svg>Testo</button>
+    <button class="strum" type="button"><svg class="ico" aria-hidden="true"><use href="#i-image"/></svg>Immagine</button>
+    <button class="strum" type="button"><svg class="ico" aria-hidden="true"><use href="#i-tabs"/></svg>Schede</button>
+    <button class="strum" type="button"><svg class="ico" aria-hidden="true"><use href="#i-accordion"/></svg>Fisarmonica</button>
+    <button class="strum" type="button"><svg class="ico" aria-hidden="true"><use href="#i-quiz"/></svg>Quiz</button>
+    <button class="strum" type="button"><svg class="ico" aria-hidden="true"><use href="#i-video"/></svg>Video</button>
+  </div>
+
+  <div class="gruppo" role="group" aria-label="Disposizione">
+    <span class="gruppo__nome gruppo__nome--tenue"><svg class="ico" aria-hidden="true"><use href="#i-arrange"/></svg>Disposizione</span>
+    <span class="etichetta" title="Etichetta indicativa: non disponibile in questa demo">indicativa</span>
+  </div>
+
+  <div class="gruppo gruppo--ultimo" role="group" aria-label="Anteprima">
+    <span class="gruppo__nome">Anteprima</span>
+    <button class="strum strum--on" type="button" aria-pressed="true"><svg class="ico" aria-hidden="true"><use href="#i-desktop"/></svg>Desktop</button>
+    <button class="strum" type="button" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-phone"/></svg>Smartphone</button>
+  </div>
+</div>
+
+<!-- ============ Miniature ============ -->
+<nav class="miniature" aria-label="Pagine del corso">
+  <h2 class="pannello-tit">Pagine <span>12</span></h2>
+  <ol class="pagine">
+    <li><a class="pag" href="#"><span class="pag__n">1</span><span class="mini" aria-hidden="true"><i class="mini__riga"></i><i class="mini__riga mini__riga--c"></i><svg class="mini__tipo"><use href="#i-flow"/></svg></span><span class="pag__t">Messaggio di benvenuto<span class="sr"> (pagina adattabile)</span></span></a></li>
+    <li><a class="pag" href="#"><span class="pag__n">2</span><span class="mini" aria-hidden="true"><i class="mini__riga"></i><i class="mini__riga mini__riga--c"></i><svg class="mini__tipo"><use href="#i-flow"/></svg></span><span class="pag__t">La nostra storia<span class="sr"> (pagina adattabile)</span></span></a></li>
+    <li><a class="pag" href="#"><span class="pag__n">3</span><span class="mini" aria-hidden="true"><i class="mini__riga"></i><i class="mini__riga mini__riga--c"></i><svg class="mini__tipo"><use href="#i-flow"/></svg></span><span class="pag__t">Come funziona il corso<span class="sr"> (pagina adattabile)</span></span></a></li>
+    <li><a class="pag pag--attiva" href="#" aria-current="page"><span class="pag__n">4</span><span class="mini mini--libera" aria-hidden="true"><i class="mini__blocco mini__blocco--a"></i><i class="mini__blocco mini__blocco--b"></i><i class="mini__blocco mini__blocco--c"></i><svg class="mini__tipo"><use href="#i-frame"/></svg></span><span class="pag__t">Il primo giorno<span class="sr"> (diapositiva libera)</span></span></a></li>
+    <li><a class="pag" href="#"><span class="pag__n">5</span><span class="mini" aria-hidden="true"><i class="mini__riga"></i><i class="mini__riga mini__riga--c"></i><svg class="mini__tipo"><use href="#i-flow"/></svg></span><span class="pag__t">La tua postazione<span class="sr"> (pagina adattabile)</span></span></a></li>
+    <li><a class="pag" href="#"><span class="pag__n">6</span><span class="mini" aria-hidden="true"><i class="mini__riga"></i><i class="mini__riga mini__riga--c"></i><svg class="mini__tipo"><use href="#i-flow"/></svg></span><span class="pag__t">Chi incontrerai<span class="sr"> (pagina adattabile)</span></span></a></li>
+    <li><a class="pag" href="#"><span class="pag__n">7</span><span class="mini" aria-hidden="true"><i class="mini__riga"></i><i class="mini__riga mini__riga--c"></i><svg class="mini__tipo"><use href="#i-flow"/></svg></span><span class="pag__t">Percorsi di emergenza<span class="sr"> (pagina adattabile)</span></span></a></li>
+    <li><a class="pag" href="#"><span class="pag__n">8</span><span class="mini" aria-hidden="true"><i class="mini__riga"></i><i class="mini__riga mini__riga--c"></i><svg class="mini__tipo"><use href="#i-flow"/></svg></span><span class="pag__t">Regole in sede<span class="sr"> (pagina adattabile)</span></span></a></li>
+    <li><a class="pag" href="#"><span class="pag__n">9</span><span class="mini" aria-hidden="true"><i class="mini__riga"></i><i class="mini__riga mini__riga--c"></i><svg class="mini__tipo"><use href="#i-flow"/></svg></span><span class="pag__t">Verifica di sicurezza<span class="sr"> (pagina adattabile)</span></span></a></li>
+    <li><a class="pag" href="#"><span class="pag__n">10</span><span class="mini" aria-hidden="true"><i class="mini__riga"></i><i class="mini__riga mini__riga--c"></i><svg class="mini__tipo"><use href="#i-flow"/></svg></span><span class="pag__t">Accessi e password<span class="sr"> (pagina adattabile)</span></span></a></li>
+    <li><a class="pag" href="#"><span class="pag__n">11</span><span class="mini" aria-hidden="true"><i class="mini__riga"></i><i class="mini__riga mini__riga--c"></i><svg class="mini__tipo"><use href="#i-flow"/></svg></span><span class="pag__t">A chi scrivere<span class="sr"> (pagina adattabile)</span></span></a></li>
+    <li><a class="pag" href="#"><span class="pag__n">12</span><span class="mini" aria-hidden="true"><i class="mini__riga"></i><i class="mini__riga mini__riga--c"></i><svg class="mini__tipo"><use href="#i-flow"/></svg></span><span class="pag__t">Verifica finale<span class="sr"> (pagina adattabile)</span></span></a></li>
+  </ol>
+  <p class="legenda">
+    <span><svg class="ico ico--sm" aria-hidden="true"><use href="#i-flow"/></svg>Adattabile</span>
+    <span><svg class="ico ico--sm" aria-hidden="true"><use href="#i-frame"/></svg>Libera</span>
+  </p>
+</nav>
+
+<!-- ============ Diapositiva ============ -->
+<main class="centro" id="diapositiva">
+  <div class="centro__testa">
+    <p class="percorso">Capitolo 2 · Il primo giorno · Pagina 4 di 12</p>
+    <p class="tipo-badge"><svg class="ico ico--sm" aria-hidden="true"><use href="#i-frame"/></svg>Diapositiva libera</p>
+  </div>
+
+  <div class="stage" role="group" aria-label="Diapositiva 4: Il primo giorno, 16 a 9">
+    <div class="tela">
+
+      <!-- colonna 1 -->
+      <div class="col">
+        <div class="el el--titolo">
+          <h2 class="s-titolo">Il primo giorno</h2>
+        </div>
+        <figure class="el el--img">
+          <img src="assets/illustrazione.svg" alt="Un visitatore con il badge temporaneo alla reception">
+        </figure>
+        <div class="el el--video el--sel">
+          <span class="el__chip"><svg class="ico" aria-hidden="true"><use href="#i-video"/></svg>Video</span>
+          <div class="video">
+            <div class="video__poster">
+              <span class="video__play"><svg class="ico" aria-hidden="true"><use href="#i-play"/></svg></span>
+            </div>
+            <div class="video__barra" aria-hidden="true"><span class="video__tempo">0:00</span><span class="video__linea"><i></i></span><span class="video__tempo">5:00</span></div>
+          </div>
+          <p class="video__tit">Come si ritira il badge alla reception</p>
+          <p class="video__sub">Esempio con durata nota, 5 minuti.</p>
+        </div>
+      </div>
+
+      <!-- colonna 2 -->
+      <div class="col">
+        <p class="el el--par s-testo">Il primo giorno in azienda serve a conoscere le persone e i luoghi. Alla reception ricevi il badge temporaneo, che ti permette di entrare e muoverti nelle aree comuni. Poi incontri il tuo referente, che ti accompagna alla postazione.</p>
+
+        <div class="el el--schede schede">
+          <div class="schede__lista" role="tablist" aria-label="Schede">
+            <button class="scheda scheda--on" role="tab" id="t1" aria-selected="true" aria-controls="pn1" type="button">Prima di arrivare</button>
+            <button class="scheda" role="tab" id="t2" aria-selected="false" aria-controls="pn1" type="button">All'ingresso</button>
+            <button class="scheda" role="tab" id="t3" aria-selected="false" aria-controls="pn1" type="button">A chi rivolgersi per ricevere il badge temporaneo</button>
+          </div>
+          <div class="schede__pannello s-testo" role="tabpanel" id="pn1" aria-labelledby="t1">Il giorno prima ricevi un'e-mail con l'orario di arrivo e il nome del tuo referente. Porta un documento d'identità valido: serve per preparare il badge.</div>
+        </div>
+      </div>
+
+      <!-- colonna 3 -->
+      <div class="col">
+        <div class="el el--acc acc">
+          <h3 class="acc__voce"><button class="acc__testa" type="button" aria-expanded="false" aria-controls="ac1" id="a1">Cosa portare con sé<svg class="ico acc__chev" aria-hidden="true"><use href="#i-chev-down"/></svg></button></h3>
+          <h3 class="acc__voce acc__voce--aperta"><button class="acc__testa" type="button" aria-expanded="true" aria-controls="ac2" id="a2">Dove parcheggiare<svg class="ico acc__chev" aria-hidden="true"><use href="#i-chev-up"/></svg></button></h3>
+          <div class="acc__corpo s-testo" id="ac2" role="region" aria-labelledby="a2">Il parcheggio visitatori è davanti all'ingresso principale ed è gratuito il primo giorno. Dal secondo giorno il badge definitivo apre il parcheggio dei dipendenti, nel cortile sul retro.</div>
+          <h3 class="acc__voce"><button class="acc__testa" type="button" aria-expanded="false" aria-controls="ac3" id="a3">Orari e pause<svg class="ico acc__chev" aria-hidden="true"><use href="#i-chev-down"/></svg></button></h3>
+        </div>
+
+        <fieldset class="el el--quiz quiz">
+          <legend class="quiz__dom">Dove ritiri il badge?</legend>
+          <label class="risp risp--ok"><input type="radio" name="q" checked><span class="risp__punto" aria-hidden="true"></span><span class="risp__t">In reception</span><span class="risp__tag"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Corretta</span></label>
+          <label class="risp"><input type="radio" name="q"><span class="risp__punto" aria-hidden="true"></span><span class="risp__t">Nell'ufficio del personale</span></label>
+          <label class="risp"><input type="radio" name="q"><span class="risp__punto" aria-hidden="true"></span><span class="risp__t">Al parcheggio</span></label>
+          <p class="quiz__punti"><span>Punti</span><strong>1</strong></p>
+        </fieldset>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="ordine">
+    <p class="ordine__tit">Ordine di lettura <span>(lo decidi tu, non segue la posizione)</span></p>
+    <ol class="ordine__lista">
+      <li>Titolo</li><li>Immagine</li><li>Paragrafo</li><li>Schede</li><li>Fisarmonica</li><li>Quiz</li><li class="ordine--sel">Video</li>
+    </ol>
+  </div>
+</main>
+
+<!-- ============ Proprietà contestuali (Semplice) ============ -->
+<aside class="prop" aria-label="Proprietà dell'elemento selezionato">
+  <div class="prop__testa">
+    <svg class="ico ico--lg" aria-hidden="true"><use href="#i-video"/></svg>
+    <div>
+      <h2 class="prop__tit">Video</h2>
+      <p class="prop__sub">Selezionato nella diapositiva 4</p>
+    </div>
+  </div>
+
+  <section class="sez" aria-labelledby="s-tipo">
+    <h3 class="sez__tit" id="s-tipo">Tipo di pagina</h3>
+    <div class="tipi">
+      <div class="tipo tipo--attuale">
+        <span class="tipo__fig tipo__fig--libera" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="tipo__nome">Diapositiva libera</span>
+        <span class="tipo__stato">Questa pagina</span>
+      </div>
+      <div class="tipo tipo--altro">
+        <span class="tipo__fig tipo__fig--flusso" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="tipo__nome">Pagina adattabile</span>
+        <span class="tipo__stato">Come in Rise</span>
+      </div>
+    </div>
+    <p class="nota">Libera: ogni elemento ha la sua posizione. Adattabile: i blocchi scorrono uno sotto l'altro.</p>
+    <p class="nota nota--avviso"><svg class="ico ico--sm" aria-hidden="true"><use href="#i-info"/></svg><span>Cambiare tipo riorganizza gli elementi. Non disponibile in questa demo.</span></p>
+  </section>
+
+  <section class="sez" aria-labelledby="s-att">
+    <h3 class="sez__tit" id="s-att">Attesa prima di proseguire</h3>
+    <p class="ambito"><span>Ambito</span><strong>Intero corso</strong></p>
+    <div class="opzioni" role="radiogroup" aria-labelledby="s-att">
+      <label class="opz"><input type="radio" name="att" checked><span class="opz__punto" aria-hidden="true"></span>Disattivata</label>
+      <label class="opz"><input type="radio" name="att"><span class="opz__punto" aria-hidden="true"></span>Solo smartphone e tablet</label>
+      <label class="opz"><input type="radio" name="att"><span class="opz__punto" aria-hidden="true"></span>Tutti i dispositivi</label>
+    </div>
+    <p class="nota">Il timer continua in pausa e non attesta la visione. Non cambia le regole di completamento.</p>
+    <p class="nota">Esempio con durata nota, 5 minuti: il video dura 5:00 e l'attesa è di 5 minuti.</p>
+  </section>
+
+</aside>
+
+<!-- ============ Barra di stato ============ -->
+<footer class="stato-barra">
+  <span>Demo con dati di esempio · stato in memoria, un aggiornamento della pagina può azzerarlo</span>
+  <span>Zoom diapositiva 66% · adattato alla finestra</span>
+</footer>
+
+</body>
+</html>

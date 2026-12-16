@@ -1,0 +1,42 @@
+=== Annunci nelle regioni live ===
+Alt+Giu sposta il blocco
+   [status/polite/atomic=true.avvisi] "Blocco spostato in posizione 7 di 12Annulla"
+Alt+Su sposta il blocco
+   [status/polite/atomic=true.avvisi] "Blocco spostato in posizione 6 di 12Annulla"
+Pulsante "Sposta giu" (Invio)
+   NESSUN ANNUNCIO
+Ctrl+D duplica
+   [status/polite/atomic=true.avvisi] "Blocco duplicato.Annulla"
+Canc elimina il blocco
+   [status/polite/atomic=true.avvisi] "Blocco eliminato.Annulla"
+Ctrl+Z annulla
+   [status/polite/atomic=true.avvisi] "Annullato: Eliminazione del blocco"
+Ctrl+Maiusc+Z ripristina
+   [status/polite/atomic=true.avvisi] "Ripristinato: Eliminazione del blocco"
+Ctrl+Z (di nuovo)
+   [status/polite/atomic=true.avvisi] "Annullato: Eliminazione del blocco"
+Annulla senza niente da annullare
+   [status/polite/atomic=true.avvisi] "Niente da annullare."
+Canc sull'unica lezione (errore atteso)
+   [status/polite/atomic=true.avvisi] "Il corso deve avere almeno una lezione"
+Rinomina con titolo vuoto (errore atteso)
+   [status/polite/atomic=true.avvisi] "Il titolo non può essere vuoto: ho lasciato quello di prima."
+Quiz: elimina risposte fino al minimo (errore atteso)
+   [status/polite/atomic=true.avvisi] "Hai eliminato la risposta corretta: scegline un'altra"
+   [status/polite/atomic=true.avvisi] "Servono almeno 2 risposte"
+Elenco: elimina voci fino all'ultima
+   [status/polite/atomic=true.avvisi] "Servono almeno 1 voce"
+Libreria: scrivo "qui"
+   [status/polite/atomic=-.solo-lettori] "1 blocco"
+Libreria: nessun risultato
+   [status/polite/atomic=-.solo-lettori] "Nessun blocco trovato"
+Tema: scelgo il preset Foresta
+   [status/polite/atomic=-.leggibilita-riepilogo] "Tutti i colori sono leggibili."
+   [status/polite/atomic=-.tema-stato] "Colori «Foresta» applicati."
+Tema: Ripristina predefiniti
+   [status/polite/atomic=-.leggibilita-riepilogo] "Tutti i colori sono leggibili."
+   [status/polite/atomic=-.tema-stato] "Impostazioni predefinite ripristinate. Puoi annullare."
+Indice: ricerca senza risultati
+   [status/-/atomic=-.indice-stato] "Nessuna lezione trovata"
+
+(Il test della galleria modelli e dello slash e nel file t7-testo-ricco.mjs)

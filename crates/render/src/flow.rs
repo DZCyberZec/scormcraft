@@ -14,7 +14,9 @@
 //! chips or buttons stays a line. Children of a stacked row or grid that
 //! fill take the full width; a fixed width (a badge, an icon) is kept, but
 //! never wider than the parent. Text and containers grow to fit their
-//! content unless their height is fixed in `flow`, padding and
+//! content unless their height is fixed in `flow`; a picture or video keeps
+//! its shape when narrowed (not its height), a free container wider than the
+//! page is shrunk whole, and a video's transcript goes under it. Padding and
 //! gaps are capped at [`REFLOW_MAX_SPACE`], and nothing is wider than its
 //! parent. The root of a flow slide (see [`is_reflow_root`]) fills the
 //! phone's width. Freely positioned blocks keep their stage geometry.
@@ -22,11 +24,13 @@
 use std::fmt::Write;
 
 use scormcraft_core::schema::{
-    Block, BlockBase, BlockKind, ContainerLayout, FlowAlign, FlowJustify, Sides, Sizing, Slide, Track,
+    Block, BlockBase, BlockKind, ContainerLayout, FlowAlign, FlowJustify, ScrollDirection, Sides, Sizing, Slide, Track,
 };
 
 /// The most padding or gap a container keeps when reflowed, in px.
 pub const REFLOW_MAX_SPACE: f64 = 24.0;
+/// The room a reflowed page leaves its blocks: the player's 480 px less its padding.
+const REFLOW_COLUMN: f64 = 480.0 - 2.0 * REFLOW_MAX_SPACE;
 
 /// What a child needs to know about the flow container it sits in.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -43,6 +47,9 @@ pub struct FlowParent {
 }
 
 impl FlowParent {
+    /// What the column of a reflowed scroll panel sits in (see [`scrolls_a_column`]).
+    pub const REFLOWED_PANEL: Self = Self { layout: ContainerLayout::Column, default_span: 1, wrap: false, reflow: true };
+
     /// The parent a container's children see, or `None` for a free container
     /// and for blocks that aren't containers.
     pub fn of(kind: &BlockKind) -> Option<Self> {
@@ -86,10 +93,30 @@ pub fn reflows(slide: &Slide) -> bool {
 /// The root's box when the slide is reflowed, in place of its stage geometry.
 pub const REFLOW_ROOT_CSS: &str = "position:relative;width:100%;flex:1 0 auto;box-sizing:border-box;";
 
+/// A vertical scroll panel whose only block is a flow column: reflowed, it is
+/// part of the page (it grows, and the page scrolls) instead of a window a
+/// stage wide.
+pub fn scrolls_a_column(kind: &BlockKind) -> bool {
+    matches!(kind, BlockKind::ScrollPanel { inner_blocks, scroll_direction: ScrollDirection::Vertical, .. }
+        if matches!(inner_blocks.as_slice(), [b] if is_reflow_root(b)))
+}
+
+/// A video with chapters or a transcript: reflowed, its panel goes under the picture.
+pub fn has_video_panel(kind: &BlockKind) -> bool {
+    matches!(kind, BlockKind::Video { captions, chapters, .. } if !chapters.is_empty() || captions.as_ref().is_some_and(|c| !c.is_empty()))
+}
+
+/// A popup on a reflowed page (a bubble beside a point of a picture): a layer that is one
+/// column smaller than the stage. It is drawn as a sheet at the foot of the page, at full size.
+pub fn is_popup(blocks: &[Block], stage_w: f64) -> bool {
+    matches!(blocks, [b] if !is_reflow_root(b) && b.base.size.width < stage_w
+        && matches!(b.kind, BlockKind::Container { layout: ContainerLayout::Column, .. }))
+}
+
 /// Text and containers grow to fit their content when reflowed, unless their
 /// height is fixed in `flow`; pictures, shapes and the like keep their height.
 fn grows(kind: &BlockKind) -> bool {
-    matches!(kind, BlockKind::Text { .. } | BlockKind::Container { .. } | BlockKind::Group { .. } | BlockKind::Button { .. })
+    matches!(kind, BlockKind::Text { .. } | BlockKind::Container { .. } | BlockKind::Group { .. } | BlockKind::Button { .. }) || scrolls_a_column(kind)
 }
 
 fn n(x: f64) -> String {
@@ -284,6 +311,14 @@ fn reflowed_child_css(block: &Block, parent: FlowParent) -> String {
         Sizing::Fill if parent.layout == ContainerLayout::Row => s.push_str("flex:1 1 0;min-width:0;"),
         Sizing::Fill => s.push_str("align-self:stretch;"),
     }
+    // A drawing placed freely in a box too wide for the column is shrunk whole.
+    let shrink = match (&block.kind, width) {
+        (BlockKind::Container { layout: ContainerLayout::Free, .. }, Sizing::Fixed(px)) if px > REFLOW_COLUMN => Some(REFLOW_COLUMN / px),
+        _ => None,
+    };
+    if let Some(z) = shrink {
+        let _ = write!(s, "max-width:none;zoom:{z:.4};--scormcraft-scale:{z:.4};", z = z);
+    }
     // A height the author fixed is kept (a badge stays round); otherwise text
     // and containers grow to fit, and the rest keep the size they were drawn at.
     match item.height {
@@ -291,10 +326,19 @@ fn reflowed_child_css(block: &Block, parent: FlowParent) -> String {
             let _ = write!(s, "height:{}px;", n(px));
         }
         Some(Sizing::Hug) => s.push_str("height:fit-content;"),
-        _ if grows(&block.kind) => s.push_str("height:auto;"),
-        _ => {
+        _ if shrink.is_some() => {
             let _ = write!(s, "height:{}px;", n(b.size.height));
         }
+        _ if grows(&block.kind) || has_video_panel(&block.kind) => s.push_str("height:auto;"),
+        // A picture or video keeps its shape when the column narrows it, not its height.
+        _ => match (&block.kind, width) {
+            (BlockKind::Image { crop: None, .. } | BlockKind::Video { .. }, Sizing::Fixed(px)) => {
+                let _ = write!(s, "height:auto;aspect-ratio:{} / {};", n(px), n(b.size.height));
+            }
+            _ => {
+                let _ = write!(s, "height:{}px;", n(b.size.height));
+            }
+        },
     }
     if let Some(v) = item.min_width {
         let _ = write!(s, "min-width:min({}px, 100%);", n(v));

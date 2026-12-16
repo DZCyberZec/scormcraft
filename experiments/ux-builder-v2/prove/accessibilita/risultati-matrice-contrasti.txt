@@ -1,0 +1,9 @@
+Combinazioni controllate: 32 (preset x varianti x stati). Violazioni distinte (testo/componenti), senza falsi positivi noti:
+COMPONENTE campo {"bordo":1.53} div.campo-testo.campo-riga "Titolo del video"  | in: oceano (foglio in modifica); oceano + contorno/pillole/riquadri (foglio in modifica)
+COMPONENTE campo {"bordo":1.53} div.campo-testo.b-quiz-spiegazione "Spiegazione dopo la risposta"  | in: oceano (foglio in modifica); oceano + contorno/pillole/riquadri (foglio in modifica)
+COMPONENTE campo {"bordo":1.5} div.campo-testo.campo-riga "Titolo del video"  | in: foresta (foglio in modifica); foresta + contorno/riquadri/riquadri (foglio in modifica)
+COMPONENTE campo {"bordo":1.5} div.campo-testo.b-quiz-spiegazione "Spiegazione dopo la risposta"  | in: foresta (foglio in modifica); foresta + contorno/riquadri/riquadri (foglio in modifica)
+COMPONENTE campo {"bordo":1.51} div.campo-testo.campo-riga "Titolo del video"  | in: terracotta (foglio in modifica); terracotta + contorno/pillole (foglio in modifica)
+COMPONENTE campo {"bordo":1.51} div.campo-testo.b-quiz-spiegazione "Spiegazione dopo la risposta"  | in: terracotta (foglio in modifica); terracotta + contorno/pillole (foglio in modifica)
+COMPONENTE campo {"bordo":1.74} div.campo-testo.campo-riga "Titolo del video"  | in: notte (foglio in modifica); notte + contorno/riquadri/riquadri (foglio in modifica)
+COMPONENTE campo {"bordo":1.74} div.campo-testo.b-quiz-spiegazione "Spiegazione dopo la risposta"  | in: notte (foglio in modifica); notte + contorno/riquadri/riquadri (foglio in modifica)

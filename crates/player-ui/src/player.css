@@ -162,6 +162,11 @@ body { background: var(--scormcraft-bg); color: var(--scormcraft-text); font: 15
 .scormcraft-player .scormcraft-viewport.reflow .scormcraft-scaler { border-radius: 0; box-shadow: none; }
 /* On a reflowed page the panels follow the slide instead of floating over it. */
 .scormcraft-player .scormcraft-viewport.reflow .scormcraft-quiz, .scormcraft-player .scormcraft-viewport.reflow .scormcraft-results { position: static; width: 100%; max-height: none; overflow: visible; border-radius: 0; border-width: 1px 0 0; box-shadow: none; box-sizing: border-box; }
+/* A reflowed button is as tall as its min-height, not by a set height: its label stays centred. */
+[data-phone="true"] .scormcraft-block-button > button { min-height: inherit !important; }
+.scormcraft-placed-intro { width: 100%; box-sizing: border-box; padding: 16px 16px 8px; font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; }
+.scormcraft-placed-intro p { margin: 0 0 8px; }
+.scormcraft-placed-intro .heading { font-size: 22px; font-weight: 700; line-height: 1.3; }
 .scormcraft-scaler { position: relative; border-radius: var(--scormcraft-rs); overflow: hidden; box-shadow: 0 1px 3px rgba(21,32,51,.08), 0 12px 32px rgba(21,32,51,.1); }
 [data-density="compact"] .scormcraft-body { gap: 0; padding: 0; }
 [data-density="compact"] .scormcraft-main { gap: 0; }
@@ -311,6 +316,18 @@ body { background: var(--scormcraft-bg); color: var(--scormcraft-text); font: 15
 /* A hotspot has no picture of its own: it shows where it is on hover. */
 .scormcraft-block-hotspot button:hover { background: rgba(255,255,255,.16) !important; box-shadow: inset 0 0 0 3px rgba(255,255,255,.9) !important; }
 
+/* A slide scaled down whole onto a phone shrinks its round markers with it: the place to tap
+   around a marker stays 32 px of screen at least (the scale is the stage's, set beside its
+   transform). The halo goes under every control, so it never takes a tap meant for one: each
+   marker, button and layer is lifted above it. */
+[data-phone="true"] .scormcraft-scaler [data-marker] { z-index: auto !important; }
+[data-phone="true"] .scormcraft-scaler [data-marker]::after {
+  content: ""; position: absolute; z-index: 1; inset: min(0px, calc(50% - 16px / var(--scormcraft-scale, 1)));
+}
+[data-phone="true"] .scormcraft-scaler [data-marker] > button { position: relative !important; z-index: 2 !important; }
+[data-phone="true"] .scormcraft-scaler .scormcraft-stage:has([data-marker]) :is(.scormcraft-block-button:not([data-marker]), .scormcraft-block-hotspot) { z-index: 2 !important; }
+[data-phone="true"] .scormcraft-scaler .scormcraft-stage:has([data-marker]) .scormcraft-layer { z-index: 3; }
+
 /* Slide content: buttons, hotspots and markers reset their own styles inline
    (all:unset), so the ring needs !important. The halo keeps it visible on any
    slide background. The course can set the colour and width (accessibility
@@ -436,7 +453,7 @@ body { background: var(--scormcraft-bg); color: var(--scormcraft-text); font: 15
 }
 
 /* A learner who has not been told it is blocked sees the button dimmed, not dead: it still says why when pressed. */
-.scormcraft-next[aria-disabled="true"] { opacity: .55; }
+.scormcraft-next[aria-disabled="true"], .scormcraft-back[aria-disabled="true"] { opacity: .55; }
 .scormcraft-next.scormcraft-finish { opacity: 1; }
 /* Phone: answers and buttons are at least 44 px tall and 16 px in text, whatever the density. */
 [data-phone="true"] .scormcraft-choice, [data-phone="true"] .scormcraft-match { min-height: 48px; font-size: 16px; }

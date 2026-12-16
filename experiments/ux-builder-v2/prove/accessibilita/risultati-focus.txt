@@ -1,0 +1,39 @@
+=== Ritorno del fuoco e trappole ===
+Scorciatoie (clic sul pulsante): aperto=true; fuoco iniziale = button.btn-icona | Chiudi (in dialog)
+  [Scorciatoie (clic sul pulsante)] ciclo di Tab: 2 controlli distinti dentro la finestra, uscite dal dialogo: 11
+  dopo Esc: finestra aperta=false; fuoco = button.aggiungi-voce | Scorciatoie da tastiera  [OK, torna all'origine]
+Tema (clic): aperto=true; fuoco iniziale = button.pre.et in-u.o | AaOceanoIn uso (in dialog)
+  [Tema (clic)] ciclo di Tab: 27 controlli distinti dentro la finestra, uscite dal dialogo: 0
+  dopo Esc: finestra aperta=false; fuoco = button.btn fanta.ma | Tema  [OK, torna all'origine]
+Tema (Invio da tastiera): aperto=true; fuoco iniziale = button.pre.et in-u.o | AaOceanoIn uso (in dialog)
+  [Tema (Invio da tastiera)] ciclo di Tab: 27 controlli distinti dentro la finestra, uscite dal dialogo: 1
+  dopo Esc: finestra aperta=false; fuoco = button.btn fanta.ma | Tema  [OK, torna all'origine]
+Galleria modelli (porta): aperto=true; fuoco iniziale = button.modello | IntroduzioneApre il corso: benvenuto, ob (in dialog)
+  [Galleria modelli (porta)] ciclo di Tab: 6 controlli distinti dentro la finestra, uscite dal dialogo: 4
+  dopo Esc: finestra aperta=false; fuoco = button.porta  | Parti da un modelloUna lezione già impos  [OK, torna all'origine]
+Libreria da "Parti da zero": aperto=true; fuoco iniziale = input[searchbox].campo-ricerca | Cerca un blocco (in dialog)
+  [Libreria da "Parti da zero"] ciclo di Tab: 9 controlli distinti dentro la finestra, uscite dal dialogo: 3
+  dopo Esc: finestra aperta=false; fuoco = button.porta principale | Parti da zeroAggiungi il primo blocco e   [OK, torna all'origine]
+Vai a una lezione (Ctrl+K): aperto=true; fuoco iniziale = input.campo-ricerca | Cerca una lezione per nome (in dialog)
+  [Vai a una lezione (Ctrl+K)] ciclo di Tab: 3 controlli distinti dentro la finestra, uscite dal dialogo: 8
+  dopo Esc: finestra aperta=false; fuoco = button.porta principale | Parti da zeroAggiungi il primo blocco e 
+Modello scelto da pagina vuota: finestra aperta=false; blocchi=8; fuoco = div[textbox].campo-te.to b-titolo-te.to | Titolo
+Libreria: cerco "quiz" + Invio: blocchi=quiz; fuoco = div[textbox].campo-te.to b-quiz-domanda | Domanda
+"+" -> Esc: fuoco = button.piu | Aggiungi un blocco prima del blocco 1
+Ctrl+/ dal campo domanda: finestra=true
+  dopo Esc: fuoco = div[textbox].campo-te.to b-quiz-domanda | Domanda
+Esc dal campo: fuoco = section[group].blocco .elezionato | Blocco 1 di 1: Quiz
+Esc dalla cornice: selezione=null; fuoco = section[group].blocco | Blocco 1 di 1: Quiz
+Menu Trasforma in: aperto=true; fuoco = button[menuitem].menu-voce | TitoloSi perde: ritorni a capo (il titol; aria-expanded=true
+  ArrowDown -> button[menuitem].menu-voce | AvvisoNon si perde nulla
+  Esc -> aperto=false; fuoco = button.btn piccolo barra-tra.forma | Trasforma in
+  Tab dal menu -> aperto=false; fuoco = div[textbox].campo-te.to b-paragrafo-te.to | Paragrafo
+  Invio su prima voce: blocchi tipo=titolo; fuoco = body. | Per costruire una lezione serve JavaScri
+Menu azioni riga: fuoco = button[menuitem].menu-voce | RinominaF2; menu visibile=true
+  Esc -> fuoco = div[treeitem].riga riga-lez corrente | Lezione 1
+Alt+Invio sul blocco: pannello aperto=true; fuoco = button[switch].interruttore | Mescola le risposte
+  Esc: pannello aperto=false; fuoco = section[group].blocco .elezionato | Blocco 11 di 12: Quiz
+Clic "Proprieta del blocco" (barra alta): pannello=true; fuoco = button.btn-icona | Proprietà del blocco
+  clic "Chiudi il pannello": pannello=false; fuoco = section[group].blocco .elezionato | Blocco 11 di 12: Quiz
+  Invio su "Chiudi il pannello": pannello=false; fuoco = section[group].blocco .elezionato | Blocco 11 di 12: Quiz
+Annulla aria-disabled=false disabled=false

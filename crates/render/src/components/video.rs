@@ -11,6 +11,7 @@ use scormcraft_core::schema::VideoChapter;
 
 use super::{BlockEvent, Env};
 use scormcraft_core::Id;
+use scormcraft_i18n::{lookup_in, Domain, Lang};
 
 /// The chapter showing at `time`: the last one that has started. Chapters
 /// are in the order authored, which need not be time order.
@@ -46,8 +47,12 @@ pub fn VideoPlayer(
     chapters: Vec<VideoChapter>,
     /// The block is wide enough for the panel beside the video.
     wide: bool,
+    /// Reflowed for a phone: the panel goes under the video, which keeps its shape.
+    stacked: bool,
 ) -> Element {
     let env = use_context::<Env>();
+    let lang = caption_lang(&env);
+    let tr = |en: &'static str| lookup_in(Domain::Player, lang, en);
     let dom = format!("scormcraft-video-{block}");
     let mut time = use_signal(|| 0.0f64);
     let mut lines = use_signal(Vec::<Line>::new);
@@ -59,6 +64,11 @@ pub fn VideoPlayer(
     let cur_chapter = current_chapter(&chapters, at);
     let cur_line = lines.read().iter().rposition(|l| l.at <= at);
     let direction = if wide { "row" } else { "column" };
+    let (video_box, panel_box) = if stacked {
+        ("flex:none;aspect-ratio:16 / 9;", "flex:none;max-height:240px;".to_owned())
+    } else {
+        ("flex:1 1 0;", format!("flex:0 0 {};", panel_basis(wide)))
+    };
 
     rsx! {
         div { style: "display:flex;flex-direction:{direction};gap:12px;width:100%;height:100%;font:16px system-ui,sans-serif;color:#152033;",
@@ -69,7 +79,7 @@ pub fn VideoPlayer(
                 autoplay: autoplay && !env.editing,
                 playsinline: true,
                 onkeydown: move |e| e.stop_propagation(),
-                style: "flex:1 1 0;min-width:0;min-height:0;width:100%;background:#000;border-radius:8px;",
+                style: "{video_box}min-width:0;min-height:0;width:100%;background:#000;border-radius:8px;",
                 ontimeupdate: {
                     let dom = dom.clone();
                     move |_| {
@@ -98,10 +108,10 @@ pub fn VideoPlayer(
                 }
             }
             if show_panel {
-                aside { "aria-label": "Chapters and transcript", style: "flex:0 0 {panel_basis(wide)};min-width:0;min-height:0;display:flex;flex-direction:column;border:1px solid #D5DBE4;border-radius:8px;overflow:hidden;background:#fff;",
+                aside { "aria-label": tr("Chapters and transcript"), style: "{panel_box}min-width:0;min-height:0;display:flex;flex-direction:column;border:1px solid #D5DBE4;border-radius:8px;overflow:hidden;background:#fff;",
                     if !chapters.is_empty() && (has_tracks || has_lines) {
                         div { style: "display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-bottom:1px solid #D5DBE4;",
-                            for (t , label) in [(Tab::Chapters, "Chapters"), (Tab::Transcript, "Transcript")] {
+                            for (t , label) in [(Tab::Chapters, tr("Chapters")), (Tab::Transcript, tr("Transcript"))] {
                                 button {
                                     key: "{label}",
                                     r#type: "button",
@@ -151,7 +161,7 @@ pub fn VideoPlayer(
                                 }
                             }
                             if lines.read().is_empty() {
-                                p { style: "margin:8px;color:#45526A;", "No transcript for this video." }
+                                p { style: "margin:8px;color:#45526A;", {tr("No transcript for this video.")} }
                             }
                         }
                     }
@@ -159,6 +169,11 @@ pub fn VideoPlayer(
             }
         }
     }
+}
+
+/// The language of the words around a video or audio: the course's, as in the player.
+fn caption_lang(env: &Env) -> Lang {
+    Lang::nearest(env.course().metadata.language.as_str()).unwrap_or_default()
 }
 
 /// Speeds the audio's speed button steps through.
@@ -188,6 +203,8 @@ pub fn bar_heights() -> Vec<u32> {
 #[component]
 pub fn AudioPlayer(block: Id, src: String, autoplay: bool, tracks: Vec<(String, String)>, wide: bool) -> Element {
     let env = use_context::<Env>();
+    let lang = caption_lang(&env);
+    let tr = |en: &'static str| lookup_in(Domain::Player, lang, en);
     let dom = format!("scormcraft-audio-{block}");
     let mut time = use_signal(|| 0.0f64);
     let mut length = use_signal(|| 0.0f64);
@@ -326,8 +343,8 @@ pub fn AudioPlayer(block: Id, src: String, autoplay: bool, tracks: Vec<(String, 
                 }
             }
             if !tracks.is_empty() {
-                section { "aria-label": "Transcript", style: "flex:1.2 1 0;min-width:0;min-height:0;display:flex;flex-direction:column;gap:6px;overflow:auto;",
-                    span { style: "font-size:13px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#45526A;padding:0 10px 4px;", "Transcript" }
+                section { "aria-label": tr("Transcript"), style: "flex:1.2 1 0;min-width:0;min-height:0;display:flex;flex-direction:column;gap:6px;overflow:auto;",
+                    span { style: "font-size:13px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#45526A;padding:0 10px 4px;", {tr("Transcript")} }
                     for (i , l) in lines.read().iter().cloned().enumerate() {
                         button {
                             key: "{i}",

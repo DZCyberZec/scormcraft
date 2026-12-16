@@ -1,0 +1,121 @@
+/* Pannello proprieta, finestra del tema, barra di formattazione. Interfaccia fissa (token Carta); solo il foglio campione
+   del tema usa le variabili --tema-*. Va caricato DOPO interfaccia.css (completa le regole del pannello). */
+
+/* ---------- pannello proprieta ---------- */
+.pannello-aperto { flex: 1; }
+.pannello-corpo { flex: 1; min-height: 0; }
+.pannello-binario { display: flex; flex-direction: column; align-items: center; }
+.pannello-binario .btn-icona { display: flex; flex-direction: column; justify-content: flex-start; gap: var(--s2); width: 44px; height: auto; min-height: 132px; padding: var(--s3) 0; border-color: var(--bordo); background: var(--foglio); }
+.binario-testo { writing-mode: vertical-rl; font-size: 13px; font-weight: 600; letter-spacing: .02em; }
+
+.campo-pannello { display: flex; flex-direction: column; gap: 6px; padding: var(--s4) 0; border-bottom: 1px solid var(--linea); }
+.campo-pannello:first-child { padding-top: 0; }
+.campo-pannello:last-of-type { border-bottom: 0; }
+.etichetta-campo { display: flex; align-items: baseline; gap: var(--s2); font-size: 13px; font-weight: 600; color: var(--inchiostro); }
+.obbligatorio { font-size: 12px; font-weight: 500; color: var(--inchiostro-2); }
+.aiuto { font-size: 12.5px; line-height: 1.4; color: var(--inchiostro-2); }
+.pannello-corpo .nota { padding-top: var(--s3); }
+
+.campo-input, .menu-campo { width: 100%; min-height: var(--bersaglio); padding: 0 var(--s3); border: 1px solid var(--bordo); border-radius: var(--r-m); background: var(--foglio); font-size: 14px; }
+.campo-input[aria-invalid="true"] { border: 2px solid var(--terracotta); }
+.avviso-campo { display: flex; align-items: flex-start; gap: 6px; font-size: 12.5px; line-height: 1.4; font-weight: 600; color: var(--terracotta); }
+.avviso-campo .i { margin-top: 1px; }
+
+/* scelta tra poche opzioni: gruppo a segmenti */
+.scelte { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; background: var(--incavo); border: 1px solid var(--bordo); border-radius: var(--r-l); }
+.scelta { flex: 1 1 auto; min-height: var(--bersaglio); padding: 0 var(--s3); border: 0; border-radius: var(--r-m); background: transparent; color: var(--inchiostro-2); font-size: 13.5px; }
+.scelta:hover { background: #E7E1D4; color: var(--inchiostro); }
+.scelta[aria-checked="true"] { background: var(--abete); color: var(--foglio); font-weight: 600; }
+
+/* interruttore: il testo e il nome del pulsante */
+.interruttore { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); width: 100%; min-height: var(--bersaglio); padding: 0; border: 0; background: transparent; text-align: left; font-size: 13px; font-weight: 600; }
+.int-binario { position: relative; flex: none; width: 44px; height: 24px; border-radius: var(--r-pill); background: var(--incavo); border: 2px solid var(--bordo); }
+.int-binario i { position: absolute; left: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--bordo); }
+.interruttore[aria-checked="true"] .int-binario { background: var(--abete); border-color: var(--abete); }
+.interruttore[aria-checked="true"] .int-binario i { left: 22px; background: var(--foglio); }
+
+/* ---------- finestra del tema ---------- */
+.dialogo-tema { width: min(1120px, calc(100vw - 32px)); height: min(820px, calc(100dvh - 48px)); }
+.tema-corpo { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(340px, 460px) minmax(0, 1fr); }
+.tema-comandi { min-height: 0; overflow: auto; padding: 0 var(--s5) var(--s5); border-right: 1px solid var(--linea); }
+.tema-barra { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin: 0 calc(-1 * var(--s5)); padding: var(--s3) var(--s5); background: var(--foglio); border-bottom: 1px solid var(--linea); }
+.tema-barra .spazio { flex: 1 1 0; min-width: 0; }
+.tema-stato { flex-basis: 100%; min-height: 1.4em; font-size: 12.5px; color: var(--inchiostro-2); }
+.tema-sezione { display: flex; flex-direction: column; gap: var(--s4); padding: var(--s5) 0 var(--s4); border-bottom: 1px solid var(--linea); }
+.tema-sezione:last-child { border-bottom: 0; }
+.tema-sezione h3, .tema-anteprima h3 { font: 700 17px/1.25 var(--serif); }
+.opzione { display: flex; flex-direction: column; gap: 6px; }
+.opzione > label { font-size: 13px; font-weight: 600; }
+.tema-sezione .preset-lista { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0; }
+.preset { align-items: stretch; text-align: left; }
+.preset strong { font-size: 14px; }
+.preset:hover { background: var(--incavo); }
+.preset[aria-pressed="true"]:hover { background: var(--abete-tinta); }
+.preset:not(.in-uso) .preset-attivo { display: none; }
+.preset-campione i { flex: none; }
+.colori-propri { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3) var(--s4); }
+.opzione-colore { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px var(--s2); }
+.opzione-colore label { grid-column: 1 / -1; }
+.campo-colore { width: 48px; height: var(--bersaglio); padding: 2px; border: 1px solid var(--bordo); border-radius: var(--r-m); background: var(--foglio); cursor: pointer; }
+.colore-codice { font: 500 12.5px/1 ui-monospace, Menlo, monospace; color: var(--inchiostro-2); }
+.intervallo { display: flex; align-items: center; gap: var(--s3); }
+.campo-intervallo { flex: 1; min-width: 0; height: var(--bersaglio); accent-color: var(--abete); }
+.intervallo-valore { min-width: 4.5ch; text-align: right; font-variant-numeric: tabular-nums; font-size: 13px; color: var(--inchiostro-2); }
+
+.leggibilita { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s3); border: 1px solid var(--linea); border-radius: var(--r-m); background: var(--incavo); }
+.leggibilita h4 { margin: 0; font-size: 13px; font-weight: 600; }
+.leggibilita-riepilogo { font-size: 13px; font-weight: 600; color: var(--abete); }
+.leggibilita-riepilogo.problema { color: var(--terracotta); }
+.leggibilita-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.leggibilita-lista li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 2px var(--s2); align-items: baseline; font-size: 12.5px; line-height: 1.35; }
+.leggibilita-lista .i { align-self: start; margin-top: 2px; }
+.leggibilita-lista .l-esito { grid-column: 2 / -1; color: var(--inchiostro-2); }
+.leggibilita-lista .l-valore { font-variant-numeric: tabular-nums; font-weight: 600; }
+.leggibilita-lista .ok .i { color: var(--abete); }
+.leggibilita-lista .no .i, .leggibilita-lista .no .l-esito, .leggibilita-lista .no .l-valore { color: var(--terracotta); }
+.leggibilita-lista .no .l-esito { font-weight: 600; }
+
+.tema-anteprima { min-height: 0; overflow: auto; padding: var(--s4) var(--s5) var(--s5); background: var(--fondo); display: flex; flex-direction: column; gap: var(--s3); }
+.foglio.campione { width: 100%; min-height: 0; margin: 0; padding: var(--s6) var(--s6) var(--s6); border: 1px solid var(--linea); border-radius: var(--r-m); display: flex; flex-direction: column; gap: var(--tema-spazio-blocchi); }
+.foglio.campione .kicker { margin: 0; }
+.foglio.campione .lezione-titolo-fisso { font-size: var(--tema-font-h1); }
+.campione-riga { display: flex; flex-wrap: wrap; gap: var(--s3); }
+.campione-scelta { width: auto; flex: 1 1 14rem; }
+
+/* ---------- barra di formattazione (una sola barra flottante alla volta) ---------- */
+.barra-formattazione { position: fixed; z-index: 30; display: flex; flex-direction: column; gap: var(--s1); max-width: calc(100vw - 16px); padding: 3px; background: var(--foglio); color: var(--inchiostro); border: 1px solid var(--bordo); border-radius: var(--r-l); box-shadow: var(--ombra-fluttuante); font: 14px/1.2 var(--sans); }
+.bf-azioni, .bf-link { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; }
+.bf-bottone { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: var(--bersaglio); min-height: var(--bersaglio); padding: 0 var(--s3); border: 0; border-radius: var(--r-m); background: transparent; color: var(--inchiostro-2); font-size: 14px; font-weight: 600; }
+.bf-bottone:hover { background: var(--incavo); color: var(--inchiostro); }
+.bf-bottone[aria-pressed="true"], .bf-bottone[aria-expanded="true"] { background: var(--abete-tinta); color: var(--abete); box-shadow: inset 0 0 0 1.5px var(--abete); }
+.bf-bottone[aria-pressed="mixed"] { background: var(--incavo); box-shadow: inset 0 0 0 1.5px var(--bordo); }
+.bf-g { font-weight: 800; font-size: 16px; }
+.bf-c { font: italic 600 17px/1 var(--serif); }
+.bf-togli { color: var(--terracotta); font-weight: 500; }
+.bf-togli:hover { background: var(--terracotta-tinta); color: var(--terracotta); }
+.bf-applica { background: var(--abete); color: var(--foglio); }
+.bf-applica:hover { background: var(--abete-scuro); color: var(--foglio); }
+.bf-campo { flex: 1 1 220px; min-width: 0; width: 240px; min-height: var(--bersaglio); padding: 0 var(--s3); border: 1px solid var(--bordo); border-radius: var(--r-m); background: var(--foglio); font-size: 14px; }
+.bf-campo[aria-invalid="true"] { border: 2px solid var(--terracotta); }
+.bf-errore { max-width: 340px; padding: 2px var(--s2) var(--s2); font-size: 12.5px; line-height: 1.4; font-weight: 600; color: var(--terracotta); }
+body[data-formattazione] .barra-blocco { display: none; } /* sostituita dalla barra di formattazione: mai due barre che si coprono */
+
+/* ---------- adattamento ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .scelta, .interruttore .int-binario, .int-binario i, .bf-bottone { transition: background-color var(--durata), border-color var(--durata), color var(--durata), left var(--durata); }
+}
+@media (max-width: 1100px) {
+  /* il pannello e sovrapposto: il foglio si sposta per non nascondere i comandi del blocco */
+  .app:has(.pannello:not(.chiuso)) .tavolo-scroll { padding-right: calc(var(--pannello-larghezza) + var(--s3)); }
+}
+@media (max-width: 820px) {
+  .tema-corpo { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .tema-anteprima { order: -1; max-height: 36dvh; border-bottom: 1px solid var(--linea); }
+  .tema-comandi { border-right: 0; }
+  .foglio.campione { padding: var(--s4); }
+}
+@media (max-width: 720px) {
+  .pannello:not(.chiuso) { left: 0; right: 0; top: auto; width: auto; max-height: 55dvh; border-left: 0; border-top: 1px solid var(--bordo); }
+  .app:has(.pannello:not(.chiuso)) .tavolo-scroll { padding-right: var(--s2); padding-bottom: 55dvh; }
+  .tema-sezione .preset-lista, .colori-propri { grid-template-columns: minmax(0, 1fr); }
+}

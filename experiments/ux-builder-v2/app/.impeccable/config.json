@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "experiments/ux-builder-v2/app/stile/blocchi.css"
+        ],
+        "createdAt": "2026-12-15T17:52:43.926Z",
+        "reason": "assistant: stile schede 'sottolineate' (blocchi.css L133-134) imposta border-radius:0, sottolineatura 3px senza angoli arrotondati; falso positivo verificato leggendo la regola"
+      }
+    ]
+  }
+}

@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lezione continua - demo editor</title>
+<link rel="stylesheet" href="editor.css">
+<link rel="stylesheet" href="player.css">
+</head>
+<body>
+
+<!-- Icone locali, una sola volta -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-su" viewBox="0 0 20 20"><path d="M10 16V4m0 0L5 9m5-5l5 5"/></symbol>
+    <symbol id="i-giu" viewBox="0 0 20 20"><path d="M10 4v12m0 0l-5-5m5 5l5-5"/></symbol>
+    <symbol id="i-duplica" viewBox="0 0 20 20"><rect x="7" y="7" width="9" height="9" rx="2"/><path d="M13 7V5a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2"/></symbol>
+    <symbol id="i-cestino" viewBox="0 0 20 20"><path d="M4 6h12M8 6V4h4v2m-6 0l.7 9.5a1 1 0 001 .9h4.6a1 1 0 001-.9L14 6M8.5 9v4m3-4v4"/></symbol>
+    <symbol id="i-occhio" viewBox="0 0 20 20"><path d="M1.5 10S4.5 4.5 10 4.5 18.5 10 18.5 10 15.5 15.5 10 15.5 1.5 10 1.5 10z"/><circle cx="10" cy="10" r="2.5"/></symbol>
+    <symbol id="i-scarica" viewBox="0 0 20 20"><path d="M10 3v10m0 0l-4-4m4 4l4-4M4 16h12"/></symbol>
+    <symbol id="i-annulla" viewBox="0 0 20 20"><path d="M7 4L3.5 7.5 7 11M4 7.5h7.5a4.5 4.5 0 010 9H8"/></symbol>
+    <symbol id="i-ripristina" viewBox="0 0 20 20"><path d="M13 4l3.5 3.5L13 11M16 7.5H8.5a4.5 4.5 0 000 9H12"/></symbol>
+    <symbol id="i-cerca" viewBox="0 0 20 20"><circle cx="9" cy="9" r="5.5"/><path d="M13 13l4 4"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 20 20"><path d="M5 7.5l5 5 5-5"/></symbol>
+    <symbol id="i-piu" viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></symbol>
+    <symbol id="i-matita" viewBox="0 0 20 20"><path d="M12.5 4.5l3 3M4 16l.7-3.3L13.5 3.9a1.4 1.4 0 012 0l.6.6a1.4 1.4 0 010 2l-8.8 8.8z"/></symbol>
+    <symbol id="i-chiudi" viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></symbol>
+    <symbol id="i-info" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v4.5M10 6.5h.01"/></symbol>
+    <symbol id="i-schede" viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="12" rx="2"/><path d="M3 8h14M9 4v4"/></symbol>
+    <symbol id="i-quiz" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5"/><path d="M8 8a2 2 0 113 1.7c-.6.4-1 .8-1 1.5M10 14h.01"/></symbol>
+    <symbol id="i-video" viewBox="0 0 20 20"><rect x="2.5" y="4.5" width="15" height="11" rx="2"/><path d="M8.5 7.8v4.4l3.6-2.2z"/></symbol>
+    <symbol id="i-blocco" viewBox="0 0 20 20"><rect x="3.5" y="3.5" width="13" height="13" rx="2.5"/><path d="M7 8h6M7 12h4"/></symbol>
+    <symbol id="i-indice" viewBox="0 0 20 20"><rect x="3" y="3.5" width="14" height="13" rx="2"/><path d="M8 3.5v13M5 7h.01M5 10h.01"/></symbol>
+    <symbol id="i-pannello" viewBox="0 0 20 20"><rect x="3" y="3.5" width="14" height="13" rx="2"/><path d="M12 3.5v13"/></symbol>
+    <symbol id="i-desktop" viewBox="0 0 20 20"><rect x="2.5" y="4" width="15" height="10" rx="2"/><path d="M7 17h6M10 14v3"/></symbol>
+    <symbol id="i-telefono" viewBox="0 0 20 20"><rect x="6" y="2.5" width="8" height="15" rx="2"/><path d="M9 14.5h2"/></symbol>
+    <symbol id="i-spunta" viewBox="0 0 20 20"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></symbol>
+  </defs>
+</svg>
+
+<a class="salta" href="#contenuto">Vai al contenuto</a>
+
+<div class="app">
+
+  <header class="testata">
+    <div class="sx">
+      <button class="bt sec compatto" type="button" data-az="indice" id="btn-indice" aria-expanded="true" aria-controls="indice" title="Mostra o nascondi l'indice">
+        <svg class="ico" aria-hidden="true"><use href="#i-indice"/></svg><span class="et">Indice</span>
+      </button>
+      <div class="marchio">
+        <svg class="marchio-logo" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#1D4ED8"/><path d="M8 8.5L5.5 12 8 15.5M16 8.5l2.5 3.5-2.5 3.5M13 7l-2 10" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="solo-largo">ScormCraft</span>
+      </div>
+      <div class="corso">
+        <span class="marca-corso" aria-hidden="true"></span>
+        <h1 class="nome-corso" id="nome-corso">Accoglienza in azienda</h1>
+      </div>
+      <span class="stato compatto" title="Le modifiche restano solo in questa sessione">
+        <svg class="ico" aria-hidden="true"><use href="#i-matita"/></svg><span class="et">Modifiche nella demo</span>
+      </span>
+    </div>
+
+    <div class="dx">
+      <div class="coppia" role="group" aria-label="Cronologia modifiche">
+        <button class="ib" type="button" data-az="annulla" id="btn-annulla" aria-label="Annulla" title="Annulla (Ctrl o Cmd + Z)" aria-disabled="true"><svg class="ico" aria-hidden="true"><use href="#i-annulla"/></svg></button>
+        <button class="ib" type="button" data-az="ripristina" id="btn-ripristina" aria-label="Ripristina" title="Ripristina (Ctrl o Cmd + Maiusc + Z)" aria-disabled="true"><svg class="ico" aria-hidden="true"><use href="#i-ripristina"/></svg></button>
+      </div>
+      <div class="segmento" role="group" aria-label="Modalità di modifica">
+        <button type="button" data-az="modo" data-v="semplice" aria-pressed="true">Semplice</button>
+        <button type="button" data-az="modo" data-v="avanzata" aria-pressed="false" aria-describedby="nota-avanzata">Avanzata<small>illustrativa</small></button>
+      </div>
+      <div class="segmento" role="group" aria-label="Dispositivo">
+        <button type="button" data-az="disp" data-v="desktop" aria-pressed="true" class="compatto" title="Desktop"><svg class="ico" aria-hidden="true"><use href="#i-desktop"/></svg><span class="et">Desktop</span></button>
+        <button type="button" data-az="disp" data-v="smartphone" aria-pressed="false" class="compatto" title="Smartphone"><svg class="ico" aria-hidden="true"><use href="#i-telefono"/></svg><span class="et">Smartphone</span></button>
+      </div>
+      <button class="bt sec compatto" type="button" data-az="anteprima" id="btn-anteprima" aria-pressed="false" title="Anteprima del corsista"><svg class="ico" aria-hidden="true"><use href="#i-occhio"/></svg><span class="et">Anteprima</span></button>
+      <button class="bt prim" type="button" data-az="esporta" id="btn-esporta" title="Esporta SCORM (simulazione)"><svg class="ico" aria-hidden="true"><use href="#i-scarica"/></svg><span class="et">Esporta SCORM</span></button>
+    </div>
+    <p id="nota-avanzata" class="nota-avanzata" role="status" hidden>Avanzata è solo illustrativa in questa demo: nessuna impostazione cambia.</p>
+  </header>
+
+  <div class="corpo" id="corpo">
+
+    <nav class="indice" id="indice" aria-label="Indice del corso">
+      <div class="pannello-testa solo-cassetto">
+        <h2>Indice</h2>
+        <button class="ib" type="button" data-az="chiudi-indice" aria-label="Chiudi l'indice"><svg class="ico" aria-hidden="true"><use href="#i-chiudi"/></svg></button>
+      </div>
+      <div class="cerca">
+        <svg class="ico" aria-hidden="true"><use href="#i-cerca"/></svg>
+        <input type="search" id="cerca" placeholder="Cerca nel corso" aria-label="Cerca nel corso" autocomplete="off">
+      </div>
+      <p class="esito-ricerca" id="esito-ricerca" role="status"></p>
+      <div id="elenco"></div>
+      <button class="scala" type="button" data-az="scala" id="btn-scala">Carica 80 pagine di prova</button>
+    </nav>
+
+    <main class="scorrimento" id="contenuto" tabindex="-1">
+      <article class="pagina" id="pagina"></article>
+    </main>
+
+    <aside class="proprieta" id="proprieta" aria-label="Proprietà" hidden></aside>
+
+  </div>
+
+  <section class="anteprima" id="anteprima" aria-label="Anteprima del corsista" hidden>
+    <div class="ap-barra">
+      <button class="bt sec" type="button" data-az="torna" id="btn-torna"><svg class="ico" aria-hidden="true"><use href="#i-annulla"/></svg>Torna all'editor</button>
+      <p class="ap-info" id="ap-info"></p>
+    </div>
+    <div class="ap-area" id="ap-area"><div class="ap-cornice" id="ap-cornice"><div class="ap-schermo" id="ap-schermo"></div></div></div>
+  </section>
+
+  <footer class="piede">
+    <p>Demo con dati di esempio: le modifiche restano solo in memoria e si perdono ricaricando la pagina</p>
+  </footer>
+</div>
+
+<dialog id="dialogo" class="dialogo" aria-labelledby="dlg-titolo">
+  <div class="dlg-testa">
+    <h2 id="dlg-titolo">Esporta SCORM</h2>
+    <span class="stato">Demo con dati di esempio</span>
+  </div>
+  <div class="dlg-corpo">
+    <fieldset class="opzioni">
+      <legend>Formato</legend>
+      <label class="opz"><input type="radio" name="formato" value="1.2" checked>SCORM 1.2</label>
+      <label class="opz" aria-disabled="true"><input type="radio" name="formato" value="2004" disabled>SCORM 2004<span class="nd">non disponibile in questa demo</span></label>
+    </fieldset>
+    <h3>Riepilogo simulato</h3>
+    <dl class="riepilogo" id="riepilogo"></dl>
+    <h3>Avvisi</h3>
+    <ul class="avvisi" id="avvisi-export"></ul>
+    <p class="aiuto"><svg class="ico" aria-hidden="true"><use href="#i-info"/></svg>Simulazione: nessun pacchetto viene prodotto e nessun dato esce da questa pagina.</p>
+  </div>
+  <div class="dlg-piede"><button class="bt prim" type="button" data-az="chiudi-dialogo" id="dlg-chiudi">Chiudi simulazione</button></div>
+</dialog>
+
+<dialog id="dlg-scala" class="dialogo" aria-labelledby="dlg-scala-titolo" aria-describedby="dlg-scala-testo">
+  <div class="dlg-testa"><h2 id="dlg-scala-titolo">Caricare 80 pagine di prova?</h2></div>
+  <div class="dlg-corpo"><p id="dlg-scala-testo">Il corso attuale viene sostituito dai dati di prova: si perdono le modifiche fatte in questa sessione e la cronologia di Annulla e Ripristina.</p></div>
+  <div class="dlg-piede riga-azioni">
+    <button class="bt sec" type="button" data-az="scala-no" id="dlg-scala-no">Annulla</button>
+    <button class="bt prim" type="button" data-az="scala-si" id="dlg-scala-si">Sostituisci con le 80 pagine</button>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script type="module" src="editor.js"></script>
+</body>
+</html>

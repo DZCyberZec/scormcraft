@@ -9,9 +9,10 @@ use std::collections::BTreeMap;
 
 use scormcraft_core::schema::{
     AcceptedAnswer, AnswerChoice, Block, BlockA11y, BlockKind, ButtonAction, ButtonActionType, ContainerLayout, FlowAlign, FlowItem, FontWeight, ImageBlockFit, Localized,
-    MatchPair, PlacedBox, Position, Question, QuestionBase, QuestionFeedback, QuestionKind, QuestionPlacement, Sides, Size, TextAlign, TextOverflow, TextStyle, VerticalAlign,
+    FlowJustify, MatchPair, ObjectState, PlacedBox, Position, Question, QuestionBase, QuestionFeedback, QuestionKind, QuestionPlacement, Sides, Size, TextAlign, TextOverflow, TextStyle, TextTransform,
+    VerticalAlign, Border, ScrollDirection, Shadow, Sizing,
 };
-use scormcraft_core::{Id, LocaleKey, MediaSrc};
+use scormcraft_core::{CaptionSrc, Id, LocaleKey, MediaSrc};
 use serde_json::{json, Value};
 
 use crate::html::{CHARS_PER_LINE, GAP, LINE_H};
@@ -109,11 +110,11 @@ pub enum MediaKind {
     Audio,
 }
 
-pub fn media_block(kind: MediaKind, src: &str, y: f64, w: f64, h: f64) -> Option<Block> {
+pub fn media_block(kind: MediaKind, src: &str, captions: Option<BTreeMap<LocaleKey, CaptionSrc>>, y: f64, w: f64, h: f64) -> Option<Block> {
     let src = MediaSrc::try_from(src).ok()?;
     let kind = match kind {
-        MediaKind::Video => BlockKind::Video { src, provider: Default::default(), autoplay: false, captions: None, chapters: Vec::new() },
-        MediaKind::Audio => BlockKind::Audio { src, autoplay: false, voiceover: None, captions: None, show_on_canvas: Some(true) },
+        MediaKind::Video => BlockKind::Video { src, provider: Default::default(), autoplay: false, captions, chapters: Vec::new() },
+        MediaKind::Audio => BlockKind::Audio { src, autoplay: false, voiceover: None, captions, show_on_canvas: Some(true) },
     };
     Some(Block::new(Position { x: ((STAGE_W - w) / 2.0).round(), y }, Size { width: w, height: h }, kind))
 }
@@ -129,7 +130,10 @@ pub fn file_button(locale: &str, name: &str, src: &str, y: f64) -> Option<Block>
     let w = (label.chars().count() as f64 * 14.0 + 48.0).clamp(240.0, CONTENT_W).round();
     let action = ButtonAction { kind: ButtonActionType::OpenUrl, target: Some(target) };
     let place = (Position { x: ((STAGE_W - w) / 2.0).round(), y }, Size { width: w, height: FILE_BUTTON_H });
-    Some(button(locale, &label, &label, Some(action), place))
+    let mut b = button(locale, &label, &label, Some(action), place);
+    // Reflowed on a phone a button is as tall as its label unless told.
+    b.base.flow = Some(FlowItem { min_height: Some(FILE_BUTTON_H), ..Default::default() });
+    Some(b)
 }
 
 /// A full-width sandboxed HTML embed.
@@ -154,17 +158,23 @@ const BUTTON_H: f64 = 48.0;
 const TAB_H: f64 = 56.0;
 pub const TAB_CONTENT_Y: f64 = BODY_Y + TAB_H + 2.0 * GAP;
 /// A tab's label shows at most this many characters; the whole of it is the button's accessible name.
-const TAB_LABEL_MAX: usize = 28;
-/// The shown tab wears a tick, the others a chevron (the button's own icon).
-const TAB_ICON_ACTIVE: &str = "check";
-const TAB_ICON_IDLE: &str = "chevron-right";
+pub const TAB_LABEL_MAX: usize = 28;
+/// An accordion header's icon: open or closed (the button's own icon).
+const ACCORDION_ICON_OPEN: &str = "chevron-down";
+const ACCORDION_ICON_CLOSED: &str = "plus";
+/// The bubble a point of a picture opens, and the space inside it.
+const BUBBLE_W: f64 = 440.0;
+const BUBBLE_PAD: f64 = 16.0;
+/// Flip cards: the widest one (a phone's page, 480 wide, still holds it) and the space inside it.
+const CARD_MAX_W: f64 = 360.0;
+const CARD_PAD: f64 = 12.0;
 
 fn lines(text: &str, per_line: usize) -> f64 {
     text.chars().count().div_ceil(per_line).max(1) as f64
 }
 
 /// A button. Colours are the importer's to set from the course theme, by `name`.
-fn button(locale: &str, label: &str, name: &str, action: Option<ButtonAction>, (pos, size): (Position, Size)) -> Block {
+pub fn button(locale: &str, label: &str, name: &str, action: Option<ButtonAction>, (pos, size): (Position, Size)) -> Block {
     let style = TextStyle {
         font_family: "var(--pd-font-body)".into(),
         // 22 stage px stay 16 px or more on a phone's page, laid out 480 wide.
@@ -220,22 +230,37 @@ fn submit_label(locale: &str) -> &'static str {
 }
 
 /// A multiple-choice quiz slide that asks its question on the slide: the
-/// title (if any) and the prompt as text blocks, each answer in a box under
-/// them, and a Submit button. `None` when it would not fit the stage.
-pub fn placed_quiz_slide(locale: &str, name: &str, title: Option<&str>, prompt: &str, answers: &[String], question: &Question) -> Option<Value> {
+/// title (if any), the `intro` blocks and the prompt as text blocks, each answer in a box under
+/// them, and a Submit button. `None` when it would not fit the stage, even with the answers
+/// across its whole width.
+pub fn placed_quiz_slide(locale: &str, name: &str, title: Option<&str>, intro: Vec<Block>, prompt: &str, answers: &[String], question: &Question) -> Option<Value> {
+    // Tighter the second time: wider answers, and less room under a title of one line.
+    let close = if title.is_some_and(|t| t.chars().count() <= 50) { TITLE_Y + 72.0 } else { BODY_Y };
+    [(ANSWER_W, ANSWER_CHARS, BODY_Y), (CONTENT_W, CHARS_PER_LINE, close)].into_iter().find_map(|fit| quiz_at(locale, name, title, intro.clone(), prompt, answers, question, fit))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn quiz_at(locale: &str, name: &str, title: Option<&str>, intro: Vec<Block>, prompt: &str, answers: &[String], question: &Question, (answer_w, answer_chars, body_y): (f64, usize, f64)) -> Option<Value> {
     let mut blocks = Vec::new();
     let mut y = TITLE_Y;
     if let Some(t) = title {
-        blocks.push(title_block(locale, t));
-        y = BODY_Y;
+        let mut heading = title_block(locale, t);
+        heading.base.size.height = heading.base.size.height.min(body_y - TITLE_Y - 8.0);
+        blocks.push(heading);
+        y = body_y;
+    }
+    for mut b in intro {
+        b.base.position.y = y;
+        y += b.base.size.height + GAP;
+        blocks.push(b);
     }
     let h = lines(prompt, CHARS_PER_LINE) * LINE_H + GAP;
     blocks.push(body_block(locale, &format!("<p>{}</p>", escape(&clip(prompt, 4000))), y, h));
     y += h + GAP;
     let mut boxes = Vec::new();
     for a in answers {
-        let h = (lines(a, ANSWER_CHARS) * LINE_H + 16.0).max(BUTTON_H);
-        boxes.push(PlacedBox { position: Position { x: MARGIN, y }, size: Size { width: ANSWER_W, height: h } });
+        let h = (lines(a, answer_chars) * LINE_H + 16.0).max(BUTTON_H);
+        boxes.push(PlacedBox { position: Position { x: MARGIN, y }, size: Size { width: answer_w, height: h } });
         y += h + ANSWER_GAP;
     }
     y += GAP - ANSWER_GAP;
@@ -261,45 +286,60 @@ pub struct Tab {
 /// A flow column at the stage's corner holding `children` one under the other, as
 /// the title sits on a slide. Being a flow root, it makes the slide, or the layer, reflow
 /// on a phone held upright (decision 0004), where absolutely placed blocks would be tiny.
-fn page(children: Vec<Block>) -> Block {
+pub fn page(children: Vec<Block>) -> Block {
+    let mut b = column(children, Position { x: 0.0, y: 0.0 }, Size { width: STAGE_W, height: STAGE_H });
+    if let BlockKind::Container { padding_sides, .. } = &mut b.kind {
+        *padding_sides = Some(Sides { top: TITLE_Y, right: MARGIN, bottom: 0.0, left: MARGIN });
+    }
+    b
+}
+
+/// A flow column: `children` one under the other, centred.
+pub fn column(children: Vec<Block>, position: Position, size: Size) -> Block {
+    flow(ContainerLayout::Column, children, position, size, GAP)
+}
+
+fn flow(layout: ContainerLayout, children: Vec<Block>, position: Position, size: Size, gap: f64) -> Block {
     let kind = BlockKind::Container {
-        layout: ContainerLayout::Column,
+        layout,
         cols: 12,
         gutter: 16.0,
         padding: 0.0,
         children,
-        gap: Some(GAP),
+        gap: Some(gap),
         row_gap: None,
         column_gap: None,
-        padding_sides: Some(Sides { top: TITLE_Y, right: MARGIN, bottom: 0.0, left: MARGIN }),
-        align: Some(FlowAlign::Center),
+        padding_sides: None,
+        align: (layout == ContainerLayout::Column).then_some(FlowAlign::Center),
         justify: None,
-        wrap: false,
+        wrap: layout == ContainerLayout::Row,
         columns: None,
         clip_content: false,
     };
-    Block::new(Position { x: 0.0, y: 0.0 }, Size { width: STAGE_W, height: STAGE_H }, kind)
+    Block::new(position, size, kind)
 }
 
-/// The row of tab buttons: a wrapping `tablist`, with the space under it that content needs.
-fn tab_row(buttons: Vec<Block>, label: &str) -> Block {
-    let kind = BlockKind::Container {
-        layout: ContainerLayout::Row,
-        cols: 12,
-        gutter: 16.0,
-        padding: 0.0,
-        children: buttons,
-        gap: Some(GAP),
-        row_gap: None,
-        column_gap: None,
-        padding_sides: Some(Sides { top: 0.0, right: 0.0, bottom: GAP, left: 0.0 }),
-        align: None,
-        justify: None,
-        wrap: true,
-        columns: None,
-        clip_content: false,
-    };
-    let mut b = Block::new(Position { x: 0.0, y: 0.0 }, Size { width: CONTENT_W, height: TAB_H + GAP }, kind);
+/// A picture and a column of text side by side, the shape the builder calls "image and text":
+/// a wrapping row, so on a phone one goes under the other.
+pub fn beside(image: Block, mut text: Vec<Block>, text_w: f64, image_left: bool, y: f64, h: f64) -> Block {
+    // The pieces were placed for the full width.
+    for b in &mut text {
+        (b.base.position.x, b.base.size.width) = (0.0, text_w);
+    }
+    let mut text = column(text, Position { x: 0.0, y: 0.0 }, Size { width: text_w, height: h });
+    text.base.flow = Some(FlowItem { height: Some(Sizing::Hug), ..Default::default() });
+    let children = if image_left { vec![image, text] } else { vec![text, image] };
+    flow(ContainerLayout::Row, children, Position { x: MARGIN, y }, Size { width: CONTENT_W, height: h }, GAP)
+}
+
+/// Tab buttons (a wrapping row, edge to edge) or accordion headers (a column): a `tablist`.
+fn tab_list(buttons: Vec<Block>, label: &str, accordion: bool, rows: usize) -> Block {
+    let (layout, under) = if accordion { (ContainerLayout::Column, 0.0) } else { (ContainerLayout::Row, GAP) };
+    let size = Size { width: CONTENT_W, height: rows as f64 * TAB_H + under };
+    let mut b = flow(layout, buttons, Position { x: 0.0, y: 0.0 }, size, 0.0);
+    if let BlockKind::Container { padding_sides, .. } = &mut b.kind {
+        *padding_sides = Some(Sides { top: 0.0, right: 0.0, bottom: under, left: 0.0 });
+    }
     b.base.a11y = Some(BlockA11y { role: Some("tablist".into()), aria_label: Some(clip(label, 255)), ..Default::default() });
     b
 }
@@ -330,68 +370,252 @@ pub fn tab_content_y(labels: &[String]) -> f64 {
     TAB_CONTENT_Y + (rows - 1) as f64 * (TAB_H + GAP)
 }
 
-/// A tab's button: role `tab`, `aria-selected` when it is the tab shown, the whole label as its name.
-fn tab_button(locale: &str, label: &str, selected: bool, place: (Position, Size)) -> Block {
-    let mut b = button(locale, &tab_label(label), &tab_name(locale, label, selected), None, place);
-    if let BlockKind::Button { icon, .. } = &mut b.kind {
-        *icon = Some(if selected { TAB_ICON_ACTIVE } else { TAB_ICON_IDLE }.into());
+/// A tab's button or accordion header: role `tab`, `aria-selected` when it is the one shown,
+/// the whole label as its name. A tab is in capitals and at least `min_w` wide.
+fn tab_button(locale: &str, label: &str, selected: bool, accordion: bool, (w, min_w): (f64, f64)) -> Block {
+    let shown = if accordion { label.trim().to_owned() } else { tab_label(label) };
+    let mut b = button(locale, &shown, &tab_name(locale, label, selected), None, (Position { x: 0.0, y: 0.0 }, Size { width: w, height: TAB_H }));
+    if let BlockKind::Button { icon, style: Some(style), .. } = &mut b.kind {
+        style.font_family = "var(--pd-font-heading)".into();
+        // Two lines of a long label fit the row's height.
+        style.line_height = 1.2;
+        if accordion {
+            *icon = Some(if selected { ACCORDION_ICON_OPEN } else { ACCORDION_ICON_CLOSED }.into());
+            style.text_align = TextAlign::Left;
+            style.inset = Some(Sides { top: 10.0, right: GAP, bottom: 10.0, left: GAP });
+        } else {
+            style.text_transform = TextTransform::Uppercase;
+        }
     }
     b.base.a11y = Some(BlockA11y { role: Some("tab".into()), selected: Some(selected), aria_label: Some(clip(label, 255)), ..Default::default() });
     // Reflowed on a phone a button is as tall as its label unless told: a tab keeps a finger's height.
-    b.base.flow = Some(FlowItem { min_height: Some(TAB_H), ..Default::default() });
+    b.base.flow = Some(FlowItem { width: Some(Sizing::Fill), min_width: (!accordion).then_some(min_w), min_height: Some(TAB_H), ..Default::default() });
     b
 }
 
-/// A slide with a row of buttons, one per tab, and a layer per tab that a
-/// click on its button shows (hiding the others); the first is shown at the
-/// start. Each layer repeats the title and the whole row of buttons with its own
-/// highlighted, and hides the slide's own, so it can reflow on a phone.
-/// A long label is cut on its button (the whole of it is the button's name).
-pub fn tabs_slide(locale: &str, name: &str, title: &str, tabs: Vec<Tab>) -> Value {
+/// A slide with tabs (a bar across the top) or an accordion (headers one under the other,
+/// all closed at first), and a layer per item that its button shows (hiding the others).
+/// Each layer repeats the title and all the buttons with its own marked, and hides the
+/// slide's own, so it can reflow on a phone; an accordion's open header closes it again.
+/// A long label is cut on a tab (the whole of it is the button's name).
+pub fn tabs_slide(locale: &str, name: &str, title: &str, tabs: Vec<Tab>, accordion: bool) -> Value {
     let labels: Vec<String> = tabs.iter().map(|t| t.label.clone()).collect();
-    let per_row = tabs_per_row(&labels) as f64;
-    let w = ((CONTENT_W - (per_row - 1.0) * GAP) / per_row).floor();
+    let n = labels.len();
+    let per_row = if accordion { 1 } else { tabs_per_row(&labels) };
+    let w = (CONTENT_W / per_row as f64).floor();
+    // A single row may break on a phone (four tabs make two rows of two); rows stay as laid out.
+    let min_w = if per_row < n { w } else { w.min(200.0) };
     let heading = || {
         let mut t = title_block(locale, title);
         t.base.size.height = BODY_Y - TITLE_Y - GAP;
         t
     };
-    let place = Size { width: w, height: TAB_H };
     let layer_ids: Vec<String> = labels.iter().map(|_| new_id("layer")).collect();
     let (mut layers, mut triggers) = (Vec::new(), Vec::new());
-    let mut click = |target: &Block, layer_id: &str, label: &str| {
-        triggers.push(json!({
-            "id": new_id("trigger"),
-            "name": clip(&format!("{}{label}", tr(locale, "Mostra scheda: ", "Show tab: ")), 255),
-            "event": { "type": "click", "targetId": target.id() },
-            "actions": [{ "type": "showLayer", "layerId": layer_id }],
-        }));
-    };
-    let buttons = |active: Option<usize>, click: &mut dyn FnMut(&Block, &str, &str)| -> Vec<Block> {
-        labels
-            .iter()
-            .enumerate()
-            .map(|(j, label)| {
-                let btn = tab_button(locale, label, active == Some(j), (Position { x: 0.0, y: 0.0 }, place));
-                if active != Some(j) {
-                    click(&btn, &layer_ids[j], label);
+    // The buttons of `range`, with `open` marked; each shows its layer, or closes the open one.
+    let mut buttons = |open: Option<usize>, range: std::ops::Range<usize>| -> Block {
+        let rows = range.len().div_ceil(per_row);
+        let list = range
+            .map(|j| {
+                let b = tab_button(locale, &labels[j], open == Some(j), accordion, (w, min_w));
+                let action = match (open == Some(j), accordion) {
+                    (false, _) => Some(("showLayer", tr(locale, "Mostra scheda: ", "Show tab: "))),
+                    (true, true) => Some(("hideLayer", tr(locale, "Chiudi scheda: ", "Close tab: "))),
+                    (true, false) => None,
+                };
+                if let Some((kind, verb)) = action {
+                    triggers.push(json!({
+                        "id": new_id("trigger"),
+                        "name": clip(&format!("{verb}{}", labels[j]), 255),
+                        "event": { "type": "click", "targetId": b.id() },
+                        "actions": [{ "type": kind, "layerId": layer_ids[j] }],
+                    }));
                 }
-                btn
+                b
             })
-            .collect()
+            .collect();
+        tab_list(list, title, accordion, rows)
     };
-    let first = tab_row(buttons(None, &mut click), title);
-    let base = page(vec![heading(), first]);
+    let base = page(vec![heading(), buttons(None, 0..n)]);
     // A layer covers the slide and takes the clicks, so it carries the whole page
-    // itself (its own button highlighted); triggers live on the slide.
+    // itself; triggers live on the slide.
     for (i, tab) in tabs.into_iter().enumerate() {
-        let mut shown = vec![heading(), tab_row(buttons(Some(i), &mut click), title)];
-        shown.extend(tab.blocks);
-        layers.push(json!({ "id": layer_ids[i], "name": slide_name(&tab.label), "blocks": [page(shown)], "visible": i == 0, "hideOtherLayers": true, "hideBaseObjects": true }));
+        let mut body = vec![buttons(Some(i), 0..if accordion { i + 1 } else { n })];
+        body.extend(tab.blocks);
+        if accordion {
+            if i + 1 < n {
+                body.push(buttons(Some(i), i + 1..n));
+            }
+            // Headers and content too tall for the slide scroll together, as the Rise page does.
+            if body.iter().map(|b| b.base.size.height + GAP).sum::<f64>() > BODY_END - BODY_Y {
+                body = vec![scrolled(body, Position { x: MARGIN, y: BODY_Y }, Size { width: CONTENT_W, height: BODY_END - BODY_Y })];
+            }
+        }
+        body.insert(0, heading());
+        layers.push(json!({ "id": layer_ids[i], "name": slide_name(&labels[i]), "blocks": [page(body)], "visible": !accordion && i == 0, "hideOtherLayers": true, "hideBaseObjects": true }));
     }
     let mut slide = content_slide(name, &[base], None);
     slide["layers"] = json!(layers);
     slide["triggers"] = json!(triggers);
+    slide
+}
+
+/// One flip card: the blocks of each face, one under the other.
+pub struct Card {
+    pub front: Vec<Block>,
+    pub back: Vec<Block>,
+}
+
+/// A text block's height in a box `width` wide, from its words (an import can't measure).
+fn text_height(b: &Block, width: f64) -> f64 {
+    let BlockKind::Text { content, .. } = &b.kind else { return b.base.size.height };
+    let mut tag = false;
+    let chars = content.0.values().next().map_or(0, |html| {
+        html.chars().filter(|&c| { tag = c == '<' || (tag && c != '>'); !tag && c != '>' }).count()
+    });
+    // Paragraphs and list rows each start a line of their own.
+    let rows = content.0.values().next().map_or(1, |h| h.matches("<p").count() + h.matches("<li").count()).max(1);
+    ((chars as f64 / (width / 10.5)).ceil() + rows as f64 - 1.0).max(1.0) * LINE_H + GAP / 2.0
+}
+
+/// Stack `blocks` in a column `width` wide from `(x, y)`: text at its estimated height,
+/// pictures and video 16:9. The y under the last one.
+fn stack(blocks: &mut [Block], x: f64, mut y: f64, width: f64) -> f64 {
+    for b in blocks {
+        let h = match b.kind {
+            BlockKind::Image { .. } | BlockKind::Video { .. } => (width * 9.0 / 16.0).round(),
+            BlockKind::Text { .. } => text_height(b, width),
+            _ => b.base.size.height,
+        };
+        b.base.position = Position { x, y };
+        b.base.size = Size { width, height: h };
+        y += h + GAP / 2.0;
+    }
+    y
+}
+
+/// A vertical scroll panel holding `blocks` in a flow column, so they reflow on a phone.
+pub fn scrolled(blocks: Vec<Block>, position: Position, size: Size) -> Block {
+    let inner = column(blocks, Position { x: 0.0, y: 0.0 }, size);
+    let kind = BlockKind::ScrollPanel { inner_blocks: vec![inner], scroll_direction: ScrollDirection::Vertical, show_scrollbar: true };
+    Block::new(position, size, kind)
+}
+
+/// Name prefix of a card's flip button; the importer leaves these see-through (see `Look::style`).
+pub fn flip_prefix(locale: &str) -> &'static str {
+    tr(locale, "Gira carta ", "Flip card ")
+}
+
+/// A slide of cards side by side, each showing its front until clicked: the whole card is a
+/// button (its "selected" state toggles on every click) that swaps the faces. Also returns
+/// the cards' ids, in order.
+pub fn cards_slide(locale: &str, name: &str, title: &str, cards: Vec<Card>) -> (Value, Vec<String>) {
+    let cols = cards.len().clamp(1, 4) as f64;
+    let w = ((CONTENT_W - (cols - 1.0) * GAP) / cols).floor().min(CARD_MAX_W);
+    let mut cards = cards;
+    let mut h: f64 = 0.0;
+    for c in &mut cards {
+        for face in [&mut c.front, &mut c.back] {
+            h = h.max(stack(face, CARD_PAD, CARD_PAD, w - 2.0 * CARD_PAD));
+        }
+    }
+    let h = (h + TAB_H).max(320.0).round();
+    // A face that is only a picture is covered by it, down to the flip label.
+    for face in cards.iter_mut().flat_map(|c| [&mut c.front, &mut c.back]) {
+        if let [b] = face.as_mut_slice() {
+            if let BlockKind::Image { fit, .. } = &mut b.kind {
+                *fit = ImageBlockFit::Cover;
+                (b.base.position, b.base.size) = (Position { x: 0.0, y: 0.0 }, Size { width: w, height: h - TAB_H });
+                b.base.flow = None;
+            }
+        }
+    }
+    let (mut triggers, mut ids, mut boxes) = (Vec::new(), Vec::new(), Vec::new());
+    for (i, card) in cards.into_iter().enumerate() {
+        let n = i + 1;
+        let flip_name = format!("{}{n}", flip_prefix(locale));
+        // Over a player the button keeps to the foot of the card, so its controls stay reachable.
+        let player = card.front.iter().chain(&card.back).any(|b| matches!(b.kind, BlockKind::Video { .. } | BlockKind::Audio { .. }));
+        let top = if player { h - TAB_H } else { 0.0 };
+        let mut flip = button(locale, &format!("\u{21bb} {flip_name}"), &flip_name, None, at(0.0, top, w, h - top));
+        if let BlockKind::Button { style: Some(style), .. } = &mut flip.kind {
+            (style.font_size, style.vertical_align) = (18.0, VerticalAlign::Bottom);
+            style.inset = Some(Sides { top: 0.0, right: 0.0, bottom: CARD_PAD, left: 0.0 });
+        }
+        let back_label = format!("\u{21bb} {}", tr(locale, "Torna al fronte", "Back to the front"));
+        flip.base.states = vec![ObjectState { name: "selected".into(), overrides: Some(BTreeMap::from([("label".to_owned(), json!(back_label))])), enter_animation: None, exit_animation: None }];
+        let (front, mut back) = (card.front, card.back);
+        back.iter_mut().for_each(|b| b.base.initial_state = "hidden".into());
+        for (state, shown, hidden) in [("selected", &back, &front), ("normal", &front, &back)] {
+            let actions: Vec<Value> = hidden
+                .iter()
+                .map(|b| (b, "hidden"))
+                .chain(shown.iter().map(|b| (b, "normal")))
+                .map(|(b, s)| json!({ "type": "setState", "targetId": b.id(), "state": s }))
+                .collect();
+            triggers.push(json!({ "id": new_id("trigger"), "name": clip(&format!("{flip_name}: {state}"), 255), "event": { "type": "stateChange", "targetId": flip.id(), "state": state }, "actions": actions }));
+        }
+        let kind = BlockKind::Container {
+            layout: ContainerLayout::Free,
+            cols: 12,
+            gutter: 0.0,
+            padding: 0.0,
+            children: front.into_iter().chain(back).chain([flip]).collect(),
+            gap: None,
+            row_gap: None,
+            column_gap: None,
+            padding_sides: None,
+            align: None,
+            justify: None,
+            wrap: false,
+            columns: None,
+            clip_content: true,
+        };
+        let mut b = Block::new(Position { x: 0.0, y: 0.0 }, Size { width: w, height: h }, kind);
+        b.base.name = Some(format!("{}{n}", tr(locale, "Carta ", "Card ")));
+        b.base.fill = Some(scormcraft_core::Color::hex("#ffffff"));
+        b.base.border = Some(Border { width: 1.0, color: scormcraft_core::Color::hex("#d5dbe4"), style: Default::default(), radius: 12.0, radii: None });
+        // Its children sit at fixed places: reflowed, the card keeps its size.
+        b.base.flow = Some(FlowItem { width: Some(Sizing::Fixed(w)), height: Some(Sizing::Fixed(h)), ..Default::default() });
+        ids.push(b.id().to_string());
+        boxes.push(b);
+    }
+    let rows = (boxes.len() as f64 / cols).ceil();
+    let size = Size { width: CONTENT_W, height: rows * h + (rows - 1.0) * GAP };
+    let mut grid = flow(ContainerLayout::Row, boxes, Position { x: MARGIN, y: BODY_Y }, size, GAP);
+    if let BlockKind::Container { justify, .. } = &mut grid.kind {
+        *justify = Some(FlowJustify::Center);
+    }
+    if size.height > BODY_END - BODY_Y {
+        grid.base.position = Position { x: 0.0, y: 0.0 };
+        grid = scrolled(vec![grid], Position { x: MARGIN, y: BODY_Y }, Size { width: CONTENT_W, height: BODY_END - BODY_Y });
+    }
+    let mut heading = title_block(locale, title);
+    heading.base.size.height = BODY_Y - TITLE_Y - GAP;
+    let mut slide = content_slide(name, &[page(vec![heading, grid])], None);
+    slide["triggers"] = json!(triggers);
+    (slide, ids)
+}
+
+/// A slide with its text on a picture: the picture behind, a veil of `veil` colour at
+/// `alpha` over it, and the text (white, see `Look::apply`) in the middle.
+pub fn picture_slide(locale: &str, name: &str, title: Option<&str>, mut blocks: Vec<Block>, src: &str, veil: &str, alpha: f64) -> Value {
+    let y = if title.is_some() { BODY_Y } else { TITLE_Y };
+    let fits = blocks.iter().map(|b| b.base.size.height + GAP).sum::<f64>() <= BODY_END - y;
+    if !fits {
+        blocks = vec![scrolled(blocks, Position { x: MARGIN, y }, Size { width: CONTENT_W, height: BODY_END - y })];
+    }
+    if let Some(t) = title {
+        let mut t = title_block(locale, t);
+        t.base.size.height = BODY_Y - TITLE_Y - GAP;
+        blocks.insert(0, t);
+    }
+    let mut root = page(blocks);
+    if let BlockKind::Container { justify, .. } = &mut root.kind {
+        *justify = fits.then_some(FlowJustify::Center);
+    }
+    let mut slide = content_slide(name, &[root], None);
+    slide["backgroundStack"] = json!({ "layers": [{ "kind": "image", "src": src, "fit": "cover" }, { "kind": "color", "value": veil, "opacity": alpha }], "mode": "replace" });
     slide
 }
 
@@ -405,8 +629,6 @@ pub struct Point {
 
 /// Round numbered markers' diameter, a finger's size at least.
 const MARKER_D: f64 = 48.0;
-/// A point's content starts at [`BODY_Y`] and must end here, above its Close button.
-pub const POINT_CONTENT_END: f64 = BODY_END - TAB_H - GAP;
 
 /// Name prefix of a marker button; the importer paints these round (see `Look::style`).
 pub fn marker_prefix(locale: &str) -> &'static str {
@@ -424,27 +646,24 @@ pub fn is_tab_name(locale: &str, name: &str) -> bool {
 }
 
 /// A slide with a picture and a round numbered marker on each point (at its percent of the
-/// picture), and a layer per point that its marker shows: the slide's title, the point's
-/// blocks and a Close button. `aspect` is the picture's width over height.
+/// picture), and a layer per point that its marker shows: a bubble beside the point with the
+/// point's blocks and a Close button, over the picture. `aspect` is the picture's width over height.
 /// `None` when the picture's source is not safe.
 pub fn labeled_graphic_slide(locale: &str, name: &str, title: &str, (src, aspect): (&str, f64), points: Vec<Point>) -> Option<Value> {
     let h = (BODY_END - BODY_Y).min(CONTENT_W / aspect);
     let w = (h * aspect).round();
-    let picture = image_block(locale, src, "", BODY_Y, w, h)?;
+    let mut picture = image_block(locale, src, "", BODY_Y, w, h)?;
     let left = picture.base.position.x;
-    let mut base = vec![title_block(locale, title), picture];
-    let heading = || {
-        let mut t = title_block(locale, title);
-        t.base.size.height = BODY_Y - TITLE_Y - GAP;
-        t
-    };
+    // The picture and its markers are one drawing, which a phone shrinks whole under the title.
+    picture.base.position = Position { x: 0.0, y: 0.0 };
+    let mut base = vec![picture];
     let (mut layers, mut triggers) = (Vec::new(), Vec::new());
     let mut on_click = |target: &Block, action: Value, label: String| {
         triggers.push(json!({ "id": new_id("trigger"), "name": clip(&label, 255), "event": { "type": "click", "targetId": target.id() }, "actions": [action] }));
     };
     for (i, p) in points.into_iter().enumerate() {
         let (x, y) = (left + p.x / 100.0 * w - MARKER_D / 2.0, BODY_Y + p.y / 100.0 * h - MARKER_D / 2.0);
-        let place = at(x.clamp(0.0, STAGE_W - MARKER_D).round(), y.clamp(0.0, STAGE_H - MARKER_D).round(), MARKER_D, MARKER_D);
+        let place = at((x - left).clamp(0.0, w - MARKER_D).round(), (y - BODY_Y).clamp(0.0, h - MARKER_D).round(), MARKER_D, MARKER_D);
         let label = if p.label.is_empty() { format!("{}{}", marker_prefix(locale), i + 1) } else { p.label };
         let mut marker = button(locale, &(i + 1).to_string(), &clip(&format!("{}{}: {label}", marker_prefix(locale), i + 1), 255), None, place);
         marker.base.a11y = Some(BlockA11y { aria_label: Some(clip(&label, 255)), ..Default::default() });
@@ -453,13 +672,37 @@ pub fn labeled_graphic_slide(locale: &str, name: &str, title: &str, (src, aspect
         let mut close = button(locale, close_prefix(locale), close_prefix(locale), None, at(0.0, 0.0, 200.0, TAB_H));
         close.base.flow = Some(FlowItem { min_height: Some(TAB_H), ..Default::default() });
         on_click(&close, json!({ "type": "hideLayer", "layerId": layer_id }), format!("{}{label}", tr(locale, "Chiudi punto: ", "Close point: ")));
-        let mut shown = vec![heading()];
-        shown.extend(p.blocks);
+        let inner = BUBBLE_W - 2.0 * BUBBLE_PAD;
+        let mut shown = p.blocks;
+        let room = BODY_END - BODY_Y - 2.0 * BUBBLE_PAD - TAB_H - GAP;
+        let text_h = stack(&mut shown, 0.0, 0.0, inner);
+        let body_h = text_h.min(room);
+        let bh = (body_h + GAP + TAB_H + 2.0 * BUBBLE_PAD).round();
+        // Beside the point (clear of its marker), on the side that has room, inside the slide.
+        let (cx, cy) = (x + MARKER_D / 2.0, y + MARKER_D / 2.0);
+        let bx = if cx + MARKER_D + BUBBLE_W <= STAGE_W - GAP { cx + MARKER_D } else { (cx - MARKER_D - BUBBLE_W).max(GAP) }.round();
+        let by = (cy - bh / 2.0).min(BODY_END - bh).max(BODY_Y).round();
+        // The builder tells content from the title by y: keep the slide's own coordinates.
+        shown.iter_mut().for_each(|b| b.base.position = Position { x: bx + BUBBLE_PAD, y: by + BUBBLE_PAD + b.base.position.y });
+        if text_h > room {
+            shown = vec![scrolled(shown, Position { x: bx + BUBBLE_PAD, y: by + BUBBLE_PAD }, Size { width: inner, height: room })];
+        }
+        close.base.position = Position { x: bx + BUBBLE_PAD, y: by + BUBBLE_PAD + body_h + GAP };
         shown.push(close);
-        layers.push(json!({ "id": layer_id, "name": slide_name(&label), "blocks": [page(shown)], "visible": false, "hideOtherLayers": true, "hideBaseObjects": true }));
+        let mut bubble = column(shown, Position { x: bx, y: by }, Size { width: BUBBLE_W, height: bh });
+        if let BlockKind::Container { padding, .. } = &mut bubble.kind {
+            *padding = BUBBLE_PAD;
+        }
+        bubble.base.fill = Some(scormcraft_core::Color::hex("#ffffff"));
+        bubble.base.border = Some(Border { width: 1.0, color: scormcraft_core::Color::hex("#d5dbe4"), style: Default::default(), radius: 12.0, radii: None });
+        bubble.base.shadow = Some(Shadow { offset_x: 0.0, offset_y: 8.0, blur: 24.0, spread: 0.0, color: scormcraft_core::Color::hex("#00000040"), inset: false });
+        layers.push(json!({ "id": layer_id, "name": slide_name(&label), "blocks": [bubble], "visible": false, "hideOtherLayers": true, "hideBaseObjects": false }));
         base.push(marker);
     }
-    let mut slide = content_slide(name, &base, None);
+    let mut heading = title_block(locale, title);
+    heading.base.size.height = BODY_Y - TITLE_Y - GAP;
+    let drawing = flow(ContainerLayout::Free, base, Position { x: left, y: BODY_Y }, Size { width: w, height: h }, 0.0);
+    let mut slide = content_slide(name, &[page(vec![heading, drawing])], None);
     slide["layers"] = json!(layers);
     slide["triggers"] = json!(triggers);
     Some(slide)

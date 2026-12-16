@@ -1,0 +1,294 @@
+
+--- S1 pagina vuota ---
+  testo controllato: 34, sotto soglia: 1; componenti: 21, sotto soglia: 1
+   TESTO 3.26:1 (min 4.5) span.sep "/" #878069 su #eee9df 13px/400
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.lezione-titolo {"bordo":0,"riemp":1} Titolo della lezione
+
+--- S2 galleria modelli ---
+  testo controllato: 27, sotto soglia: 0; componenti: 6, sotto soglia: 0
+
+--- S3 scorciatoie ---
+  testo controllato: 55, sotto soglia: 0; componenti: 1, sotto soglia: 0
+
+--- S4 libreria ---
+  testo controllato: 45, sotto soglia: 0; componenti: 20, sotto soglia: 1
+   COMPONENTE campo input.campo-ricerca {"bordo":0,"riemp":1} Cerca un blocco
+
+--- S5 12 blocchi + pannello (quiz selezionato) ---
+  testo controllato: 97, sotto soglia: 1; componenti: 92, sotto soglia: 40
+   TESTO 3.26:1 (min 4.5) span.sep "/" #878069 su #eee9df 13px/400
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.lezione-titolo {"bordo":0,"riemp":1} Titolo della lezione
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-titolo-testo {"bordo":0,"riemp":1} Titolo
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-paragrafo-testo {"bordo":0,"riemp":1} Paragrafo
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-didascalia {"bordo":0,"riemp":1} Didascalia
+   COMPONENTE campo div.campo-testo.campo-riga {"bordo":1.53,"riemp":1.11} Descrizione per chi non vede l'immagine
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-it-titolo {"bordo":0,"riemp":1} Titolo
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-it-testo {"bordo":0,"riemp":1} Testo
+   COMPONENTE campo div.campo-testo.campo-riga {"bordo":1.53,"riemp":1.11} Descrizione per chi non vede l'immagine
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-didascalia {"bordo":0,"riemp":1} Didascalia
+   COMPONENTE campo div.campo-testo.campo-riga {"bordo":1.53,"riemp":1.11} Titolo del video
+   COMPONENTE campo div.campo-testo.campo-riga {"bordo":1.53,"riemp":1.11} Indirizzo del video
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-avviso-titolo {"bordo":0,"riemp":1} Titolo dell'avviso
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-avviso-testo {"bordo":0,"riemp":1} Testo dell'avviso
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-elenco-testo {"bordo":0,"riemp":1} Testo della voce
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-elenco-testo {"bordo":0,"riemp":1} Testo della voce
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-elenco-testo {"bordo":0,"riemp":1} Testo della voce
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-titolo {"bordo":0,"riemp":1} Titolo della scheda
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-testo {"bordo":0,"riemp":1} Testo della scheda
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-titolo {"bordo":0,"riemp":1} Titolo della scheda
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-testo {"bordo":0,"riemp":1} Testo della scheda
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-titolo {"bordo":0,"riemp":1} Titolo della scheda
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-testo {"bordo":0,"riemp":1} Testo della scheda
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-titolo {"bordo":0,"riemp":1} Titolo della sezione
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-testo {"bordo":0,"riemp":1} Testo della sezione
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-titolo {"bordo":0,"riemp":1} Titolo della sezione
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-testo {"bordo":0,"riemp":1} Testo della sezione
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-titolo {"bordo":0,"riemp":1} Titolo della sezione
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-testo {"bordo":0,"riemp":1} Testo della sezione
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.flash-testo {"bordo":0,"riemp":1} Fronte della carta
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.flash-testo {"bordo":0,"riemp":1} Retro della carta
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.flash-testo {"bordo":0,"riemp":1} Fronte della carta
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.flash-testo {"bordo":0,"riemp":1} Retro della carta
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-quiz-domanda {"bordo":0,"riemp":1} Domanda
+   COMPONENTE icona button.radio {"ic":1} Risposta 1: è la risposta corretta
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-quiz-risposta {"bordo":0,"riemp":1} Testo della risposta
+   COMPONENTE icona button.radio {"ic":1} Risposta 2: segna come corretta
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-quiz-risposta {"bordo":0,"riemp":1} Testo della risposta
+   COMPONENTE icona button.radio {"ic":1} Risposta 3: segna come corretta
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-quiz-risposta {"bordo":0,"riemp":1} Testo della risposta
+   COMPONENTE campo div.campo-testo.b-quiz-spiegazione {"bordo":1.53,"riemp":1.11} Spiegazione dopo la risposta
+
+--- S6 barra di formattazione visibile ---
+  testo controllato: 3, sotto soglia: 0; componenti: 3, sotto soglia: 0
+
+--- S7 tema Oceano (finestra Tema, foglio campione incluso) ---
+  testo controllato: 105, sotto soglia: 1; componenti: 41, sotto soglia: 0
+   TESTO 3.74:1 (min 4.5) button.btn.piccolo "Annulla" #8a8372 su #fffefb 13px/500 [INATTIVO]
+
+--- S7 tema Foresta (finestra Tema, foglio campione incluso) ---
+  testo controllato: 105, sotto soglia: 1; componenti: 41, sotto soglia: 0
+   TESTO 3.74:1 (min 4.5) button.btn.piccolo "Ripristina" #8a8372 su #fffefb 13px/500 [INATTIVO]
+
+--- S7 tema Terracotta (finestra Tema, foglio campione incluso) ---
+  testo controllato: 105, sotto soglia: 1; componenti: 41, sotto soglia: 0
+   TESTO 3.74:1 (min 4.5) button.btn.piccolo "Ripristina" #8a8372 su #fffefb 13px/500 [INATTIVO]
+
+--- S7 tema Notte (finestra Tema, foglio campione incluso) ---
+  testo controllato: 105, sotto soglia: 1; componenti: 41, sotto soglia: 0
+   TESTO 3.74:1 (min 4.5) button.btn.piccolo "Ripristina" #8a8372 su #fffefb 13px/500 [INATTIVO]
+
+--- S8 foglio in MODIFICA, preset oceano ---
+  testo controllato: 64, sotto soglia: 1; componenti: 60, sotto soglia: 40
+   TESTO 1:1 (min 4.5) span.b-video-nome "Un giorno in azienda" #ffffff su #ffffff 13.6px/600 [sfondo sfumato: da verificare]
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.lezione-titolo {"bordo":0,"riemp":1} Titolo della lezione
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-titolo-testo {"bordo":0,"riemp":1} Titolo
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-paragrafo-testo {"bordo":0,"riemp":1} Paragrafo
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-didascalia {"bordo":0,"riemp":1} Didascalia
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-titolo-testo {"bordo":0,"riemp":1} Titolo
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-it-titolo {"bordo":0,"riemp":1} Titolo
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-it-testo {"bordo":0,"riemp":1} Testo
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-didascalia {"bordo":0,"riemp":1} Didascalia
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-avviso-titolo {"bordo":0,"riemp":1} Titolo dell'avviso
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-avviso-testo {"bordo":0,"riemp":1} Testo dell'avviso
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-elenco-testo {"bordo":0,"riemp":1} Testo della voce
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-elenco-testo {"bordo":0,"riemp":1} Testo della voce
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-elenco-testo {"bordo":0,"riemp":1} Testo della voce
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-titolo-testo {"bordo":0,"riemp":1} Titolo
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-titolo {"bordo":0,"riemp":1} Titolo della scheda
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-testo {"bordo":0,"riemp":1} Testo della scheda
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-titolo {"bordo":0,"riemp":1} Titolo della scheda
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-testo {"bordo":0,"riemp":1} Testo della scheda
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-titolo {"bordo":0,"riemp":1} Titolo della scheda
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-testo {"bordo":0,"riemp":1} Testo della scheda
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-titolo {"bordo":0,"riemp":1} Titolo della sezione
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-testo {"bordo":0,"riemp":1} Testo della sezione
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-titolo {"bordo":0,"riemp":1} Titolo della sezione
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-testo {"bordo":0,"riemp":1} Testo della sezione
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-titolo {"bordo":0,"riemp":1} Titolo della sezione
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-testo {"bordo":0,"riemp":1} Testo della sezione
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.flash-testo {"bordo":0,"riemp":1} Fronte della carta
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.flash-testo {"bordo":0,"riemp":1} Retro della carta
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.flash-testo {"bordo":0,"riemp":1} Fronte della carta
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.flash-testo {"bordo":0,"riemp":1} Retro della carta
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.flash-testo {"bordo":0,"riemp":1} Fronte della carta
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.flash-testo {"bordo":0,"riemp":1} Retro della carta
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-quiz-domanda {"bordo":0,"riemp":1} Domanda
+   COMPONENTE icona button.radio {"ic":1} Risposta 1: è la risposta corretta
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-quiz-risposta {"bordo":0,"riemp":1} Testo della risposta
+   COMPONENTE icona button.radio {"ic":1} Risposta 2: segna come corretta
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-quiz-risposta {"bordo":0,"riemp":1} Testo della risposta
+   COMPONENTE icona button.radio {"ic":1} Risposta 3: segna come corretta
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-quiz-risposta {"bordo":0,"riemp":1} Testo della risposta
+   COMPONENTE campo div.campo-testo.b-quiz-spiegazione {"bordo":1.53,"riemp":1.11} Spiegazione dopo la risposta
+
+--- S9 ANTEPRIMA, preset oceano ---
+  testo controllato: 37, sotto soglia: 1; componenti: 13, sotto soglia: 1
+   TESTO 1:1 (min 4.5) span.b-video-nome "Un giorno in azienda" #ffffff su #ffffff 13.6px/600 [sfondo sfumato: da verificare]
+   COMPONENTE icona button.b-video-gioca {"ic":2.44} Riproduci il video: Un giorno in azienda (esempio)
+
+--- S8 foglio in MODIFICA, preset foresta ---
+  testo controllato: 64, sotto soglia: 1; componenti: 60, sotto soglia: 40
+   TESTO 1.05:1 (min 4.5) span.b-video-nome "Un giorno in azienda" #ffffff su #f7fbf4 13.6px/600 [sfondo sfumato: da verificare]
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.lezione-titolo {"bordo":0,"riemp":1} Titolo della lezione
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-titolo-testo {"bordo":0,"riemp":1} Titolo
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-paragrafo-testo {"bordo":0,"riemp":1} Paragrafo
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-didascalia {"bordo":0,"riemp":1} Didascalia
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-titolo-testo {"bordo":0,"riemp":1} Titolo
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-it-titolo {"bordo":0,"riemp":1} Titolo
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-it-testo {"bordo":0,"riemp":1} Testo
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-didascalia {"bordo":0,"riemp":1} Didascalia
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-avviso-titolo {"bordo":0,"riemp":1} Titolo dell'avviso
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-avviso-testo {"bordo":0,"riemp":1} Testo dell'avviso
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-elenco-testo {"bordo":0,"riemp":1} Testo della voce
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-elenco-testo {"bordo":0,"riemp":1} Testo della voce
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-elenco-testo {"bordo":0,"riemp":1} Testo della voce
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-titolo-testo {"bordo":0,"riemp":1} Titolo
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-titolo {"bordo":0,"riemp":1} Titolo della scheda
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-testo {"bordo":0,"riemp":1} Testo della scheda
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-titolo {"bordo":0,"riemp":1} Titolo della scheda
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-testo {"bordo":0,"riemp":1} Testo della scheda
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-titolo {"bordo":0,"riemp":1} Titolo della scheda
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-testo {"bordo":0,"riemp":1} Testo della scheda
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-titolo {"bordo":0,"riemp":1} Titolo della sezione
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-testo {"bordo":0,"riemp":1} Testo della sezione
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-titolo {"bordo":0,"riemp":1} Titolo della sezione
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-testo {"bordo":0,"riemp":1} Testo della sezione
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-titolo {"bordo":0,"riemp":1} Titolo della sezione
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-testo {"bordo":0,"riemp":1} Testo della sezione
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.flash-testo {"bordo":0,"riemp":1} Fronte della carta
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.flash-testo {"bordo":0,"riemp":1} Retro della carta
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.flash-testo {"bordo":0,"riemp":1} Fronte della carta
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.flash-testo {"bordo":0,"riemp":1} Retro della carta
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.flash-testo {"bordo":0,"riemp":1} Fronte della carta
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.flash-testo {"bordo":0,"riemp":1} Retro della carta
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-quiz-domanda {"bordo":0,"riemp":1} Domanda
+   COMPONENTE icona button.radio {"ic":1.05} Risposta 1: è la risposta corretta
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-quiz-risposta {"bordo":0,"riemp":1} Testo della risposta
+   COMPONENTE icona button.radio {"ic":1.05} Risposta 2: segna come corretta
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-quiz-risposta {"bordo":0,"riemp":1} Testo della risposta
+   COMPONENTE icona button.radio {"ic":1.05} Risposta 3: segna come corretta
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-quiz-risposta {"bordo":0,"riemp":1} Testo della risposta
+   COMPONENTE campo div.campo-testo.b-quiz-spiegazione {"bordo":1.5,"riemp":1.1} Spiegazione dopo la risposta
+
+--- S9 ANTEPRIMA, preset foresta ---
+  testo controllato: 37, sotto soglia: 1; componenti: 13, sotto soglia: 1
+   TESTO 1.05:1 (min 4.5) span.b-video-nome "Un giorno in azienda" #ffffff su #f7fbf4 13.6px/600 [sfondo sfumato: da verificare]
+   COMPONENTE icona button.b-video-gioca {"ic":2.54} Riproduci il video: Un giorno in azienda (esempio)
+
+--- S8 foglio in MODIFICA, preset terracotta ---
+  testo controllato: 64, sotto soglia: 1; componenti: 60, sotto soglia: 40
+   TESTO 1.04:1 (min 4.5) span.b-video-nome "Un giorno in azienda" #ffffff su #fffaf5 13.6px/600 [sfondo sfumato: da verificare]
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.lezione-titolo {"bordo":0,"riemp":1} Titolo della lezione
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-titolo-testo {"bordo":0,"riemp":1} Titolo
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-paragrafo-testo {"bordo":0,"riemp":1} Paragrafo
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-didascalia {"bordo":0,"riemp":1} Didascalia
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-titolo-testo {"bordo":0,"riemp":1} Titolo
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-it-titolo {"bordo":0,"riemp":1} Titolo
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-it-testo {"bordo":0,"riemp":1} Testo
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-didascalia {"bordo":0,"riemp":1} Didascalia
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-avviso-titolo {"bordo":0,"riemp":1} Titolo dell'avviso
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-avviso-testo {"bordo":0,"riemp":1} Testo dell'avviso
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-elenco-testo {"bordo":0,"riemp":1} Testo della voce
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-elenco-testo {"bordo":0,"riemp":1} Testo della voce
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-elenco-testo {"bordo":0,"riemp":1} Testo della voce
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-titolo-testo {"bordo":0,"riemp":1} Titolo
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-titolo {"bordo":0,"riemp":1} Titolo della scheda
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-testo {"bordo":0,"riemp":1} Testo della scheda
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-titolo {"bordo":0,"riemp":1} Titolo della scheda
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-testo {"bordo":0,"riemp":1} Testo della scheda
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-titolo {"bordo":0,"riemp":1} Titolo della scheda
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-testo {"bordo":0,"riemp":1} Testo della scheda
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-titolo {"bordo":0,"riemp":1} Titolo della sezione
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-testo {"bordo":0,"riemp":1} Testo della sezione
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-titolo {"bordo":0,"riemp":1} Titolo della sezione
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-testo {"bordo":0,"riemp":1} Testo della sezione
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-titolo {"bordo":0,"riemp":1} Titolo della sezione
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-testo {"bordo":0,"riemp":1} Testo della sezione
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.flash-testo {"bordo":0,"riemp":1} Fronte della carta
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.flash-testo {"bordo":0,"riemp":1} Retro della carta
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.flash-testo {"bordo":0,"riemp":1} Fronte della carta
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.flash-testo {"bordo":0,"riemp":1} Retro della carta
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.flash-testo {"bordo":0,"riemp":1} Fronte della carta
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.flash-testo {"bordo":0,"riemp":1} Retro della carta
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-quiz-domanda {"bordo":0,"riemp":1} Domanda
+   COMPONENTE icona button.radio {"ic":1.04} Risposta 1: è la risposta corretta
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-quiz-risposta {"bordo":0,"riemp":1} Testo della risposta
+   COMPONENTE icona button.radio {"ic":1.04} Risposta 2: segna come corretta
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-quiz-risposta {"bordo":0,"riemp":1} Testo della risposta
+   COMPONENTE icona button.radio {"ic":1.04} Risposta 3: segna come corretta
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-quiz-risposta {"bordo":0,"riemp":1} Testo della risposta
+   COMPONENTE campo div.campo-testo.b-quiz-spiegazione {"bordo":1.51,"riemp":1.1} Spiegazione dopo la risposta
+
+--- S9 ANTEPRIMA, preset terracotta ---
+  testo controllato: 37, sotto soglia: 1; componenti: 13, sotto soglia: 1
+   TESTO 1.04:1 (min 4.5) span.b-video-nome "Un giorno in azienda" #ffffff su #fffaf5 13.6px/600 [sfondo sfumato: da verificare]
+   COMPONENTE icona button.b-video-gioca {"ic":2.52} Riproduci il video: Un giorno in azienda (esempio)
+
+--- S8 foglio in MODIFICA, preset notte ---
+  testo controllato: 64, sotto soglia: 0; componenti: 60, sotto soglia: 55
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.lezione-titolo {"bordo":0,"riemp":1} Titolo della lezione
+   COMPONENTE icona button.piu {"ic":2.23} Aggiungi un blocco prima del blocco 1
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-titolo-testo {"bordo":0,"riemp":1} Titolo
+   COMPONENTE icona button.piu {"ic":2.23} Aggiungi un blocco prima del blocco 2
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-paragrafo-testo {"bordo":0,"riemp":1} Paragrafo
+   COMPONENTE icona button.piu {"ic":2.23} Aggiungi un blocco prima del blocco 3
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-didascalia {"bordo":0,"riemp":1} Didascalia
+   COMPONENTE icona button.piu {"ic":2.23} Aggiungi un blocco prima del blocco 4
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-titolo-testo {"bordo":0,"riemp":1} Titolo
+   COMPONENTE icona button.piu {"ic":2.23} Aggiungi un blocco prima del blocco 5
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-it-titolo {"bordo":0,"riemp":1} Titolo
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-it-testo {"bordo":0,"riemp":1} Testo
+   COMPONENTE icona button.piu {"ic":2.23} Aggiungi un blocco prima del blocco 6
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-didascalia {"bordo":0,"riemp":1} Didascalia
+   COMPONENTE icona button.piu {"ic":2.23} Aggiungi un blocco prima del blocco 7
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-avviso-titolo {"bordo":0,"riemp":1} Titolo dell'avviso
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-avviso-testo {"bordo":0,"riemp":1} Testo dell'avviso
+   COMPONENTE icona button.piu {"ic":2.23} Aggiungi un blocco prima del blocco 8
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-elenco-testo {"bordo":0,"riemp":1} Testo della voce
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-elenco-testo {"bordo":0,"riemp":1} Testo della voce
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-elenco-testo {"bordo":0,"riemp":1} Testo della voce
+   COMPONENTE icona button.piu {"ic":2.23} Aggiungi un blocco prima del blocco 9
+   COMPONENTE icona button.piu {"ic":2.23} Aggiungi un blocco prima del blocco 10
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-titolo-testo {"bordo":0,"riemp":1} Titolo
+   COMPONENTE icona button.piu {"ic":2.23} Aggiungi un blocco prima del blocco 11
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-titolo {"bordo":0,"riemp":1} Titolo della scheda
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-testo {"bordo":0,"riemp":1} Testo della scheda
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-titolo {"bordo":0,"riemp":1} Titolo della scheda
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-testo {"bordo":0,"riemp":1} Testo della scheda
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-titolo {"bordo":0,"riemp":1} Titolo della scheda
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-testo {"bordo":0,"riemp":1} Testo della scheda
+   COMPONENTE icona button.piu {"ic":2.23} Aggiungi un blocco prima del blocco 12
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-titolo {"bordo":0,"riemp":1} Titolo della sezione
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-testo {"bordo":0,"riemp":1} Testo della sezione
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-titolo {"bordo":0,"riemp":1} Titolo della sezione
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-testo {"bordo":0,"riemp":1} Testo della sezione
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-titolo {"bordo":0,"riemp":1} Titolo della sezione
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.voce-testo {"bordo":0,"riemp":1} Testo della sezione
+   COMPONENTE icona button.piu {"ic":2.23} Aggiungi un blocco prima del blocco 13
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.flash-testo {"bordo":0,"riemp":1} Fronte della carta
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.flash-testo {"bordo":0,"riemp":1} Retro della carta
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.flash-testo {"bordo":0,"riemp":1} Fronte della carta
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.flash-testo {"bordo":0,"riemp":1} Retro della carta
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.flash-testo {"bordo":0,"riemp":1} Fronte della carta
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.flash-testo {"bordo":0,"riemp":1} Retro della carta
+   COMPONENTE icona button.piu {"ic":2.23} Aggiungi un blocco prima del blocco 14
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-quiz-domanda {"bordo":0,"riemp":1} Domanda
+   COMPONENTE icona button.radio {"ic":1.06} Risposta 1: è la risposta corretta
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-quiz-risposta {"bordo":0,"riemp":1} Testo della risposta
+   COMPONENTE icona button.radio {"ic":1.06} Risposta 2: segna come corretta
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-quiz-risposta {"bordo":0,"riemp":1} Testo della risposta
+   COMPONENTE icona button.radio {"ic":1.06} Risposta 3: segna come corretta
+   COMPONENTE campo-nella-pagina (senza bordo a riposo) div.campo-testo.b-quiz-risposta {"bordo":0,"riemp":1} Testo della risposta
+   COMPONENTE campo div.campo-testo.b-quiz-spiegazione {"bordo":1.74,"riemp":1.11} Spiegazione dopo la risposta
+   COMPONENTE icona button.piu {"ic":2.23} Aggiungi un blocco in fondo
+
+--- S9 ANTEPRIMA, preset notte ---
+  testo controllato: 37, sotto soglia: 0; componenti: 13, sotto soglia: 0
+
+--- S10 anteprima Oceano dopo interazioni (quiz giusto, carta girata, fisarmonica aperta) ---
+  testo controllato: 43, sotto soglia: 1; componenti: 14, sotto soglia: 1
+   TESTO 1:1 (min 4.5) span.b-video-nome "Un giorno in azienda" #ffffff su #ffffff 13.6px/600 [sfondo sfumato: da verificare]
+   COMPONENTE icona button.b-video-gioca {"ic":2.44} Riproduci il video: Un giorno in azienda (esempio)
+
+--- S11 indice (corrente, hover escluso) ---
+  testo controllato: 28, sotto soglia: 0; componenti: 16, sotto soglia: 0

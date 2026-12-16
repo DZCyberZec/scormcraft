@@ -47,6 +47,10 @@ pub struct Imported {
     pub kind: ImportKind,
     /// `None` when the version is not known.
     pub scorm_version: Option<ScormVersion>,
+    /// Rise only, not part of the course: for each source block, in order, its lesson and block
+    /// number, Rise id and type, what became of it (`slide`, `converted`, `partial`, `lost`)
+    /// and, for interactions and questions, the slide id and Rise id to course id of each item.
+    pub origin: Vec<serde_json::Value>,
 }
 
 /// Import a SCORM package given as zip bytes.
@@ -74,7 +78,7 @@ pub fn import_with_language(bytes: &[u8], max_expanded: u64, language: Option<&s
         lossless::Embedded::Course(course) => {
             let scorm_version = manifest::read(&pkg).ok().map(|m| m.version);
             let (course, assets) = lossless::take_files(&pkg, *course).map_err(|error| ImportError::Invalid { error, notes: notes.clone() })?;
-            return Ok(Imported { course, assets, notes, kind: ImportKind::Lossless, scorm_version });
+            return Ok(Imported { course, assets, notes, kind: ImportKind::Lossless, scorm_version, origin: Vec::new() });
         }
         lossless::Embedded::Unusable(why) => notes.push(why),
         lossless::Embedded::Absent => {}
@@ -92,12 +96,12 @@ pub fn import_with_language(bytes: &[u8], max_expanded: u64, language: Option<&s
         let manifest = read_manifest().ok();
         let scorm_version = manifest.as_ref().map(|m| m.version);
         // Without a readable manifest the caller's language still labels the course.
-        let lang = manifest.as_ref().map_or_else(|| language.or(default_language).map(str::to_owned), |m| m.language.clone());
-        if let Ok(built) = rise::build(&pkg, &path, &data, manifest, lang.as_deref()) {
+        let lang = language.or(if manifest.is_none() { default_language } else { None });
+        if let Ok(built) = rise::build(&pkg, &path, &data, manifest, lang) {
             match Course::from_value(built.course) {
                 Ok(course) => {
                     notes.extend(built.notes);
-                    return Ok(Imported { course, assets: built.assets, notes, kind: ImportKind::Converted, scorm_version });
+                    return Ok(Imported { course, assets: built.assets, notes, kind: ImportKind::Converted, scorm_version, origin: built.origin });
                 }
                 Err(error) => notes.push(format!("The Rise course data failed validation ({error}); the package's own pages were converted instead.")),
             }
@@ -107,7 +111,7 @@ pub fn import_with_language(bytes: &[u8], max_expanded: u64, language: Option<&s
     let (built, scorm_version) = (build::build(&pkg, &manifest)?, Some(manifest.version));
     notes.extend(built.notes);
     match Course::from_value(built.course) {
-        Ok(course) => Ok(Imported { course, assets: built.assets, notes, kind: ImportKind::Converted, scorm_version }),
+        Ok(course) => Ok(Imported { course, assets: built.assets, notes, kind: ImportKind::Converted, scorm_version, origin: built.origin }),
         Err(error) => {
             notes.push("The converted course failed validation.".into());
             Err(ImportError::Invalid { error, notes })

@@ -225,12 +225,16 @@ pub struct Imported {
     pub files: usize,
 }
 
+/// Where a Rise import says what each source block became, beside the course.
+const ORIGIN_FILE: &str = "origine.json";
+
 /// Convert a SCORMCraft `.json`, PowerPoint, Storyline or SCORM file into a
-/// course folder, its files in `media/`.
-pub fn import(source: &str, folder: &Folder, overwrite: bool) -> Result<Imported, String> {
+/// course folder, its files in `media/`. `language` is the language of a SCORM
+/// package, over what it declares (Rise declares English whatever the course).
+pub fn import(source: &str, folder: &Folder, overwrite: bool, language: Option<&str>) -> Result<Imported, String> {
     check_output(&folder.file, Output::Course, overwrite)?;
     let bytes = read_capped(Path::new(source), MAX_IMPORT_BYTES)?;
-    let (mut course, mut notes, assets, format) = convert(&bytes, source)?;
+    let (mut course, mut notes, assets, format, origin) = convert(&bytes, source, language)?;
 
     let media_dir = folder.dir.join(MEDIA_DIR);
     if !assets.is_empty() {
@@ -250,30 +254,49 @@ pub fn import(source: &str, folder: &Folder, overwrite: bool) -> Result<Imported
     scormcraft_scorm::resolve(&mut course, &map, &BTreeMap::new()).map_err(|e| format!("the imported course doesn't validate:\n{}", describe(&e)))?;
     course.id = Id::new();
     folder.save(&course)?;
+    // A course folder gets `origine.json`; another `.json` file only its own name, never a neighbour's.
+    let origin_file = match folder.file.file_name() {
+        Some(n) if n != COURSE_FILE => folder.file.with_extension(ORIGIN_FILE),
+        _ => folder.dir.join(ORIGIN_FILE),
+    };
+
+    if !origin.is_empty() && (overwrite || std::fs::symlink_metadata(&origin_file).is_err()) {
+        // Written aside and renamed, so a link already there is replaced, not followed.
+        let tmp = folder.dir.join(format!("{ORIGIN_FILE}.tmp-{}", Id::new()));
+        let json = serde_json::to_vec_pretty(&origin).map_err(|e| e.to_string())?;
+        let write = std::fs::File::options().write(true).create_new(true).open(&tmp).and_then(|mut f| {
+            f.write_all(&json).and_then(|()| std::fs::rename(&tmp, &origin_file)).inspect_err(|_| {
+                let _ = std::fs::remove_file(&tmp);
+            })
+        });
+        if let Err(e) = write {
+            notes.push(format!("Couldn't write {ORIGIN_FILE} ({e})"));
+        }
+    }
     Ok(Imported { course, format, notes, files: map.len() })
 }
 
-/// A converted file: the course, notes, its files and the format.
-pub type Converted = (Course, Vec<String>, Vec<scormcraft_scorm::ImportAsset>, &'static str);
+/// A converted file: the course, notes, its files, the format and the source blocks (Rise).
+pub type Converted = (Course, Vec<String>, Vec<scormcraft_scorm::ImportAsset>, &'static str, Vec<serde_json::Value>);
 
 /// A file to import, converted: the course, notes, its files and the format.
 /// Refused if the course would have a learner's browser fetch web
 /// addresses by itself (see `target::web_addresses`): an assistant could
 /// otherwise write a course that carries data out, and import it.
-pub fn convert(bytes: &[u8], source: &str) -> Result<Converted, String> {
+pub fn convert(bytes: &[u8], source: &str, language: Option<&str>) -> Result<Converted, String> {
     let converted = if !bytes.starts_with(b"PK\x03\x04") {
         let text = std::str::from_utf8(bytes).map_err(|_| format!("{source}: neither a zip nor UTF-8 JSON"))?;
         let course = Course::from_json(text).map_err(|e| format!("{source} is not a valid course:\n{}", describe(&e)))?;
-        (course, vec![], vec![], "scormcraft")
+        (course, vec![], vec![], "scormcraft", vec![])
     } else if scormcraft_pptx::is_pptx(bytes) {
         let i = scormcraft_pptx::import(bytes).map_err(|e| format!("{source}: {e}"))?;
-        (i.course, i.notes, i.assets, "pptx")
+        (i.course, i.notes, i.assets, "pptx", vec![])
     } else if scormcraft_story::looks_like_story(bytes) {
         let i = scormcraft_story::import(bytes).map_err(|e| format!("{source}: {e}"))?;
-        (i.course, i.notes, i.assets, "storyline")
+        (i.course, i.notes, i.assets, "storyline", vec![])
     } else {
-        let i = scormcraft_scorm::import(bytes).map_err(|e| format!("{source}: {e}"))?;
-        (i.course, i.notes, i.assets, "scorm")
+        let i = scormcraft_scorm::import_with_language(bytes, u64::MAX, language, None).map_err(|e| format!("{source}: {e}"))?;
+        (i.course, i.notes, i.assets, "scorm", i.origin)
     };
     crate::target::guard(&converted.0, None).map_err(|e| format!("{source} can't be imported by an assistant: {e} Check it and import it yourself in SCORMCraft (File > Import course)."))?;
     Ok(converted)
@@ -432,6 +455,31 @@ mod tests {
     }
 
     #[test]
+    fn an_import_into_a_file_leaves_the_folders_origin_alone() {
+        use std::io::Write as _;
+        let d = scratch("origin");
+        // A one-paragraph Rise course, base64 as Rise writes it.
+        let data = "eyJjb3Vyc2UiOnsidGl0bGUiOiJUIiwibGVzc29ucyI6W3sidHlwZSI6ImJsb2NrcyIsInRpdGxlIjoiTCIsIml0ZW1zIjpbeyJpZCI6ImIxIiwidHlwZSI6InRleHQiLCJmYW1pbHkiOiJ0ZXh0IiwidmFyaWFudCI6InBhcmFncmFwaCIsIml0ZW1zIjpbeyJwYXJhZ3JhcGgiOiI8cD54PC9wPiJ9XX1dfV19fQ==";
+        let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        for (name, body) in [
+            ("scormcontent/runtime-data.js", format!(r#"__jsonp("runtime-data.js","{data}")"#)),
+            ("imsmanifest.xml", "<manifest><organizations><organization><title>T</title></organization></organizations></manifest>".to_owned()),
+        ] {
+            zip.start_file(name, SimpleFileOptions::default()).unwrap();
+            zip.write_all(body.as_bytes()).unwrap();
+        }
+        let source = d.join("rise.zip");
+        std::fs::write(&source, zip.finish().unwrap().into_inner()).unwrap();
+        let source = source.to_str().unwrap();
+        std::fs::write(d.join(ORIGIN_FILE), "altrui").unwrap();
+        import(source, &Folder::at(d.join("one.json").to_str().unwrap()), true, None).unwrap();
+        assert_eq!(std::fs::read_to_string(d.join(ORIGIN_FILE)).unwrap(), "altrui");
+        assert!(d.join("one.origine.json").is_file());
+        import(source, &Folder::at(d.join("folder").to_str().unwrap()), false, None).unwrap();
+        assert!(d.join("folder").join(ORIGIN_FILE).is_file());
+    }
+
+    #[test]
     fn a_folder_or_a_file_names_the_course() {
         let f = Folder::at("/x/my-course");
         assert_eq!(f.file, PathBuf::from("/x/my-course/course.json"));
@@ -511,7 +559,7 @@ mod tests {
         let d = scratch("import");
         let src = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/courses/phishing-awareness-narrated.zip");
         let f = Folder::at(d.join("c").to_str().unwrap());
-        let i = import(src, &f, false).unwrap();
+        let i = import(src, &f, false, None).unwrap();
         assert!(i.files > 0, "the narration comes with it");
         let course = f.load().unwrap();
         let media = f.media(&course).unwrap();
@@ -536,7 +584,7 @@ mod tests {
         c.scenes[0].slides[0].base.blocks.push(serde_json::from_value(v).unwrap());
         let src = d.join("hostile.json");
         std::fs::write(&src, serde_json::to_vec(&c).unwrap()).unwrap();
-        let err = import(src.to_str().unwrap(), &Folder::at(d.join("c").to_str().unwrap()), false).err().unwrap();
+        let err = import(src.to_str().unwrap(), &Folder::at(d.join("c").to_str().unwrap()), false, None).err().unwrap();
         assert!(err.contains("web addresses"), "{err}");
     }
 

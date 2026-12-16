@@ -1,0 +1,110 @@
+/* Corso importato (ui/importato/): stesso foglio del builder, più le pagine di Rise in fila. */
+.imp-salvato { font-size: 13px; color: var(--inchiostro-2); white-space: nowrap; }
+.importato small { display: block; margin-top: var(--s1); font: 400 12.5px/1.4 var(--sans); color: var(--tema-testo-attenuato); }
+.imp-avviso { margin-bottom: var(--s5); padding: var(--s3); border: 1px solid var(--abete); border-radius: var(--r-m); background: var(--abete-tinta); color: var(--inchiostro); font: 500 14px/1.45 var(--sans); }
+.imp-campo { display: contents; }
+.imp-errore { display: block; color: var(--inchiostro); background: var(--terracotta-tinta); border-radius: var(--r-m); padding: var(--s1) var(--s2); font: 600 13px/1.4 var(--sans); }
+.imp-errore:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; padding: 0; }
+.importato [aria-invalid="true"] { outline: 2px solid currentColor; }
+.imp-pagina { margin-top: var(--s5); }
+.imp-taglio { display: flex; align-items: center; gap: var(--s3); margin-bottom: var(--s3); font: 600 12px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--tema-testo-attenuato); }
+.imp-taglio::after { content: ""; flex: 1; height: 1px; background: var(--tema-bordo); }
+.imp-testo { display: grid; gap: var(--s3); margin: var(--s3) 0; }
+.imp-titolo { font-size: var(--tema-font-h3); font-weight: 700; }
+.imp-titolo-pagina { margin: var(--s1) 0 var(--s3); font-size: var(--tema-font-h3); overflow-wrap: anywhere; }
+/* Ogni testo che si può scrivere lo dice: bordo, matita, cursore. */
+.imp-mod { position: relative; min-width: 0; }
+.importato .imp-mod .campo-testo { margin: 0; padding: 4px 30px 4px 8px; border: 1px dashed var(--bordo); border-radius: var(--r-s); cursor: text; }
+.importato .imp-mod .campo-testo:hover { border: 1px solid var(--abete); background: var(--abete-tinta); }
+.importato .imp-mod .campo-testo:focus { border: 1px solid var(--abete); background: var(--foglio); box-shadow: 0 0 0 1px var(--abete); }
+.imp-matita { position: absolute; top: 6px; right: 7px; display: flex; color: var(--abete); pointer-events: none; }
+.imp-mod:focus-within .imp-matita { opacity: .35; }
+.imp-voce-titolo, .imp-titolo-pagina { font-weight: 700; }
+.imp-voce-testa { display: flex; gap: var(--s2); align-items: center; }
+.imp-voce-testa .imp-campo { display: block; flex: 1; min-width: 0; }
+.imp-riga-elenco { display: flex; gap: var(--s2); align-items: flex-start; }
+.imp-riga-elenco .imp-campo { display: block; flex: 1; min-width: 0; }
+.imp-piu-voce { justify-self: start; }
+.imp-perde { padding: var(--s2) var(--s3); border: 1px dashed var(--bordo); border-radius: var(--r-s); white-space: pre-line; overflow-wrap: anywhere; }
+.imp-perde .btn { margin-top: var(--s2); white-space: nowrap; }
+.imp-azioni { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--s2); }
+/* Blocchi: il «+» si vede sempre (più forte al passaggio), la barra compare sul blocco scelto. */
+.importata .tra .piu { opacity: .6; }
+.importata .tra:hover .piu, .importata .tra .piu:focus-visible { opacity: 1; }
+.imp-blocco .barra-blocco { white-space: nowrap; }
+.imp-blocco[data-tipo="quiz"], .imp-blocco[data-tipo="voci"], .imp-blocco[data-tipo="punti"] { padding-top: var(--s3); padding-bottom: var(--s3); }
+.imp-nota { font: 600 12px/1.4 var(--sans); color: var(--tema-testo-attenuato); }
+.imp-vuota { padding: var(--s5); border: 1.5px dashed var(--bordo); border-radius: var(--r-m); text-align: center; }
+.imp-fine { display: flex; justify-content: center; margin-top: var(--s4); }
+.imp-avviso-blocco { padding: var(--s3); border: 2px solid var(--tema-primario); border-radius: var(--r-l); background: var(--tema-superficie); }
+.imp-immagine-testo-blocco { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: var(--s3); }
+.imp-immagine-testo-blocco > *, .imp-media input[type="file"] { min-width: 0; max-width: 100%; }
+.imp-sfondo { padding: var(--s3); border: 1px solid var(--tema-bordo); border-radius: var(--r-m); }
+.imp-separatore { border: 0; height: 4px; margin: var(--s3) 0; background: var(--tema-primario); }
+.imp-togli-risposta, .imp-togli-voce { flex: none; }
+.imp-fisso { margin: var(--s3) 0; padding: var(--s2) var(--s3); border: 1px dashed var(--tema-bordo); border-radius: var(--r-m); white-space: pre-line; overflow-wrap: anywhere; }
+.imp-voce { margin-top: var(--s3); padding: var(--s3) var(--s4); border: 1px solid var(--tema-bordo); border-radius: var(--r-m); }
+.imp-media { margin: var(--s3) 0; }
+.imp-img { display: block; max-width: 100%; max-height: 320px; margin-bottom: var(--s2); }
+.b-img.imp-img { width: auto; height: auto; object-fit: contain; } /* `.b-img` del builder riempie la cornice: qui farebbe uscire i campi sotto */
+.imp-video { display: block; width: 100%; max-height: 360px; background: #000; border-radius: var(--r-m); }
+.imp-sostituisci { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: var(--s2); font: 600 13px/1.3 var(--sans); }
+.imp-corpo { padding: var(--s4) var(--s5) var(--s5); overflow: auto; display: grid; gap: var(--s3); font-size: 14px; }
+.dialogo.imp-largo { width: min(1040px, calc(100vw - 32px)); }
+.imp-tabella { border-collapse: collapse; width: 100%; }
+.imp-tabella th, .imp-tabella td { border: 1px solid var(--linea); padding: var(--s1) var(--s2); text-align: left; vertical-align: top; }
+.imp-tabella tr[data-stato="perso"] td, .imp-tabella tr[data-stato="in parte"] td { background: var(--terracotta-tinta); }
+.importata .barra .btn { white-space: nowrap; flex: none; text-decoration: none; }
+@media (min-width: 1201px) and (max-width: 1720px) { .importata .imp-apri-tema .imp-nome, .importata .imp-apri-pannello .imp-nome { position: static; width: auto; height: auto; margin: 0; clip: auto; } .importata .marchio-nome { display: none; } }
+@media (max-width: 1720px) { .importata .imp-nome { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } .importata .marchio { width: auto; } }
+/* Stretto: la barra va su due righe, senza tagliare Salva ed Esporta. */
+@media (max-width: 900px) {
+  .app.importata { grid-template-rows: minmax(var(--barra-alta), auto) minmax(0, 1fr); }
+  .importata .barra { flex-wrap: wrap; padding-block: var(--s1); }
+  .importata .marchio, .importata .spazio { display: none; }
+  .app.importata .indice { top: 104px; }
+}
+.imp-indice-titolo { margin: var(--s3) 0 0; padding: var(--s3) var(--s3) var(--s1); border-top: 1px solid var(--tema-bordo); font: 600 12px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--tema-testo-attenuato); }
+.imp-presentazione { display: grid; gap: var(--s4); }
+.imp-presentazione .imp-media { margin: 0; }
+.imp-righe { margin: 0 0 var(--s2); padding-left: var(--s4); }
+.imp-sottotitoli:empty { display: none; }
+.imp-presentazione .imp-media[aria-label="Logo"] img { width: auto; max-width: 240px; max-height: 96px; }
+
+/* Proprietà, anteprima, indice. */
+.imp-pannello[hidden], .imp-prova[hidden], .tavolo-scroll[hidden] { display: none; }
+.imp-pannello { grid-column: 3; grid-row: 2; }
+.imp-sezione > summary { min-height: var(--bersaglio); display: flex; align-items: center; cursor: pointer; font: 600 12px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--inchiostro-2); border-bottom: 1px solid var(--linea); }
+.imp-sezione > summary::after { content: "+"; margin-left: auto; font-size: 16px; }
+.imp-sezione[open] > summary::after { content: "−"; }
+.imp-sezione > .campo-pannello { padding-top: var(--s3); padding-bottom: var(--s3); }
+.imp-pannello textarea.campo-input { padding-block: var(--s2); font-family: inherit; resize: vertical; }
+.imp-pannello .imp-sostituisci span { position: absolute; width: 1px; height: 1px; overflow: hidden; }
+.imp-pannello input[type="file"] { max-width: 100%; }
+.imp-comandi { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.imp-voci-elenco { list-style: none; margin: 0; padding: 0; }
+.imp-voci-elenco li { display: flex; align-items: center; gap: 2px; }
+.imp-voci-elenco li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.imp-riga-lezione { display: flex; align-items: center; }
+.imp-riga-lezione[hidden] { display: none; }
+.imp-riga-lezione .lezione-voce { flex: 1; min-width: 0; }
+.imp-azioni-riga { flex: none; }
+.imp-trasforma { width: auto; gap: var(--s1); padding-inline: var(--s2); }
+.imp-trasforma[hidden], .imp-maniglia[hidden] { display: none; }
+.imp-maniglia { cursor: grab; }
+.app.trascina .tra .piu { opacity: 1; }
+.tra.sopra { outline: 2px dashed var(--abete); outline-offset: 2px; }
+.imp-cerca, .imp-nuova-lezione, .imp-scorciatoie { flex: none; width: 100%; }
+.imp-fine { gap: var(--s2); flex-wrap: wrap; }
+.imp-modi { flex: none; }
+.app.in-prova .indice, .app.in-prova .imp-pannello, .app.in-prova .btn-indice, .app.in-prova .barra > .btn-icona, .app.in-prova .imp-apri-pannello, .app.in-prova .imp-apri-tema { display: none; }
+.app.in-prova .tavolo { grid-column: 1 / -1; }
+.imp-prova { display: flex; flex-direction: column; gap: var(--s3); height: 100%; min-height: 0; padding: var(--s3) var(--s4); }
+.imp-prova-barra { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); }
+.imp-casella { display: flex; align-items: center; gap: var(--s2); min-height: var(--bersaglio); font: 600 13px/1.3 var(--sans); cursor: pointer; }
+.imp-casella input { width: 18px; height: 18px; accent-color: var(--abete); }
+.imp-libera-avviso { margin: 0; }
+.imp-stato-anteprima:empty { display: none; }
+.imp-schermo { flex: 1; min-height: 0; display: flex; justify-content: center; }
+.imp-schermo iframe { width: 100%; height: 100%; border: 1px solid var(--bordo); border-radius: var(--r-m); background: #fff; }
+.imp-schermo[data-dispositivo="smartphone"] iframe { width: 402px; max-width: 100%; height: 856px; max-height: 100%; border: 6px solid var(--inchiostro); border-radius: 28px; }

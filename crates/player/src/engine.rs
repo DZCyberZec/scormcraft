@@ -838,6 +838,11 @@ impl Player {
         Ok(next)
     }
 
+    /// Why the learner's Back would be refused now, or `None` when it would go back.
+    pub fn prev_refusal(&self) -> Option<Refusal> {
+        self.learner_prev().err()
+    }
+
     /// Why the learner's Next would be refused now, or `None` when it would go on.
     pub fn next_refusal(&self) -> Option<Refusal> {
         self.learner_next().err()

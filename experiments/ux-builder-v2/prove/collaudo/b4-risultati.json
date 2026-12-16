@@ -1,0 +1,726 @@
+[
+ {
+  "src": "titolo",
+  "dst": "paragrafo",
+  "dichiarato": "Si perde: dimensione del titolo",
+  "avviso": "Cambiando tipo si perde: dimensione del titoloAnnulla",
+  "tokenPersi": [],
+  "campiScomparsi": [
+   "livello"
+  ],
+  "fmtPrima": {
+   "grassetto": 0,
+   "corsivo": 0,
+   "link": 0
+  },
+  "fmtDopo": {
+   "grassetto": 0,
+   "corsivo": 0,
+   "link": 0
+  },
+  "tipoDopo": "paragrafo",
+  "idStesso": true,
+  "annullaEsatto": true,
+  "dopo": "{\"id\":\"b-uc8f6a\",\"tipo\":\"paragrafo\",\"testo\":\"TIT-ALFA\"}"
+ },
+ {
+  "src": "titolo",
+  "dst": "avviso",
+  "dichiarato": "Si perde: dimensione del titolo",
+  "avviso": "Cambiando tipo si perde: dimensione del titoloAnnulla",
+  "tokenPersi": [],
+  "campiScomparsi": [
+   "livello"
+  ],
+  "fmtPrima": {
+   "grassetto": 0,
+   "corsivo": 0,
+   "link": 0
+  },
+  "fmtDopo": {
+   "grassetto": 0,
+   "corsivo": 0,
+   "link": 0
+  },
+  "tipoDopo": "avviso",
+  "idStesso": true,
+  "annullaEsatto": true,
+  "dopo": "{\"id\":\"b-uc8f6a\",\"tipo\":\"avviso\",\"variante\":\"info\",\"titolo\":\"\",\"testo\":\"TIT-ALFA\"}"
+ },
+ {
+  "src": "titolo",
+  "dst": "elenco",
+  "dichiarato": "Si perde: dimensione del titolo, righe vuote (l'elenco ha una voce per riga)",
+  "avviso": "Cambiando tipo si perde: dimensione del titoloAnnulla",
+  "tokenPersi": [],
+  "campiScomparsi": [
+   "testo",
+   "livello"
+  ],
+  "fmtPrima": {
+   "grassetto": 0,
+   "corsivo": 0,
+   "link": 0
+  },
+  "fmtDopo": {
+   "grassetto": 0,
+   "corsivo": 0,
+   "link": 0
+  },
+  "tipoDopo": "elenco",
+  "idStesso": true,
+  "annullaEsatto": true,
+  "dopo": "{\"id\":\"b-uc8f6a\",\"tipo\":\"elenco\",\"stile\":\"puntato\",\"voci\":[{\"id\":\"v-uc8f6e\",\"testo\":\"TIT-ALFA\"}]}"
+ },
+ {
+  "src": "paragrafo",
+  "dst": "titolo",
+  "dichiarato": "Si perde: ritorni a capo (il titolo e su una riga sola), grassetto del testo, corsivo del testo, collegamenti del testo",
+  "avviso": "Cambiando tipo si perde: grassetto del testo, corsivo del testo, collegamenti del testoAnnulla",
+  "tokenPersi": [],
+  "campiScomparsi": [],
+  "fmtPrima": {
+   "grassetto": 1,
+   "corsivo": 1,
+   "link": 1
+  },
+  "fmtDopo": {
+   "grassetto": 0,
+   "corsivo": 0,
+   "link": 0
+  },
+  "tipoDopo": "titolo",
+  "idStesso": true,
+  "annullaEsatto": true,
+  "dopo": "{\"id\":\"b-uc8f6f\",\"tipo\":\"titolo\",\"testo\":\"PAR-BETA e corsivo-GAMMA\",\"livello\":2}"
+ },
+ {
+  "src": "paragrafo",
+  "dst": "avviso",
+  "dichiarato": "Non si perde nulla",
+  "avviso": "Annullato: Cambio del tipo di blocco",
+  "tokenPersi": [],
+  "campiScomparsi": [],
+  "fmtPrima": {
+   "grassetto": 1,
+   "corsivo": 1,
+   "link": 1
+  },
+  "fmtDopo": {
+   "grassetto": 1,
+   "corsivo": 1,
+   "link": 1
+  },
+  "tipoDopo": "avviso",
+  "idStesso": true,
+  "annullaEsatto": true,
+  "dopo": "{\"id\":\"b-uc8f6f\",\"tipo\":\"avviso\",\"variante\":\"info\",\"titolo\":\"\",\"testo\":[{\"t\":\"PAR-\",\"g\":true},{\"t\":\"BETA\",\"link\":\"https://example.org\"},{\"t\":\" e corsivo-GAMMA\",\"c\":true}]}"
+ },
+ {
+  "src": "paragrafo",
+  "dst": "elenco",
+  "dichiarato": "Si perde: righe vuote (l'elenco ha una voce per riga)",
+  "avviso": "Annullato: Cambio del tipo di blocco",
+  "tokenPersi": [],
+  "campiScomparsi": [
+   "testo"
+  ],
+  "fmtPrima": {
+   "grassetto": 1,
+   "corsivo": 1,
+   "link": 1
+  },
+  "fmtDopo": {
+   "grassetto": 1,
+   "corsivo": 1,
+   "link": 1
+  },
+  "tipoDopo": "elenco",
+  "idStesso": true,
+  "annullaEsatto": true,
+  "dopo": "{\"id\":\"b-uc8f6f\",\"tipo\":\"elenco\",\"stile\":\"puntato\",\"voci\":[{\"id\":\"v-uc8f6j\",\"testo\":[{\"t\":\"PAR-\",\"g\":true},{\"t\":\"BETA\",\"link\":\"https://example.org\"},{\"t\":\" e corsivo-GAMMA\",\"c\":true}]}]}"
+ },
+ {
+  "src": "avviso",
+  "dst": "titolo",
+  "dichiarato": "Si perde: tipo di avviso (colore e icona), ritorni a capo (il titolo e su una riga sola), grassetto del testo, corsivo del testo, collegamenti del testo",
+  "avviso": "Cambiando tipo si perde: tipo di avviso (colore e icona), ritorni a capo (il titolo e su una riga sola), grassetto del testoAnnulla",
+  "tokenPersi": [],
+  "campiScomparsi": [
+   "variante",
+   "titolo"
+  ],
+  "fmtPrima": {
+   "grassetto": 1,
+   "corsivo": 0,
+   "link": 0
+  },
+  "fmtDopo": {
+   "grassetto": 0,
+   "corsivo": 0,
+   "link": 0
+  },
+  "tipoDopo": "titolo",
+  "idStesso": true,
+  "annullaEsatto": true,
+  "dopo": "{\"id\":\"b-uc8f6k\",\"tipo\":\"titolo\",\"testo\":\"AVV-TIT AVV-TXT\",\"livello\":2}"
+ },
+ {
+  "src": "avviso",
+  "dst": "paragrafo",
+  "dichiarato": "Si perde: tipo di avviso (colore e icona)",
+  "avviso": "Cambiando tipo si perde: tipo di avviso (colore e icona)Annulla",
+  "tokenPersi": [],
+  "campiScomparsi": [
+   "variante",
+   "titolo"
+  ],
+  "fmtPrima": {
+   "grassetto": 1,
+   "corsivo": 0,
+   "link": 0
+  },
+  "fmtDopo": {
+   "grassetto": 1,
+   "corsivo": 0,
+   "link": 0
+  },
+  "tipoDopo": "paragrafo",
+  "idStesso": true,
+  "annullaEsatto": true,
+  "dopo": "{\"id\":\"b-uc8f6k\",\"tipo\":\"paragrafo\",\"testo\":[{\"t\":\"AVV-TIT\\n\"},{\"t\":\"AVV-\",\"g\":true},{\"t\":\"TXT\"}]}"
+ },
+ {
+  "src": "avviso",
+  "dst": "elenco",
+  "dichiarato": "Si perde: tipo di avviso (colore e icona), righe vuote (l'elenco ha una voce per riga)",
+  "avviso": "Cambiando tipo si perde: tipo di avviso (colore e icona)Annulla",
+  "tokenPersi": [],
+  "campiScomparsi": [
+   "variante",
+   "titolo",
+   "testo"
+  ],
+  "fmtPrima": {
+   "grassetto": 1,
+   "corsivo": 0,
+   "link": 0
+  },
+  "fmtDopo": {
+   "grassetto": 1,
+   "corsivo": 0,
+   "link": 0
+  },
+  "tipoDopo": "elenco",
+  "idStesso": true,
+  "annullaEsatto": true,
+  "dopo": "{\"id\":\"b-uc8f6k\",\"tipo\":\"elenco\",\"stile\":\"puntato\",\"voci\":[{\"id\":\"v-uc8f6o\",\"testo\":\"AVV-TIT\"},{\"id\":\"v-uc8f6p\",\"testo\":[{\"t\":\"AVV-\",\"g\":true},{\"t\":\"TXT\"}]}]}"
+ },
+ {
+  "src": "elenco",
+  "dst": "titolo",
+  "dichiarato": "Si perde: stile numerato dell'elenco, ritorni a capo (il titolo e su una riga sola), grassetto del testo, corsivo del testo, collegamenti del testo",
+  "avviso": "Cambiando tipo si perde: stile numerato dell'elenco, ritorni a capo (il titolo e su una riga sola)Annulla",
+  "tokenPersi": [],
+  "campiScomparsi": [
+   "stile"
+  ],
+  "fmtPrima": {
+   "grassetto": 0,
+   "corsivo": 0,
+   "link": 0
+  },
+  "fmtDopo": {
+   "grassetto": 0,
+   "corsivo": 0,
+   "link": 0
+  },
+  "tipoDopo": "titolo",
+  "idStesso": true,
+  "annullaEsatto": true,
+  "dopo": "{\"id\":\"b-uc8f6q\",\"tipo\":\"titolo\",\"testo\":\"EL-UNO EL-DUE EL-TRE\",\"livello\":2}"
+ },
+ {
+  "src": "elenco",
+  "dst": "paragrafo",
+  "dichiarato": "Si perde: stile numerato dell'elenco",
+  "avviso": "Cambiando tipo si perde: stile numerato dell'elencoAnnulla",
+  "tokenPersi": [],
+  "campiScomparsi": [
+   "stile"
+  ],
+  "fmtPrima": {
+   "grassetto": 0,
+   "corsivo": 0,
+   "link": 0
+  },
+  "fmtDopo": {
+   "grassetto": 0,
+   "corsivo": 0,
+   "link": 0
+  },
+  "tipoDopo": "paragrafo",
+  "idStesso": true,
+  "annullaEsatto": true,
+  "dopo": "{\"id\":\"b-uc8f6q\",\"tipo\":\"paragrafo\",\"testo\":\"EL-UNO\\nEL-DUE\\nEL-TRE\"}"
+ },
+ {
+  "src": "elenco",
+  "dst": "avviso",
+  "dichiarato": "Si perde: stile numerato dell'elenco",
+  "avviso": "Cambiando tipo si perde: stile numerato dell'elencoAnnulla",
+  "tokenPersi": [],
+  "campiScomparsi": [
+   "stile"
+  ],
+  "fmtPrima": {
+   "grassetto": 0,
+   "corsivo": 0,
+   "link": 0
+  },
+  "fmtDopo": {
+   "grassetto": 0,
+   "corsivo": 0,
+   "link": 0
+  },
+  "tipoDopo": "avviso",
+  "idStesso": true,
+  "annullaEsatto": true,
+  "dopo": "{\"id\":\"b-uc8f6q\",\"tipo\":\"avviso\",\"variante\":\"info\",\"titolo\":\"\",\"testo\":\"EL-UNO\\nEL-DUE\\nEL-TRE\"}"
+ },
+ {
+  "src": "elenco",
+  "dst": "schede",
+  "dichiarato": "Si perde: stile numerato dell'elenco, grassetto del testo, corsivo del testo, collegamenti del testo",
+  "avviso": "Cambiando tipo si perde: stile numerato dell'elencoAnnulla",
+  "tokenPersi": [],
+  "campiScomparsi": [
+   "stile"
+  ],
+  "fmtPrima": {
+   "grassetto": 0,
+   "corsivo": 0,
+   "link": 0
+  },
+  "fmtDopo": {
+   "grassetto": 0,
+   "corsivo": 0,
+   "link": 0
+  },
+  "tipoDopo": "schede",
+  "idStesso": true,
+  "annullaEsatto": true,
+  "dopo": "{\"id\":\"b-uc8f6q\",\"tipo\":\"schede\",\"orientamento\":\"automatico\",\"voci\":[{\"id\":\"v-uc8f6r\",\"titolo\":\"EL-UNO\",\"testo\":\"\"},{\"id\":\"v-uc8f6s\",\"titolo\":\"EL-DUE\",\"testo\":\"\"},{\"id\":\"v-uc8f6t\",\"titolo\":\"EL-TRE\",\"testo\":\"\"}]}"
+ },
+ {
+  "src": "elenco",
+  "dst": "fisarmonica",
+  "dichiarato": "Si perde: stile numerato dell'elenco, grassetto del testo, corsivo del testo, collegamenti del testo",
+  "avviso": "Cambiando tipo si perde: stile numerato dell'elencoAnnulla",
+  "tokenPersi": [],
+  "campiScomparsi": [
+   "stile"
+  ],
+  "fmtPrima": {
+   "grassetto": 0,
+   "corsivo": 0,
+   "link": 0
+  },
+  "fmtDopo": {
+   "grassetto": 0,
+   "corsivo": 0,
+   "link": 0
+  },
+  "tipoDopo": "fisarmonica",
+  "idStesso": true,
+  "annullaEsatto": true,
+  "dopo": "{\"id\":\"b-uc8f6q\",\"tipo\":\"fisarmonica\",\"apriPrima\":false,\"numera\":false,\"apertureMultiple\":false,\"voci\":[{\"id\":\"v-uc8f6r\",\"titolo\":\"EL-UNO\",\"testo\":\"\"},{\"id\":\"v-uc8f6s\",\"titolo\":\"EL-DUE\",\"testo\":\"\"},{\"id\":\"v-uc8f6t\",\"titolo\":\"EL-TRE\",\"testo\":\"\"}]}"
+ },
+ {
+  "src": "elenco",
+  "dst": "flashcard",
+  "dichiarato": "Si perde: stile numerato dell'elenco",
+  "avviso": "Cambiando tipo si perde: stile numerato dell'elencoAnnulla",
+  "tokenPersi": [],
+  "campiScomparsi": [
+   "stile"
+  ],
+  "fmtPrima": {
+   "grassetto": 0,
+   "corsivo": 0,
+   "link": 0
+  },
+  "fmtDopo": {
+   "grassetto": 0,
+   "corsivo": 0,
+   "link": 0
+  },
+  "tipoDopo": "flashcard",
+  "idStesso": true,
+  "annullaEsatto": true,
+  "dopo": "{\"id\":\"b-uc8f6q\",\"tipo\":\"flashcard\",\"mescola\":false,\"voci\":[{\"id\":\"v-uc8f6r\",\"fronte\":\"EL-UNO\",\"retro\":\"\"},{\"id\":\"v-uc8f6s\",\"fronte\":\"EL-DUE\",\"retro\":\"\"},{\"id\":\"v-uc8f6t\",\"fronte\":\"EL-TRE\",\"retro\":\"\"}]}"
+ },
+ {
+  "src": "schede",
+  "dst": "elenco",
+  "dichiarato": "Si perde: righe vuote (l'elenco ha una voce per riga), distinzione tra titolo e testo di ogni voce (diventa \"titolo: testo\"), impostazione \"Orientamento\"",
+  "avviso": "Cambiando tipo si perde: distinzione tra titolo e testo di ogni voce (diventa \"titolo: testo\")Annulla",
+  "tokenPersi": [],
+  "campiScomparsi": [
+   "orientamento"
+  ],
+  "fmtPrima": {
+   "grassetto": 0,
+   "corsivo": 0,
+   "link": 0
+  },
+  "fmtDopo": {
+   "grassetto": 2,
+   "corsivo": 0,
+   "link": 0
+  },
+  "tipoDopo": "elenco",
+  "idStesso": true,
+  "annullaEsatto": true,
+  "dopo": "{\"id\":\"b-uc8f79\",\"tipo\":\"elenco\",\"stile\":\"puntato\",\"voci\":[{\"id\":\"v-uc8f7a\",\"testo\":[{\"t\":\"SCH-T1\",\"g\":true},{\"t\":\": SCH-D1\"}]},{\"id\":\"v-uc8f7b\",\"testo\":[{\"t\":\"SCH-T2\",\"g\":true},{\"t\":\": SCH-D2\"}]}]}"
+ },
+ {
+  "src": "schede",
+  "dst": "fisarmonica",
+  "dichiarato": "Si perde: impostazione \"Orientamento\"",
+  "avviso": "Annullato: Cambio del tipo di blocco",
+  "tokenPersi": [],
+  "campiScomparsi": [
+   "orientamento"
+  ],
+  "fmtPrima": {
+   "grassetto": 0,
+   "corsivo": 0,
+   "link": 0
+  },
+  "fmtDopo": {
+   "grassetto": 0,
+   "corsivo": 0,
+   "link": 0
+  },
+  "tipoDopo": "fisarmonica",
+  "idStesso": true,
+  "annullaEsatto": true,
+  "dopo": "{\"id\":\"b-uc8f79\",\"tipo\":\"fisarmonica\",\"apriPrima\":false,\"numera\":false,\"apertureMultiple\":false,\"voci\":[{\"id\":\"v-uc8f7a\",\"titolo\":\"SCH-T1\",\"testo\":\"SCH-D1\"},{\"id\":\"v-uc8f7b\",\"titolo\":\"SCH-T2\",\"testo\":\"SCH-D2\"}]}"
+ },
+ {
+  "src": "schede",
+  "dst": "flashcard",
+  "dichiarato": "Si perde: impostazione \"Orientamento\"",
+  "avviso": "Annullato: Cambio del tipo di blocco",
+  "tokenPersi": [],
+  "campiScomparsi": [
+   "orientamento"
+  ],
+  "fmtPrima": {
+   "grassetto": 0,
+   "corsivo": 0,
+   "link": 0
+  },
+  "fmtDopo": {
+   "grassetto": 0,
+   "corsivo": 0,
+   "link": 0
+  },
+  "tipoDopo": "flashcard",
+  "idStesso": true,
+  "annullaEsatto": true,
+  "dopo": "{\"id\":\"b-uc8f79\",\"tipo\":\"flashcard\",\"mescola\":false,\"voci\":[{\"id\":\"v-uc8f7a\",\"fronte\":\"SCH-T1\",\"retro\":\"SCH-D1\"},{\"id\":\"v-uc8f7b\",\"fronte\":\"SCH-T2\",\"retro\":\"SCH-D2\"}]}"
+ },
+ {
+  "src": "fisarmonica",
+  "dst": "elenco",
+  "dichiarato": "Si perde: righe vuote (l'elenco ha una voce per riga), distinzione tra titolo e testo di ogni voce (diventa \"titolo: testo\"), impostazione \"Apri la prima voce\", impostazione \"Numera le voci\", impostazione \"Consenti piu voci aperte\"",
+  "avviso": "Cambiando tipo si perde: distinzione tra titolo e testo di ogni voce (diventa \"titolo: testo\"), impostazione \"Apri la prima voce\", impostazione \"Numera le voci\"Annulla",
+  "tokenPersi": [],
+  "campiScomparsi": [
+   "apriPrima",
+   "numera",
+   "apertureMultiple"
+  ],
+  "fmtPrima": {
+   "grassetto": 0,
+   "corsivo": 0,
+   "link": 0
+  },
+  "fmtDopo": {
+   "grassetto": 2,
+   "corsivo": 0,
+   "link": 0
+  },
+  "tipoDopo": "elenco",
+  "idStesso": true,
+  "annullaEsatto": true,
+  "dopo": "{\"id\":\"b-uc8f7m\",\"tipo\":\"elenco\",\"stile\":\"puntato\",\"voci\":[{\"id\":\"v-uc8f7n\",\"testo\":[{\"t\":\"FIS-T1\",\"g\":true},{\"t\":\": FIS-D1\"}]},{\"id\":\"v-uc8f7o\",\"testo\":[{\"t\":\"FIS-T2\",\"g\":true},{\"t\":\": FIS-D2\"}]}]}"
+ },
+ {
+  "src": "fisarmonica",
+  "dst": "schede",
+  "dichiarato": "Si perde: impostazione \"Apri la prima voce\", impostazione \"Numera le voci\", impostazione \"Consenti piu voci aperte\"",
+  "avviso": "Cambiando tipo si perde: impostazione \"Apri la prima voce\", impostazione \"Numera le voci\"Annulla",
+  "tokenPersi": [],
+  "campiScomparsi": [
+   "apriPrima",
+   "numera",
+   "apertureMultiple"
+  ],
+  "fmtPrima": {
+   "grassetto": 0,
+   "corsivo": 0,
+   "link": 0
+  },
+  "fmtDopo": {
+   "grassetto": 0,
+   "corsivo": 0,
+   "link": 0
+  },
+  "tipoDopo": "schede",
+  "idStesso": true,
+  "annullaEsatto": true,
+  "dopo": "{\"id\":\"b-uc8f7m\",\"tipo\":\"schede\",\"orientamento\":\"automatico\",\"voci\":[{\"id\":\"v-uc8f7n\",\"titolo\":\"FIS-T1\",\"testo\":\"FIS-D1\"},{\"id\":\"v-uc8f7o\",\"titolo\":\"FIS-T2\",\"testo\":\"FIS-D2\"}]}"
+ },
+ {
+  "src": "fisarmonica",
+  "dst": "flashcard",
+  "dichiarato": "Si perde: impostazione \"Apri la prima voce\", impostazione \"Numera le voci\", impostazione \"Consenti piu voci aperte\"",
+  "avviso": "Cambiando tipo si perde: impostazione \"Apri la prima voce\", impostazione \"Numera le voci\"Annulla",
+  "tokenPersi": [],
+  "campiScomparsi": [
+   "apriPrima",
+   "numera",
+   "apertureMultiple"
+  ],
+  "fmtPrima": {
+   "grassetto": 0,
+   "corsivo": 0,
+   "link": 0
+  },
+  "fmtDopo": {
+   "grassetto": 0,
+   "corsivo": 0,
+   "link": 0
+  },
+  "tipoDopo": "flashcard",
+  "idStesso": true,
+  "annullaEsatto": true,
+  "dopo": "{\"id\":\"b-uc8f7m\",\"tipo\":\"flashcard\",\"mescola\":false,\"voci\":[{\"id\":\"v-uc8f7n\",\"fronte\":\"FIS-T1\",\"retro\":\"FIS-D1\"},{\"id\":\"v-uc8f7o\",\"fronte\":\"FIS-T2\",\"retro\":\"FIS-D2\"}]}"
+ },
+ {
+  "src": "flashcard",
+  "dst": "elenco",
+  "dichiarato": "Si perde: righe vuote (l'elenco ha una voce per riga), distinzione tra titolo e testo di ogni voce (diventa \"titolo: testo\"), impostazione \"Mescola le carte\"",
+  "avviso": "Cambiando tipo si perde: distinzione tra titolo e testo di ogni voce (diventa \"titolo: testo\"), impostazione \"Mescola le carte\"Annulla",
+  "tokenPersi": [],
+  "campiScomparsi": [
+   "mescola"
+  ],
+  "fmtPrima": {
+   "grassetto": 0,
+   "corsivo": 0,
+   "link": 0
+  },
+  "fmtDopo": {
+   "grassetto": 2,
+   "corsivo": 0,
+   "link": 0
+  },
+  "tipoDopo": "elenco",
+  "idStesso": true,
+  "annullaEsatto": true,
+  "dopo": "{\"id\":\"b-uc8f7z\",\"tipo\":\"elenco\",\"stile\":\"puntato\",\"voci\":[{\"id\":\"v-uc8f80\",\"testo\":[{\"t\":\"FLA-F1\",\"g\":true},{\"t\":\": FLA-R1\"}]},{\"id\":\"v-uc8f81\",\"testo\":[{\"t\":\"FLA-F2\",\"g\":true},{\"t\":\": FLA-R2\"}]}]}"
+ },
+ {
+  "src": "flashcard",
+  "dst": "schede",
+  "dichiarato": "Si perde: impostazione \"Mescola le carte\", grassetto del testo, corsivo del testo, collegamenti del testo",
+  "avviso": "Cambiando tipo si perde: impostazione \"Mescola le carte\"Annulla",
+  "tokenPersi": [],
+  "campiScomparsi": [
+   "mescola"
+  ],
+  "fmtPrima": {
+   "grassetto": 0,
+   "corsivo": 0,
+   "link": 0
+  },
+  "fmtDopo": {
+   "grassetto": 0,
+   "corsivo": 0,
+   "link": 0
+  },
+  "tipoDopo": "schede",
+  "idStesso": true,
+  "annullaEsatto": true,
+  "dopo": "{\"id\":\"b-uc8f7z\",\"tipo\":\"schede\",\"orientamento\":\"automatico\",\"voci\":[{\"id\":\"v-uc8f80\",\"titolo\":\"FLA-F1\",\"testo\":\"FLA-R1\"},{\"id\":\"v-uc8f81\",\"titolo\":\"FLA-F2\",\"testo\":\"FLA-R2\"}]}"
+ },
+ {
+  "src": "flashcard",
+  "dst": "fisarmonica",
+  "dichiarato": "Si perde: impostazione \"Mescola le carte\", grassetto del testo, corsivo del testo, collegamenti del testo",
+  "avviso": "Cambiando tipo si perde: impostazione \"Mescola le carte\"Annulla",
+  "tokenPersi": [],
+  "campiScomparsi": [
+   "mescola"
+  ],
+  "fmtPrima": {
+   "grassetto": 0,
+   "corsivo": 0,
+   "link": 0
+  },
+  "fmtDopo": {
+   "grassetto": 0,
+   "corsivo": 0,
+   "link": 0
+  },
+  "tipoDopo": "fisarmonica",
+  "idStesso": true,
+  "annullaEsatto": true,
+  "dopo": "{\"id\":\"b-uc8f7z\",\"tipo\":\"fisarmonica\",\"apriPrima\":false,\"numera\":false,\"apertureMultiple\":false,\"voci\":[{\"id\":\"v-uc8f80\",\"titolo\":\"FLA-F1\",\"testo\":\"FLA-R1\"},{\"id\":\"v-uc8f81\",\"titolo\":\"FLA-F2\",\"testo\":\"FLA-R2\"}]}"
+ },
+ {
+  "src": "immagine",
+  "dst": "immagine-testo",
+  "dichiarato": "Si perde: impostazione \"Proporzioni\"",
+  "avviso": "Cambiando tipo si perde: impostazione \"Proporzioni\"Annulla",
+  "tokenPersi": [],
+  "campiScomparsi": [
+   "didascalia",
+   "proporzione"
+  ],
+  "fmtPrima": {
+   "grassetto": 0,
+   "corsivo": 0,
+   "link": 0
+  },
+  "fmtDopo": {
+   "grassetto": 0,
+   "corsivo": 0,
+   "link": 0
+  },
+  "tipoDopo": "immagine-testo",
+  "idStesso": true,
+  "annullaEsatto": true,
+  "dopo": "{\"id\":\"b-uc8f8b\",\"tipo\":\"immagine-testo\",\"src\":\"data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20800%20450%22%20width%3D%22800%22%20height%3D%22450%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%232563eb%22%2F%3E%3Cstop%20offset%3D%2"
+ },
+ {
+  "src": "immagine-testo",
+  "dst": "paragrafo",
+  "dichiarato": "Si perde: immagine e testo alternativo",
+  "avviso": "Cambiando tipo si perde: immagine e testo alternativoAnnulla",
+  "tokenPersi": [
+   "IT-ALT"
+  ],
+  "campiScomparsi": [
+   "alt",
+   "titolo",
+   "posizione"
+  ],
+  "fmtPrima": {
+   "grassetto": 1,
+   "corsivo": 0,
+   "link": 0
+  },
+  "fmtDopo": {
+   "grassetto": 1,
+   "corsivo": 0,
+   "link": 0
+  },
+  "tipoDopo": "paragrafo",
+  "idStesso": true,
+  "annullaEsatto": true,
+  "dopo": "{\"id\":\"b-uc8f8d\",\"tipo\":\"paragrafo\",\"testo\":[{\"t\":\"IT-TIT\\n\"},{\"t\":\"IT-\",\"g\":true},{\"t\":\"TXT\"}]}"
+ },
+ {
+  "src": "immagine-testo",
+  "dst": "immagine",
+  "dichiarato": "Si perde: posizione dell'immagine, grassetto del testo, corsivo del testo, collegamenti del testo",
+  "avviso": "Cambiando tipo si perde: posizione dell'immagine, grassetto del testoAnnulla",
+  "tokenPersi": [],
+  "campiScomparsi": [
+   "titolo",
+   "testo",
+   "posizione"
+  ],
+  "fmtPrima": {
+   "grassetto": 1,
+   "corsivo": 0,
+   "link": 0
+  },
+  "fmtDopo": {
+   "grassetto": 0,
+   "corsivo": 0,
+   "link": 0
+  },
+  "tipoDopo": "immagine",
+  "idStesso": true,
+  "annullaEsatto": true,
+  "dopo": "{\"id\":\"b-uc8f8d\",\"tipo\":\"immagine\",\"src\":\"data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20800%20450%22%20width%3D%22800%22%20height%3D%22450%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23059669%22%2F%3E%3Cstop%20offset%3D%221%22%"
+ },
+ {
+  "src": "quiz",
+  "dst": "paragrafo",
+  "dichiarato": "Si perde: risposta corretta, spiegazione del quiz, impostazione \"Mescola le risposte\", impostazione \"Messaggio se la risposta e giusta\", impostazione \"Messaggio se la risposta e sbagliata\", impostazione \"Punti\"",
+  "avviso": "Cambiando tipo si perde: risposta corretta, spiegazione del quiz, impostazione \"Mescola le risposte\", impostazione \"Punti\"Annulla",
+  "tokenPersi": [
+   "Q-SPI"
+  ],
+  "campiScomparsi": [
+   "domanda",
+   "spiegazione",
+   "mescola",
+   "messaggioGiusto",
+   "messaggioSbagliato",
+   "punti"
+  ],
+  "fmtPrima": {
+   "grassetto": 0,
+   "corsivo": 0,
+   "link": 0
+  },
+  "fmtDopo": {
+   "grassetto": 0,
+   "corsivo": 0,
+   "link": 0
+  },
+  "tipoDopo": "paragrafo",
+  "idStesso": true,
+  "annullaEsatto": true,
+  "dopo": "{\"id\":\"b-uc8f8g\",\"tipo\":\"paragrafo\",\"testo\":\"Q-DOM\\nQ-R1\\nQ-R2\\nQ-R3\"}"
+ },
+ {
+  "src": "quiz",
+  "dst": "elenco",
+  "dichiarato": "Si perde: righe vuote (l'elenco ha una voce per riga), risposta corretta, spiegazione del quiz, impostazione \"Mescola le risposte\", impostazione \"Messaggio se la risposta e giusta\", impostazione \"Messaggio se la risposta e sbagliata\", impostazione \"Punti\"",
+  "avviso": "Cambiando tipo si perde: risposta corretta, spiegazione del quiz, impostazione \"Mescola le risposte\", impostazione \"Punti\"Annulla",
+  "tokenPersi": [
+   "Q-SPI"
+  ],
+  "campiScomparsi": [
+   "domanda",
+   "spiegazione",
+   "mescola",
+   "messaggioGiusto",
+   "messaggioSbagliato",
+   "punti"
+  ],
+  "fmtPrima": {
+   "grassetto": 0,
+   "corsivo": 0,
+   "link": 0
+  },
+  "fmtDopo": {
+   "grassetto": 0,
+   "corsivo": 0,
+   "link": 0
+  },
+  "tipoDopo": "elenco",
+  "idStesso": true,
+  "annullaEsatto": true,
+  "dopo": "{\"id\":\"b-uc8f8g\",\"tipo\":\"elenco\",\"stile\":\"puntato\",\"voci\":[{\"id\":\"v-uc8f8m\",\"testo\":\"Q-DOM\"},{\"id\":\"v-uc8f8h\",\"testo\":\"Q-R1\"},{\"id\":\"v-uc8f8i\",\"testo\":\"Q-R2\"},{\"id\":\"v-uc8f8j\",\"testo\":\"Q-R3\"}]}"
+ }
+]

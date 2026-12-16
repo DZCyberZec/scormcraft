@@ -1,0 +1,18 @@
+import { avvia, URL_V2, attesa, st, blocchi, tipi, inserisci, clicCampo, verifica, riepilogo } from './cdp.mjs';
+const b = await avvia({ url: URL_V2 });
+const corso = () => b.js(`JSON.stringify(__builder.bu.leggi().contenuti.capitoli.map(c=>({t:c.titolo,l:c.lezioni.map(l=>l.titolo+':'+l.blocchi.length)})))+' '+__builder.bu.leggi().contenuti.titolo`);
+const foc = () => b.js(`document.activeElement.tagName+'.'+document.activeElement.className+' '+(document.activeElement.value??document.activeElement.textContent).slice(0,30)`);
+await b.clicSel('button[aria-label="Azioni: Nuovo corso"]'); await b.clicTesto('[role=menuitem]', 'Rinomina il corso'); await attesa(200);
+console.log('foc', await foc());
+await b.scrivi('Corso Sicurezza'); await b.tasto('Enter'); await attesa(200);
+console.log('1', await corso());
+await b.clicSel('.indice-piede button'); await attesa(300);
+console.log('foc cap', await foc());
+await b.scrivi('Sicurezza sul lavoro'); await b.tasto('Enter'); await attesa(200);
+console.log('2', await corso(), await foc());
+await b.shot('e3-capitolo.png');
+console.log(await b.js(`JSON.stringify([...document.querySelectorAll('.riga')].map(x=>x.className+'|'+x.textContent.trim()))`));
+await b.clicSel('.riga .nav-voce.aggiungi', 1); await attesa(300);
+console.log('3', await corso(), await foc());
+await b.shot('e3-lezione.png');
+b.chiudi();

@@ -1,0 +1,46 @@
+import { nuova, attesa, verifica, riepilogo, URL_V2, stato, att } from './r-fix-util.mjs';
+const b = await nuova({ w: 1440, h: 900 });
+await b.vai(URL_V2 + '?senzasalvataggio&pannello', 1000);
+const bu = (e) => b.js(`JSON.stringify(__builder.bu.${e})`).then((x) => (x ? JSON.parse(x) : x));
+// --- D1 collaudo: primo clic su "Aggiungi una scheda" su blocco NON selezionato
+await bu("inserisciBlocco('schede')"); await bu("inserisciBlocco('paragrafo')"); await attesa(200);
+await bu("deseleziona()"); await attesa(100);
+await b.js(`document.querySelector('.tavolo-scroll').scrollTop=0`);
+const n0 = (await stato(b))[0].voci.length;
+await b.clicSel('.voci-wrap .aggiungi-voce'); await attesa(300);
+const n1 = (await stato(b))[0].voci.length;
+verifica('primo clic su "Aggiungi una scheda" (blocco non selezionato) aggiunge la voce', n1 === n0 + 1, `${n0} -> ${n1}`);
+await b.foto('4-schede');
+// --- video: pannello url, anteprima host + link
+await bu("inserisciBlocco('video')"); await attesa(300);
+const id = (await stato(b)).find((x) => x.tipo === 'video').id;
+await b.js(`document.querySelector('.blocco[data-blocco-id="${id}"]').focus()`); await attesa(200);
+await b.js(`(()=>{const i=document.querySelector('#pp-url');i.focus();})()`);
+await b.digita('javascript:alert(1)'); await attesa(200);
+verifica('video url: javascript: non arriva al nucleo', (await stato(b)).find((x) => x.id === id).url === 'javascript:alert(1)' ? false : true);
+verifica('video url: avviso vicino al campo', (await b.js(`!document.querySelector('#pp-url-errore').hidden`)), await b.js(`document.querySelector('#pp-url-errore').textContent`));
+await b.foto('4-url-errore');
+await b.js(`document.querySelector('#pp-url').select()`); await b.tasto('Backspace', 0, false);
+await b.digita('https://www.youtube.com/watch?v=abc'); await attesa(300);
+verifica('video url valido salvato', (await stato(b)).find((x) => x.id === id).url === 'https://www.youtube.com/watch?v=abc');
+const sito = await b.js(`document.querySelector('.blocco[data-blocco-id="${id}"] .b-video-sito')?.textContent`);
+const apri = await b.js(`(()=>{const a=document.querySelector('.blocco[data-blocco-id="${id}"] .b-video-apri a');return a&&[a.href,a.rel,a.target].join(' ')})()`);
+verifica('foglio: il segnaposto mostra l\'host', sito === 'www.youtube.com', sito);
+verifica('foglio: link "Apri il video" noopener', /youtube.*noopener noreferrer _blank/.test(apri), apri);
+await b.js(`__builder.bu.impostaUi('modalita','anteprima')`); await attesa(300);
+const sito2 = await b.js(`document.querySelector('.p-blocco .b-video-sito')?.textContent`);
+const apri2 = await b.js(`(()=>{const a=document.querySelector('.anteprima-pagina .b-video-apri a');return a&&[a.textContent.slice(0,14),a.href,a.rel,a.target].join(' ')})()`);
+verifica('anteprima: host e link sicuro', sito2 === 'www.youtube.com' && /noopener/.test(apri2), apri2);
+await b.foto('4-video-anteprima');
+await b.js(`__builder.bu.impostaUi('modalita','modifica')`); await attesa(200);
+// --- data: nel campo (immagine src)
+await bu("inserisciBlocco('immagine')"); await attesa(300);
+const idi = (await stato(b)).find((x) => x.tipo === 'immagine').id;
+await b.js(`document.querySelector('.blocco[data-blocco-id="${idi}"]').focus()`); await attesa(200);
+await b.js(`document.querySelector('#pp-src').focus()`);
+await b.digita('data:image/png'); await attesa(300);
+verifica('campo src: "data:image/png" digitato resta nel campo', (await b.js(`document.querySelector('#pp-src').value`)) === 'data:image/png', await b.js(`document.querySelector('#pp-src').value`));
+await b.digita(';base64,AAAA'); await attesa(300);
+verifica('data-URI immagine accettato dal nucleo', (await stato(b)).find((x) => x.id === idi).src === 'data:image/png;base64,AAAA');
+console.log(riepilogo());
+b.chiudi();

@@ -11,7 +11,7 @@ use scormcraft_core::schema::{
 };
 use scormcraft_core::{Id, LocaleKey};
 use scormcraft_player::{Answer, Effect, Input, Player as Engine, Refusal};
-use scormcraft_render::components::{BlockEvent, Captions, Env, Glossary, MorphFrom, ReducedMotion, Reflow, Stage, View};
+use scormcraft_render::components::{BlockEvent, Captions, Env, Glossary, MorphFrom, PlacedIntro, ReducedMotion, Reflow, Stage, View};
 use scormcraft_core::schema::GlossaryEntry;
 use scormcraft_render::terms::TermIndex;
 use scormcraft_render::css::{Assets, BaseUrl};
@@ -724,7 +724,22 @@ pub fn Player(
     let look = look(&course, &layout);
     let shell = use_shell(layout);
 
-    let emit = Callback::new(move |e: BlockEvent| ctl.send(block_input(e)));
+    let emit = Callback::new(move |e: BlockEvent| {
+        let header = match &e {
+            BlockEvent::Click(id) => scormcraft_render::components::accordion_header(ctl.engine.peek().current_slide(), id),
+            _ => None,
+        };
+        ctl.send(block_input(e));
+        // The header pressed is drawn anew with its layer (or without it):
+        // focus stays on it instead of falling to the page.
+        if let Some(label) = header {
+            let selector = format!("button[data-accordion=\"{}\"]", label.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\a "));
+            spawn(async move {
+                scormcraft_platform::sleep(0).await;
+                focus::focus_selector(&selector);
+            });
+        }
+    });
     let course_signal = use_signal(|| course.clone());
     use_context_provider(|| Env {
         course: course_signal,
@@ -1149,6 +1164,7 @@ fn Viewport(stage: StageSize, slide_id: Id, transition: Option<SlideTransition>,
     // A question asked on the slide at its authored size has radio buttons a phone
     // shrinks to a few pixels: held upright, the question panel asks it instead.
     let placed = slide.is_some_and(|s| matches!(&s.kind, scormcraft_core::schema::SlideKind::Quiz { question } if question.base.placement.is_some()));
+    let asked = slide.filter(|_| placed && phone).cloned();
     // Questions placed on the slide are asked there, not in the panel.
     let panel = has_quiz && engine.slide_questions().iter().any(|q| q.base.placement.is_none());
     drop(engine);
@@ -1196,6 +1212,9 @@ fn Viewport(stage: StageSize, slide_id: Id, transition: Option<SlideTransition>,
                 for key in [format!("{slide_id}-{}-{}", min_height.round(), (scale * 1000.0).round())].into_iter().filter(|_| !placed) {
                     PhonePage { key: "{key}", slide_id: slide_id.clone(), enter: change.enter(), duration_ms: change.duration_ms(), scale, min_height }
                 }
+                if let Some(slide) = asked {
+                    PlacedIntro { key: "{slide_id}", slide }
+                }
                 if has_quiz {
                     QuizPanel { key: "{slide_id}", all: true }
                 }
@@ -1220,7 +1239,7 @@ fn Viewport(stage: StageSize, slide_id: Id, transition: Option<SlideTransition>,
                 class: "scormcraft-scaler",
                 style: "width:{stage.width as f64 * scale()}px;height:{stage.height as f64 * scale()}px;",
                 div {
-                    style: "position:relative;transform:scale({scale()});transform-origin:0 0;width:{stage.width}px;height:{stage.height}px;overflow:hidden;",
+                    style: "position:relative;transform:scale({scale()});transform-origin:0 0;width:{stage.width}px;height:{stage.height}px;overflow:hidden;--scormcraft-scale:{scale()};",
                     // In lists so a new key mounts a new slide, which plays its
                     // transition: a lone keyed child would keep the old one.
                     for l in leaving.clone() {

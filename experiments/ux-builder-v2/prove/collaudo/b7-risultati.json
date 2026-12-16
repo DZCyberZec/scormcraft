@@ -1,0 +1,276 @@
+[
+ {
+  "passata": "modifica",
+  "opzione": "colori.primario",
+  "tema": "cambiato",
+  "foglio": 46,
+  "campione": 29,
+  "esempio": "2:SPAN.kicker|color ; 2:SPAN.kicker|borderTopColor || 1:SPAN.kicker|color ; 1:SPAN.kicker|borderTopColor"
+ },
+ {
+  "passata": "modifica",
+  "opzione": "colori.sfondo",
+  "tema": "cambiato",
+  "foglio": 119,
+  "campione": 14,
+  "esempio": "0:ARTICLE.foglio|backgroundColor ; 35:DIV.b-img-cornice|backgroundColor || 0:DIV.foglio|backgroundColor ; 6:DIV.b-img-cornice|backgroundColor"
+ },
+ {
+  "passata": "modifica",
+  "opzione": "colori.testo",
+  "tema": "cambiato",
+  "foglio": 481,
+  "campione": 73,
+  "esempio": "0:ARTICLE.foglio|color ; 1:HEADER.lezione-testa|color || 0:DIV.foglio|color ; 2:DIV.lezione-titolo-fisso|color"
+ },
+ {
+  "passata": "modifica",
+  "opzione": "colori.accento",
+  "tema": "cambiato",
+  "foglio": 9,
+  "campione": 8,
+  "esempio": "56:DIV.b-avviso|backgroundColor ; 56:DIV.b-avviso|borderTopColor || 9:DIV.b-avviso|backgroundColor ; 9:DIV.b-avviso|borderTopColor"
+ },
+ {
+  "passata": "modifica",
+  "opzione": "tipografia.famiglia",
+  "scelto": "Classico",
+  "tema": "cambiato",
+  "foglio": 497,
+  "campione": 47,
+  "esempio": "0:ARTICLE.foglio|fontFamily ; 1:HEADER.lezione-testa|fontFamily || 0:DIV.foglio|fontFamily ; 2:DIV.lezione-titolo-fisso|fontFamily"
+ },
+ {
+  "passata": "modifica",
+  "opzione": "tipografia.scala",
+  "scelto": "Piccola",
+  "tema": "cambiato",
+  "foglio": 946,
+  "campione": 81,
+  "esempio": "0:ARTICLE.foglio|fontSize ; 0:ARTICLE.foglio|lineHeight || 0:DIV.foglio|fontSize ; 0:DIV.foglio|lineHeight"
+ },
+ {
+  "passata": "modifica",
+  "opzione": "spaziatura",
+  "scelto": "Compatta",
+  "tema": "cambiato",
+  "foglio": 463,
+  "campione": 43,
+  "esempio": "0:ARTICLE.foglio|lineHeight ; 1:HEADER.lezione-testa|lineHeight || 0:DIV.foglio|lineHeight ; 0:DIV.foglio|rowGap"
+ },
+ {
+  "passata": "modifica",
+  "opzione": "pulsanti.raggio",
+  "tema": "cambiato",
+  "foglio": 0,
+  "campione": 2,
+  "esempio": " || 17:BUTTON.btn-tema|borderRadius ; 18:BUTTON.btn-tema|borderRadius"
+ },
+ {
+  "passata": "modifica",
+  "opzione": "pulsanti.stile",
+  "scelto": "Solo contorno",
+  "tema": "cambiato",
+  "foglio": 0,
+  "campione": 4,
+  "esempio": " || 17:BUTTON.btn-tema|color ; 17:BUTTON.btn-tema|backgroundColor"
+ },
+ {
+  "passata": "modifica",
+  "opzione": "interazioni.schede",
+  "scelto": "A pillola",
+  "tema": "cambiato",
+  "foglio": 0,
+  "campione": 9,
+  "esempio": " || 21:BUTTON.scheda-tab|color ; 21:BUTTON.scheda-tab|backgroundColor"
+ },
+ {
+  "passata": "modifica",
+  "opzione": "interazioni.fisarmonica",
+  "scelto": "A riquadri",
+  "tema": "cambiato",
+  "foglio": 0,
+  "campione": 13,
+  "esempio": " || 27:DIV.p-fisarmonica|rowGap ; 28:DIV.fisa-voce|backgroundColor"
+ },
+ {
+  "passata": "modifica",
+  "opzione": "interazioni.animazioni",
+  "scelto": "Ridotte",
+  "tema": "cambiato",
+  "foglio": 0,
+  "campione": 3,
+  "esempio": " || 32:svg.|transitionDuration ; 40:svg.|transitionDuration"
+ },
+ {
+  "passata": "modifica",
+  "opzione": "immagini.raggio",
+  "tema": "cambiato",
+  "foglio": 3,
+  "campione": 1,
+  "esempio": "35:DIV.b-img-cornice|borderRadius ; 390:DIV.b-img-cornice|borderRadius || 6:DIV.b-img-cornice|borderRadius"
+ },
+ {
+  "passata": "modifica",
+  "opzione": "immagini.ombra",
+  "scelto": "Nessuna",
+  "tema": "cambiato",
+  "foglio": 3,
+  "campione": 1,
+  "esempio": "35:DIV.b-img-cornice|boxShadow ; 390:DIV.b-img-cornice|boxShadow || 6:DIV.b-img-cornice|boxShadow"
+ },
+ {
+  "passata": "modifica",
+  "opzione": "immagini.proporzione",
+  "scelto": "Classica (4:3)",
+  "tema": "cambiato",
+  "foglio": 1,
+  "campione": 1,
+  "esempio": "35:DIV.b-img-cornice|aspectRatio || 6:DIV.b-img-cornice|aspectRatio"
+ },
+ {
+  "passata": "modifica",
+  "opzione": "preset",
+  "tema": "cambiato",
+  "foglio": 538,
+  "campione": 109,
+  "esempio": "0:ARTICLE.foglio|color ; 0:ARTICLE.foglio|backgroundColor || 0:DIV.foglio|color ; 0:DIV.foglio|backgroundColor"
+ },
+ {
+  "passata": "anteprima",
+  "opzione": "colori.primario",
+  "tema": "cambiato",
+  "anteprima": 44,
+  "campione": 29,
+  "esempio": "2:SPAN.kicker|color ; 2:SPAN.kicker|borderTopColor || 1:SPAN.kicker|color ; 1:SPAN.kicker|borderTopColor"
+ },
+ {
+  "passata": "anteprima",
+  "opzione": "colori.sfondo",
+  "tema": "cambiato",
+  "anteprima": 35,
+  "campione": 14,
+  "esempio": "0:ARTICLE.foglio|backgroundColor ; 12:DIV.b-img-cornice|backgroundColor || 0:DIV.foglio|backgroundColor ; 6:DIV.b-img-cornice|backgroundColor"
+ },
+ {
+  "passata": "anteprima",
+  "opzione": "colori.testo",
+  "tema": "cambiato",
+  "anteprima": 198,
+  "campione": 73,
+  "esempio": "0:ARTICLE.foglio|color ; 1:HEADER.lezione-testa|color || 0:DIV.foglio|color ; 2:DIV.lezione-titolo-fisso|color"
+ },
+ {
+  "passata": "anteprima",
+  "opzione": "colori.accento",
+  "tema": "cambiato",
+  "anteprima": 9,
+  "campione": 8,
+  "esempio": "16:DIV.b-avviso|backgroundColor ; 16:DIV.b-avviso|borderTopColor || 9:DIV.b-avviso|backgroundColor ; 9:DIV.b-avviso|borderTopColor"
+ },
+ {
+  "passata": "anteprima",
+  "opzione": "tipografia.famiglia",
+  "scelto": "Classico",
+  "tema": "cambiato",
+  "anteprima": 115,
+  "campione": 47,
+  "esempio": "0:ARTICLE.foglio|fontFamily ; 1:HEADER.lezione-testa|fontFamily || 0:DIV.foglio|fontFamily ; 2:DIV.lezione-titolo-fisso|fontFamily"
+ },
+ {
+  "passata": "anteprima",
+  "opzione": "tipografia.scala",
+  "scelto": "Piccola",
+  "tema": "cambiato",
+  "anteprima": 206,
+  "campione": 81,
+  "esempio": "0:ARTICLE.foglio|fontSize ; 0:ARTICLE.foglio|lineHeight || 0:DIV.foglio|fontSize ; 0:DIV.foglio|lineHeight"
+ },
+ {
+  "passata": "anteprima",
+  "opzione": "spaziatura",
+  "scelto": "Compatta",
+  "tema": "cambiato",
+  "anteprima": 114,
+  "campione": 43,
+  "esempio": "0:ARTICLE.foglio|lineHeight ; 1:HEADER.lezione-testa|lineHeight || 0:DIV.foglio|lineHeight ; 0:DIV.foglio|rowGap"
+ },
+ {
+  "passata": "anteprima",
+  "opzione": "pulsanti.raggio",
+  "tema": "cambiato",
+  "anteprima": 1,
+  "campione": 2,
+  "esempio": "100:BUTTON.btn-tema|borderRadius || 17:BUTTON.btn-tema|borderRadius ; 18:BUTTON.btn-tema|borderRadius"
+ },
+ {
+  "passata": "anteprima",
+  "opzione": "pulsanti.stile",
+  "scelto": "Solo contorno",
+  "tema": "cambiato",
+  "anteprima": 2,
+  "campione": 4,
+  "esempio": "100:BUTTON.btn-tema|color ; 100:BUTTON.btn-tema|backgroundColor || 17:BUTTON.btn-tema|color ; 17:BUTTON.btn-tema|backgroundColor"
+ },
+ {
+  "passata": "anteprima",
+  "opzione": "interazioni.schede",
+  "scelto": "A pillola",
+  "tema": "cambiato",
+  "anteprima": 9,
+  "campione": 9,
+  "esempio": "27:BUTTON.scheda-tab|color ; 27:BUTTON.scheda-tab|backgroundColor || 21:BUTTON.scheda-tab|color ; 21:BUTTON.scheda-tab|backgroundColor"
+ },
+ {
+  "passata": "anteprima",
+  "opzione": "interazioni.fisarmonica",
+  "scelto": "A riquadri",
+  "tema": "cambiato",
+  "anteprima": 19,
+  "campione": 13,
+  "esempio": "38:DIV.b-fisarmonica|rowGap ; 39:DIV.fisa-voce|backgroundColor || 27:DIV.p-fisarmonica|rowGap ; 28:DIV.fisa-voce|backgroundColor"
+ },
+ {
+  "passata": "anteprima",
+  "opzione": "interazioni.animazioni",
+  "scelto": "Ridotte",
+  "tema": "cambiato",
+  "anteprima": 5,
+  "campione": 3,
+  "esempio": "43:svg.|transitionDuration ; 51:svg.|transitionDuration || 32:svg.|transitionDuration ; 40:svg.|transitionDuration"
+ },
+ {
+  "passata": "anteprima",
+  "opzione": "immagini.raggio",
+  "tema": "cambiato",
+  "anteprima": 3,
+  "campione": 1,
+  "esempio": "12:DIV.b-img-cornice|borderRadius ; 104:DIV.b-img-cornice|borderRadius || 6:DIV.b-img-cornice|borderRadius"
+ },
+ {
+  "passata": "anteprima",
+  "opzione": "immagini.ombra",
+  "scelto": "Nessuna",
+  "tema": "cambiato",
+  "anteprima": 3,
+  "campione": 1,
+  "esempio": "12:DIV.b-img-cornice|boxShadow ; 104:DIV.b-img-cornice|boxShadow || 6:DIV.b-img-cornice|boxShadow"
+ },
+ {
+  "passata": "anteprima",
+  "opzione": "immagini.proporzione",
+  "scelto": "Classica (4:3)",
+  "tema": "cambiato",
+  "anteprima": 1,
+  "campione": 1,
+  "esempio": "12:DIV.b-img-cornice|aspectRatio || 6:DIV.b-img-cornice|aspectRatio"
+ },
+ {
+  "passata": "anteprima",
+  "opzione": "preset",
+  "tema": "cambiato",
+  "anteprima": 249,
+  "campione": 109,
+  "esempio": "0:ARTICLE.foglio|color ; 0:ARTICLE.foglio|backgroundColor || 0:DIV.foglio|color ; 0:DIV.foglio|backgroundColor"
+ }
+]

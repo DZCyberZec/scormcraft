@@ -9,6 +9,7 @@
 //! canvases, form controls) is *not* converted: [`convert`] says so and the
 //! caller preserves the original page instead of guessing at its behaviour.
 
+use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use scraper::{ElementRef, Html, Node};
@@ -17,7 +18,8 @@ use serde_json::Value;
 use crate::archive::Package;
 use crate::build::Ctx;
 use crate::model::{self, MediaKind};
-use scormcraft_core::schema::{Block, BlockKind, Position, ScrollDirection, Size};
+use scormcraft_core::schema::{Block, BlockKind, FlowItem, FlowJustify, Position, Size, Sizing};
+use scormcraft_core::{CaptionSrc, LocaleKey};
 use crate::xml;
 
 /// Result of trying to convert one page.
@@ -43,6 +45,10 @@ const VIDEO_W: f64 = 720.0;
 const VIDEO_H: f64 = 405.0;
 const AUDIO_W: f64 = 560.0;
 const AUDIO_H: f64 = 64.0;
+/// A picture with text beside it: the two columns, and the letters that fit a line of the text's.
+const ASIDE_IMAGE_W: f64 = 520.0;
+const ASIDE_TEXT_W: f64 = model::CONTENT_W - ASIDE_IMAGE_W - GAP;
+const ASIDE_CHARS: f64 = 50.0;
 pub(crate) const GAP: f64 = 16.0;
 /// What one paragraph, heading or list adds besides its lines: its margins (not merged in the flex box).
 const BLOCK_H: f64 = 44.0;
@@ -66,7 +72,9 @@ pub(crate) enum Piece {
     /// `center`: every paragraph of it was centred in the source.
     Text { html: String, height: f64, center: bool },
     Image { src: String, alt: String },
-    Media { kind: MediaKind, src: String },
+    Media { kind: MediaKind, src: String, captions: Option<BTreeMap<LocaleKey, CaptionSrc>> },
+    /// A picture beside its text; `height` is the taller of the two.
+    Aside { src: String, alt: String, image_left: bool, image_h: f64, text: Vec<Piece>, height: f64 },
     /// A file to download: its name and asset path.
     Download { name: String, src: String },
 }
@@ -127,7 +135,7 @@ pub(crate) fn convert(cx: &mut Ctx, title: &str, path: &str) -> Outcome {
     if pieces.is_empty() {
         return Outcome::Preserve(format!("{path} has no static content"));
     }
-    Outcome::Slides(layout(&cx.locale, &page_title, pieces))
+    Outcome::Slides(layout(&cx.locale, &page_title, pieces, Layout::Stage))
 }
 
 fn page_title(doc: &Html, body: ElementRef) -> String {
@@ -256,7 +264,9 @@ impl Walk<'_, '_> {
 
     fn text(&mut self, t: &str) {
         let s = squash(t);
-        let gap_before = t.starts_with(char::is_whitespace) && !self.html.is_empty() && !self.html.ends_with(' ') && !self.html.ends_with('>');
+        // After a tag no space is added, unless it closes an inline one: `<strong>A:</strong> B` keeps it.
+        let after_inline = ["</strong>", "</em>", "</u>", "</a>", "</sub>", "</sup>"].iter().any(|t| self.html.ends_with(t));
+        let gap_before = t.starts_with(char::is_whitespace) && !self.html.is_empty() && !self.html.ends_with(' ') && (after_inline || !self.html.ends_with('>'));
         if s.is_empty() {
             if gap_before {
                 self.html.push(' ');
@@ -410,7 +420,7 @@ impl Walk<'_, '_> {
         if let Some(src) = self.resolve(&src, "Media file") {
             self.flush();
             let kind = if v.name() == "video" { MediaKind::Video } else { MediaKind::Audio };
-            self.pieces.push(Piece::Media { kind, src });
+            self.pieces.push(Piece::Media { kind, src, captions: None });
         }
     }
 }
@@ -454,7 +464,30 @@ fn piece_h(p: &Piece) -> f64 {
         Piece::Media { kind: MediaKind::Video, .. } => VIDEO_H,
         Piece::Media { kind: MediaKind::Audio, .. } => AUDIO_H,
         Piece::Download { .. } => model::FILE_BUTTON_H,
+        Piece::Aside { height, .. } => *height,
     }
+}
+
+/// A picture followed by its text, as one row; `aspect` is the picture's width over height.
+/// Gives the pieces back when that is not what they are, or the row would not fit a slide.
+pub(crate) fn beside(pieces: Vec<Piece>, aspect: f64, image_left: bool) -> Result<Piece, Vec<Piece>> {
+    let [Piece::Image { src, alt }, rest @ ..] = pieces.as_slice() else { return Err(pieces) };
+    let room = model::BODY_END - model::BODY_Y;
+    let image_h = (ASIDE_IMAGE_W / aspect).min(room).round();
+    let mut text = rest.to_vec();
+    let mut text_h = -GAP;
+    for p in &mut text {
+        let Piece::Text { html, height, .. } = p else { return Err(pieces) };
+        let mut tag = false;
+        let letters = html.chars().filter(|&c| { tag = c == '<' || (tag && c != '>'); !tag && c != '>' }).count() as f64;
+        // The narrower column takes more lines than the full width the height was made for.
+        *height += ((letters / ASIDE_CHARS - letters / CHARS_PER_LINE as f64).max(0.0)).ceil() * LINE_H;
+        text_h += *height + GAP;
+    }
+    if text.is_empty() || text_h > room {
+        return Err(pieces);
+    }
+    Ok(Piece::Aside { src: src.clone(), alt: alt.clone(), image_left, image_h, text, height: image_h.max(text_h) })
 }
 
 /// The block of one piece at `y`, `h` tall (media keep their own width).
@@ -466,9 +499,17 @@ fn piece_block(locale: &str, piece: Piece, y: f64, h: f64) -> Option<Block> {
         }
         Piece::Image { src, alt } => model::image_block(locale, &src, &alt, y, IMAGE_W * h / IMAGE_H, h),
         Piece::Download { name, src } => model::file_button(locale, &name, &src, y),
-        Piece::Media { kind, src } => {
-            let (w, mh) = if matches!(kind, MediaKind::Video) { (VIDEO_W * h / VIDEO_H, h) } else { (AUDIO_W, AUDIO_H) };
-            model::media_block(kind, &src, y, w, mh)
+        Piece::Media { kind, src, captions } => {
+            // With subtitles the player shows their transcript beside the video: the block is wider by that much.
+            let video_w = if captions.is_some() { model::CONTENT_W } else { VIDEO_W * h / VIDEO_H };
+            let (w, mh) = if matches!(kind, MediaKind::Video) { (video_w, h) } else { (AUDIO_W, AUDIO_H) };
+            model::media_block(kind, &src, captions, y, w, mh)
+        }
+        Piece::Aside { src, alt, image_left, image_h, text, .. } => {
+            let image = model::image_block(locale, &src, &alt, 0.0, ASIDE_IMAGE_W, image_h)?;
+            let mut text = place(locale, text, 0.0, MAX_SCROLL_H)?;
+            hug(&mut text, false);
+            Some(model::beside(image, text, ASIDE_TEXT_W, image_left, y, h))
         }
     }
 }
@@ -492,38 +533,109 @@ pub(crate) fn place(locale: &str, pieces: Vec<Piece>, mut y: f64, end: f64) -> O
 }
 
 /// The tallest column a scrolling panel takes; past it the text is too much to read in a layer.
-const MAX_SCROLL_H: f64 = 2400.0;
+pub(crate) const MAX_SCROLL_H: f64 = 2400.0;
+/// The tallest a full-width picture is drawn.
+const WIDE_IMAGE_H: f64 = 630.0;
 
-/// [`place`], but a column too tall for the room goes into a vertical scroll panel that fills it,
-/// unless it is huge (then `None`, and the caller keeps the text as plain sections).
-pub(crate) fn place_or_scroll(locale: &str, pieces: Vec<Piece>, y: f64, end: f64) -> Option<Vec<Block>> {
-    if let Some(blocks) = place(locale, pieces.clone(), y, end) {
-        return Some(blocks);
+/// Text takes its real height in a flow column; `wide` pictures take the column's width and their own shape.
+pub(crate) fn hug(blocks: &mut [Block], wide: bool) {
+    for b in blocks {
+        let image = wide && matches!(b.kind, BlockKind::Image { .. });
+        if image {
+            (b.base.position.x, b.base.size.width, b.base.size.height) = (model::MARGIN, model::CONTENT_W, WIDE_IMAGE_H);
+        }
+        if image || matches!(b.kind, BlockKind::Text { .. }) {
+            b.base.flow = Some(FlowItem { height: Some(Sizing::Hug), max_height: image.then_some(WIDE_IMAGE_H), ..Default::default() });
+        }
     }
-    // Inside the panel the x of a block counts from the panel's own left edge.
-    let inner = place(locale, pieces, 0.0, MAX_SCROLL_H)?.into_iter().map(|mut b| {
-        b.base.position.x -= model::MARGIN;
-        b
-    });
-    let kind = BlockKind::ScrollPanel { inner_blocks: inner.collect(), scroll_direction: ScrollDirection::Vertical, show_scrollbar: true };
-    let size = Size { width: model::CONTENT_W, height: end - y };
-    Some(vec![Block::new(Position { x: model::MARGIN, y }, size, kind)])
 }
 
-pub(crate) fn layout(locale: &str, title: &str, pieces: Vec<Piece>) -> Vec<Value> {
+/// The picture's and the text's columns when a tab shows them side by side.
+const TAB_IMAGE_W: f64 = 400.0;
+const TAB_TEXT_W: f64 = model::CONTENT_W - TAB_IMAGE_W - GAP;
+
+/// [`place`], but a column too tall for the room goes into a scroll panel that fills it,
+/// unless it is huge (then `None`, and the caller keeps the text as plain sections).
+/// `beside`: text and one picture that do not fit one under the other go side by side,
+/// so the picture is not left out of sight below the fold.
+pub(crate) fn place_or_scroll(locale: &str, pieces: Vec<Piece>, y: f64, end: f64, beside: bool) -> Option<Vec<Block>> {
+    if let Some(mut blocks) = place(locale, pieces.clone(), y, end) {
+        // A picture shrunk to a strip to fit is no better than one out of sight.
+        if !beside || blocks.iter().all(|b| !matches!(b.kind, BlockKind::Image { .. }) || b.base.size.height >= IMAGE_H / 2.0) {
+            hug(&mut blocks, false);
+            return Some(blocks);
+        }
+    }
+    let (images, texts): (Vec<Piece>, Vec<Piece>) = pieces.clone().into_iter().partition(|p| matches!(p, Piece::Image { .. }));
+    let size = Size { width: model::CONTENT_W, height: end - y };
+    if let (true, [Piece::Image { src, alt }], false) = (beside, images.as_slice(), texts.is_empty()) {
+        let image = model::image_block(locale, src, alt, 0.0, TAB_IMAGE_W, (end - y).min(TAB_IMAGE_W * 0.75))?;
+        let mut text = place(locale, texts, 0.0, MAX_SCROLL_H)?;
+        hug(&mut text, false);
+        // Lines at the narrower width: about 10.5 px a letter.
+        let tall = text.iter().map(|b| b.base.size.height * model::CONTENT_W / TAB_TEXT_W).sum::<f64>() > end - y;
+        let mut row = model::beside(image, text, TAB_TEXT_W, false, y, end - y);
+        row.base.flow = Some(FlowItem { height: Some(Sizing::Hug), ..Default::default() });
+        if !tall {
+            return Some(vec![row]);
+        }
+        row.base.position = Position { x: 0.0, y: 0.0 };
+        return Some(vec![model::scrolled(vec![row], Position { x: model::MARGIN, y }, size)]);
+    }
+    let mut blocks = place(locale, pieces, y, y + MAX_SCROLL_H)?;
+    hug(&mut blocks, false);
+    Some(vec![model::scrolled(blocks, Position { x: model::MARGIN, y }, size)])
+}
+
+/// How [`layout`] draws its slides.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Layout {
+    /// Every slide headed by the title, "(2)", "(3)"... on the ones it runs on to.
+    Stage,
+    /// Flow pages, which reflow on a phone. The title heads the first one, if `titled`;
+    /// no heading is repeated or made up on the others.
+    Page { titled: bool },
+}
+
+pub(crate) fn layout(locale: &str, title: &str, pieces: Vec<Piece>, style: Layout) -> Vec<Value> {
+    let flow = style != Layout::Stage;
+    let titled = style != Layout::Page { titled: false };
     let mut slides = Vec::new();
     let mut blocks = Vec::new();
-    let mut y = model::BODY_Y;
+    let mut y = if titled { model::BODY_Y } else { model::TITLE_Y };
     let mut part = 1;
     let heading = |part: usize| {
         let t = if title.is_empty() { "Page".to_owned() } else { title.to_owned() };
-        if part == 1 {
+        if part == 1 || flow {
             t
         } else {
             format!("{t} ({part})")
         }
     };
-    blocks.push(model::title_block(locale, &heading(1)));
+    if titled {
+        blocks.push(model::title_block(locale, &heading(1)));
+    }
+    // A slide with a picture beside its text is a flow page, so a phone puts one under the other.
+    let mut aside = false;
+    let finish = |part: usize, mut blocks: Vec<Block>, aside: bool| {
+        if flow || aside {
+            let headed = titled && (part == 1 || !flow);
+            // A heading alone, or a page without one, sits in the middle.
+            let middle = flow && (!headed || blocks.len() == 1);
+            hug(&mut blocks, false);
+            if headed {
+                let room = model::BODY_Y - model::TITLE_Y - GAP;
+                blocks[0].base.size.height = room;
+                blocks[0].base.flow = Some(FlowItem { height: Some(Sizing::Hug), min_height: (blocks.len() > 1).then_some(room), ..Default::default() });
+            }
+            let mut page = model::page(blocks);
+            if let BlockKind::Container { justify, .. } = &mut page.kind {
+                *justify = middle.then_some(FlowJustify::Center);
+            }
+            blocks = vec![page];
+        }
+        model::content_slide(&heading(part), &blocks, None)
+    };
     let heights: Vec<f64> = pieces.iter().map(piece_h).collect();
     for (i, piece) in pieces.into_iter().enumerate() {
         let h = heights[i];
@@ -532,19 +644,19 @@ pub(crate) fn layout(locale: &str, title: &str, pieces: Vec<Piece>) -> Vec<Value
             (Piece::Text { html, .. }, Some(next)) if html.starts_with("<p><strong>") => h + GAP + *next,
             _ => h,
         };
-        if y + need > model::BODY_END && y > model::BODY_Y {
-            slides.push(model::content_slide(&heading(part), &blocks, None));
+        if y + need > model::BODY_END && blocks.len() > usize::from(titled && (part == 1 || !flow)) {
+            slides.push(finish(part, std::mem::take(&mut blocks), std::mem::take(&mut aside)));
             part += 1;
-            blocks = vec![model::title_block(locale, &heading(part))];
-            y = model::BODY_Y;
+            (blocks, y) = if flow { (Vec::new(), model::TITLE_Y) } else { (vec![model::title_block(locale, &heading(part))], model::BODY_Y) };
         }
+        aside |= matches!(piece, Piece::Aside { .. });
         let block = piece_block(locale, piece, y, h);
         if let Some(b) = block {
             blocks.push(b);
             y += h + GAP;
         }
     }
-    slides.push(model::content_slide(&heading(part), &blocks, None));
+    slides.push(finish(part, blocks, aside));
     slides
 }
 

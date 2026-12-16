@@ -1,0 +1,47 @@
+[
+ {
+  "tipo": "schede",
+  "vociPrima": 3,
+  "dopoPrimoClic": 3,
+  "dopoSecondoClic": 4,
+  "yBottonePrima": 632,
+  "yBottoneDopoSelezione": 713,
+  "spostamentoPx": 81
+ },
+ {
+  "tipo": "fisarmonica",
+  "vociPrima": 3,
+  "dopoPrimoClic": 3,
+  "dopoSecondoClic": 4,
+  "yBottonePrima": 632,
+  "yBottoneDopoSelezione": 659,
+  "spostamentoPx": 27
+ },
+ {
+  "tipo": "flashcard",
+  "vociPrima": 3,
+  "dopoPrimoClic": 3,
+  "dopoSecondoClic": 4,
+  "yBottonePrima": 666,
+  "yBottoneDopoSelezione": 748,
+  "spostamentoPx": 82
+ },
+ {
+  "tipo": "quiz",
+  "vociPrima": 3,
+  "dopoPrimoClic": 4,
+  "dopoSecondoClic": 4,
+  "yBottonePrima": 676,
+  "yBottoneDopoSelezione": 763,
+  "spostamentoPx": 87
+ },
+ {
+  "tipo": "elenco",
+  "vociPrima": 3,
+  "dopoPrimoClic": 4,
+  "dopoSecondoClic": 4,
+  "yBottonePrima": 589,
+  "yBottoneDopoSelezione": 667,
+  "spostamentoPx": 78
+ }
+]

@@ -1,0 +1,35 @@
+{
+ "titolo + primo paragrafo (tastiera dove si puo)": {
+  "clic": 1,
+  "tasti": 2
+ },
+ "controllo1": {
+  "blocchi": 1,
+  "testo": "Il monitor va posto davanti a chi lavora."
+ },
+ "primo paragrafo solo con il mouse (da pagina vuota)": {
+  "clic": 2,
+  "tasti": 0
+ },
+ "segnare una risposta come corretta": {
+  "clic": 1,
+  "tasti": 0
+ },
+ "aggiungere una risposta": {
+  "clic": 1,
+  "tasti": 0
+ },
+ "duplicare una risposta": {
+  "clic": 1,
+  "tasti": 0
+ },
+ "spostare una risposta (su o giu)": {
+  "clic": 1,
+  "tasti": 0
+ },
+ "eliminare una risposta": {
+  "clic": 1,
+  "tasti": 0
+ },
+ "risposteFinali": 4
+}

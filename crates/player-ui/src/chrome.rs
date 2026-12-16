@@ -276,8 +276,10 @@ fn NavButton(next: bool, label: Option<LocalizedString>) -> Element {
             }
         }
     } else {
+        // Like Next: still clickable, to be told why, but it looks and reads as unavailable.
+        let blocked = ctl.engine.read().prev_refusal().is_some();
         rsx! {
-            button { r#type: "button", class: "scormcraft-button secondary scormcraft-back", "aria-label": if label.is_some() { None } else { Some(tr("Previous slide")) },
+            button { r#type: "button", class: "scormcraft-button secondary scormcraft-back", "aria-disabled": blocked.then_some("true"), "aria-label": if label.is_some() { None } else { Some(tr("Previous slide")) },
                 onclick: move |_| ctl.send(Input::Prev),
                 Icon { path: icons::PREV, size: 18, stroke: 2.2 }
                 span { class: "scormcraft-label", "{text}" }

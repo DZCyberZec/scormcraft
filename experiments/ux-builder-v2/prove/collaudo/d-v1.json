@@ -1,0 +1,18 @@
+[
+ [
+  "1",
+  "2 clic (blocchi 9 -> 10; fuoco: ce |plaintext-only)"
+ ],
+ [
+  "4",
+  "2 clic (spostato)"
+ ],
+ [
+  "5",
+  "1 clic dal blocco gia selezionato; da zero (selezione + duplica) = 2 clic (10 -> 11)"
+ ],
+ [
+  "6",
+  "2 clic dal blocco gia selezionato; da zero = 3 clic (11 -> 10 -> 11)"
+ ]
+]

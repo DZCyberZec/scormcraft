@@ -1,0 +1,21 @@
+import { avvia, BASE, pausa } from './cdp.mjs';
+import { tutti12 } from './setup.mjs';
+import { writeFileSync } from 'node:fs';
+const b = await avvia({ w: 1440, h: 900 });
+await b.media([{ name: 'forced-colors', value: 'active' }]);
+await b.vai(BASE); await tutti12(b); await b.js("__builder.bu.impostaUi('pannelloProprieta', true)"); await pausa(300);
+const q = await b.js("__builder.stato().blocchi.find(x=>x.tipo==='quiz').id"); await b.js(`__builder.bu.seleziona('${q}')`); await pausa(300);
+const get = () => b.js("(()=>{const sw=document.querySelector('.pannello [role=switch]');const s=getComputedStyle(sw);const k=sw.querySelector('*');return JSON.stringify({checked:sw.getAttribute('aria-checked'),bg:s.backgroundColor,border:s.borderTopColor+' '+s.borderTopWidth,pallino:k?getComputedStyle(k).backgroundColor+' left='+Math.round(k.getBoundingClientRect().left-sw.getBoundingClientRect().left):null,html:sw.innerHTML.slice(0,120)})})()");
+console.log('switch OFF', await get());
+await b.clicTesto('.pannello button', 'Mescola'); await pausa(300);
+console.log('switch ON ', await get());
+const r = await b.js("(()=>{const r=document.querySelector('.pannello [role=switch]').getBoundingClientRect();return [r.x,r.y,r.width,r.height]})()");
+const shot = async (file, clip) => { const x = await b.cmd('Page.captureScreenshot', { format: 'png', clip: { x: clip[0], y: clip[1], width: clip[2], height: clip[3], scale: 2 } }); writeFileSync(file, Buffer.from(x.result.data, 'base64')); };
+await shot('schermate/forced-switch-on.png', [r[0] - 10, r[1] - 10, r[2] + 20, r[3] + 20]);
+await b.clicTesto('.pannello button', 'Mescola'); await pausa(300);
+await shot('schermate/forced-switch-off.png', [r[0] - 10, r[1] - 10, r[2] + 20, r[3] + 20]);
+// pulsante pannello premuto / non premuto
+const pr = await b.js("(()=>{const e=document.querySelector('.barra button[aria-label=\"Proprietà del blocco\"]').getBoundingClientRect();return [e.x-10,e.y-5,e.width+20,e.height+10]})()");
+await shot('schermate/forced-btn-premuto.png', pr);
+await b.js("__builder.bu.impostaUi('pannelloProprieta', false)"); await pausa(300); await shot('schermate/forced-btn-non-premuto.png', pr);
+b.chiudi();

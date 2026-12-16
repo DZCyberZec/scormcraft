@@ -36,6 +36,8 @@ pub struct Built {
     pub course: Value,
     pub assets: Vec<ImportAsset>,
     pub notes: Vec<String>,
+    /// Where each source block went (see `Imported::origin`).
+    pub origin: Vec<Value>,
 }
 
 /// Conversion state shared by every resource converter.
@@ -116,7 +118,7 @@ pub fn build(pkg: &Package, manifest: &Manifest) -> Result<Built, ImportError> {
         pass_percent,
         has_quiz: cx.has_quiz,
     });
-    Ok(Built { course, assets: cx.assets.into_assets(), notes: cx.notes })
+    Ok(Built { course, assets: cx.assets.into_assets(), notes: cx.notes, origin: Vec::new() })
 }
 
 fn first_mastery(items: &[Item]) -> Option<f64> {

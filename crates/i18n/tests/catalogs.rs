@@ -18,7 +18,7 @@ use scormcraft_i18n::{placeholders, Domain, Lang};
 fn sources(domain: Domain) -> &'static [&'static str] {
     match domain {
         Domain::Studio => &["../../apps/studio/src", "../designs/src", "../theme-packs/src"],
-        Domain::Player => &["../player-ui/src"],
+        Domain::Player => &["../player-ui/src", "../render/src/components"],
     }
 }
 /// The calls whose first argument is English to translate.

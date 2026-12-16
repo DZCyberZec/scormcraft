@@ -5,7 +5,7 @@ use std::sync::Arc;
 use dioxus::prelude::*;
 use scormcraft_core::schema::Course;
 use scormcraft_core::Id;
-use scormcraft_render::components::{Env, Reflow, Stage, View};
+use scormcraft_render::components::{PlacedIntro, Env, Reflow, Stage, View};
 use scormcraft_render::css::BaseUrl;
 use serde_json::json;
 
@@ -754,6 +754,88 @@ fn a_reflowed_row_that_does_not_wrap_stacks() {
     // A picture keeps its height; a freely placed block keeps its stage geometry.
     assert!(open_tag(&html, 14).contains("height:120px;"), "{}", open_tag(&html, 14));
     assert!(open_tag(&html, 20).contains("position:absolute;left:900px;top:400px;"), "{}", open_tag(&html, 20));
+}
+
+#[test]
+fn a_reflowed_scroll_panel_of_a_flow_column_is_part_of_the_page() {
+    let at = json!({ "x": 0, "y": 0 });
+    let size = json!({ "width": 1280, "height": 720 });
+    let text = json!({ "id": id(13), "type": "text", "content": { "en": "Long" }, "position": at, "size": { "width": 1120, "height": 40 } });
+    let column = json!({ "id": id(12), "type": "container", "layout": "column", "position": at, "size": size, "children": [text] });
+    let panel = json!({ "id": id(11), "type": "scroll-panel", "position": at, "size": size, "innerBlocks": [column] });
+    let root = json!({ "id": id(10), "type": "container", "layout": "column", "position": at, "size": size, "children": [panel] });
+    let course: Course = serde_json::from_value(json!({
+        "id": id(1),
+        "metadata": { "title": { "en": "Panel" } },
+        "scenes": [{ "id": id(2), "name": "S", "slides": [{ "id": id(3), "name": "One", "type": "content", "blocks": [root] }] }]
+    }))
+    .unwrap();
+    let html = render_phone(course);
+    assert!(open_tag(&html, 11).contains("height:auto;"), "{}", open_tag(&html, 11));
+    let column = open_tag(&html, 12);
+    assert!(column.contains("position:relative;") && column.contains("max-width:100%;") && !column.contains("height:720px"), "{column}");
+    assert!(!html.contains("overflow-y:auto"), "{html}");
+}
+
+#[test]
+fn on_a_phone_pictures_keep_their_shape_and_a_drawing_shrinks_whole() {
+    let at = json!({ "x": 0, "y": 0 });
+    let picture = |n: u32| json!({ "id": id(n), "type": "image", "src": "media/a.png", "alt": { "en": "" }, "position": at, "size": { "width": 800, "height": 400 } });
+    let drawing = json!({ "id": id(12), "type": "container", "layout": "free", "position": at, "size": { "width": 864, "height": 500 }, "children": [picture(13)] });
+    let video = json!({ "id": id(14), "type": "video", "src": "media/a.mp4", "captions": { "en": "media/a.vtt" }, "position": at, "size": { "width": 1120, "height": 405 } });
+    let course: Course = serde_json::from_value(json!({
+        "id": id(1),
+        "metadata": { "title": { "en": "Shapes" } },
+        "scenes": [{ "id": id(2), "name": "S", "slides": [{ "id": id(3), "name": "One", "type": "content", "blocks": [
+            { "id": id(10), "type": "container", "layout": "column", "position": at, "size": { "width": 1280, "height": 720 }, "children": [picture(11), drawing, video] }
+        ] }] }]
+    }))
+    .unwrap();
+    let html = render_phone(course);
+    let image = open_tag(&html, 11);
+    assert!(image.contains("aspect-ratio:800 / 400;") && !image.contains("height:400px"), "{image}");
+    // Its blocks keep their places; the whole box is scaled to the column.
+    let drawing = open_tag(&html, 12);
+    assert!(drawing.contains("zoom:0.5000;") && drawing.contains("height:500px;"), "{drawing}");
+    assert!(open_tag(&html, 13).contains("position:absolute;"), "{}", open_tag(&html, 13));
+    // A video with a transcript grows, its panel under the picture.
+    let video = open_tag(&html, 14);
+    assert!(video.contains("height:auto;") && html.contains("aspect-ratio:16 / 9;"), "{video}");
+}
+
+#[component]
+fn IntroHarness(course: Arc<Course>) -> Element {
+    let view = use_signal(View::default);
+    let slide = course.slides().next().unwrap().clone();
+    let course = use_signal(|| course.clone());
+    use_context_provider(|| Env {
+        course,
+        assets: BaseUrl("https://cdn.example.com/c1".into()),
+        locale: "en".into(),
+        view,
+        emit: Callback::new(|_| {}),
+        editing: false,
+    });
+    rsx! { PlacedIntro { slide } }
+}
+
+#[test]
+fn the_words_above_a_placed_question_are_kept_without_its_copy() {
+    let at = json!({ "x": 0, "y": 0 });
+    let text = |n: u32, content: &str, font: u32| json!({ "id": id(n), "type": "text", "content": { "en": content }, "style": { "fontSize": font }, "position": at, "size": { "width": 900, "height": 40 } });
+    let course: Course = serde_json::from_value(json!({
+        "id": id(1),
+        "metadata": { "title": { "en": "Intro" } },
+        "scenes": [{ "id": id(2), "name": "S", "slides": [{ "id": id(3), "name": "One", "type": "quiz",
+            "blocks": [text(10, "<p>QUIZ</p>", 40), text(11, "<p>Read this</p>", 22), text(12, "<p>Which one?</p>", 22)],
+            "question": { "id": id(20), "type": "multiple-choice", "prompt": { "en": "Which one?" }, "points": 1,
+                "choices": [{ "id": id(21), "text": { "en": "A" }, "correct": true }, { "id": id(22), "text": { "en": "B" }, "correct": false }] } }] }]
+    }))
+    .unwrap();
+    let mut dom = VirtualDom::new_with_props(IntroHarness, IntroHarnessProps { course: Arc::new(course) });
+    dom.rebuild_in_place();
+    let html = dioxus_ssr::render(&dom);
+    assert!(html.contains(r#"class="heading""#) && html.contains("Read this") && !html.contains("Which one?"), "{html}");
 }
 
 #[test]

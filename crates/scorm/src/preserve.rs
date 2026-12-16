@@ -110,8 +110,8 @@ pub(crate) fn media(cx: &mut Ctx, title: &str, path: &str, kind: Kind) -> Vec<Va
     let body_h = model::BODY_END - model::BODY_Y;
     let block = match kind {
         Kind::Image => model::image_block(&cx.locale, &src, title, model::BODY_Y, 800.0, body_h),
-        Kind::Video => model::media_block(MediaKind::Video, &src, model::BODY_Y, 800.0, 450.0),
-        Kind::Audio => model::media_block(MediaKind::Audio, &src, model::BODY_Y, 560.0, 64.0),
+        Kind::Video => model::media_block(MediaKind::Video, &src, None, model::BODY_Y, 800.0, 450.0),
+        Kind::Audio => model::media_block(MediaKind::Audio, &src, None, model::BODY_Y, 560.0, 64.0),
         _ => None,
     };
     match block {

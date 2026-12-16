@@ -1,0 +1,22 @@
+Barra dopo la selezione (annuncio): {"ruolo":"toolbar","nome":"Formattazione del testo","bottoni":["Grassetto[false] ks=Meta+B","Corsivo[false] ks=Meta+I","Collegamento[false] ks=Meta+K"]}
+Ctrl+B: DOM = <strong>Parola</strong> chiave importante e un sito
+  barra: {"ruolo":"toolbar","nome":"Formattazione del testo","bottoni":["Grassetto[true] ks=Meta+B","Corsivo[false] ks=Meta+I","Collegamento[false] ks=Meta+K"]}
+  AX del campo: textbox "Paragrafo" {"focused":true,"readonly":false} |   strong ""
+Ctrl+I: DOM = <strong>Parola</strong> <em>chiave</em> importante e un sito
+Tab dal testo: fuoco = button.bf-bottone bf-g | Grassetto
+  ArrowRight nella barra: button.bf-bottone bf-c | Corsivo
+  Esc: fuoco = div[textbox].campo-te.to b-paragrafo-te.to | Paragrafo; selezione = "Parola"
+Ctrl+K con testo selezionato: finestra "Vai a una lezione" aperta=false; fuoco = input.bf-campo | Indirizzo del collegamento
+  indirizzo non valido: errore = alert: Indirizzo non valido. Deve cominciare con https://, http:// o mailto: (per esempio https://www.esempio.it).; campo aria-invalid=true; aria-describedby=bf-errore
+  indirizzo valido: DOM = <strong>Parola</strong> <em>chiave</em> importante e <a href="https://www.esempio.it" rel="noopener noreferrer">un sito</a>
+  fuoco = div[textbox].campo-te.to b-paragrafo-te.to | Paragrafo
+  AX del campo: textbox "Paragrafo" {"focused":true,"readonly":false} |   strong "" |   emphasis "" |   link "un sito"
+  link AX: [{"nome":"un sito","ruolo":"link"}]
+Anteprima: <strong>Parola</strong> <em>chiave</em> importante e <a href="https://www.esempio.it" rel="noopener noreferrer">un sito</a>
+  AX anteprima: [["strong",""],["emphasis",""],["link","un sito"]]
+  link: rel/target = https://www.esempio.it rel=noopener noreferrer target=
+Slash: campo ruolo=textbox aria-expanded=true aria-controls=slash-lista aria-haspopup=listbox activedescendant=slash-opzione-0
+  menu: null null voci=13 sel=1
+  ArrowDown: activedescendant=slash-opzione-1 opzione selezionata=ParagrafoTesto libero, con gra
+  AX menu (prime righe): listbox "Blocchi disponibili" {"orientation":"vertical"} |   option "Titolo Un titolo per aprire una sezione della lezione." {"selected":false} |   option "Paragrafo Testo libero, con grassetto, corsivo e collegamenti." {"selected":true} |   option "Immagine Una fotografia o un'illustrazione a tutta larghezza." {"selected":false} |   option "Immagine e testo Immagine affiancata a un titolo e a un testo." {"selected":false}
+  Esc: menu=false fuoco=div[textbox].campo-te.to b-paragrafo-te.to | Paragrafo

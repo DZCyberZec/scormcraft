@@ -223,7 +223,7 @@ fn tools() -> Vec<Value> {
         tool(
             "course_import",
             "Convert a Storyline (.story), PowerPoint (.pptx), SCORM package (.zip) or SCORMCraft .json file into a new course folder, its pictures, audio and video in media/. Lists anything that didn't carry over.",
-            json!({ "source": { "type": "string", "description": "The file to import." }, "path": { "type": "string", "description": "The course folder to create, or \"app:\" to import into the SCORMCraft app." }, "overwrite": overwrite }),
+            json!({ "source": { "type": "string", "description": "The file to import." }, "path": { "type": "string", "description": "The course folder to create, or \"app:\" to import into the SCORMCraft app." }, "overwrite": overwrite, "language": { "type": "string", "description": "Language code (\"it\") of a SCORM package, used over the one it declares; folder imports only." } }),
             &["source", "path"],
         ),
         tool(
@@ -329,7 +329,7 @@ pub fn call(name: &str, args: &Value) -> Option<Result<String, String>> {
                 let source = s(args, "source")?;
                 let bytes = folder::read_capped(Path::new(source), 200 * 1024 * 1024)?;
                 // Converted here first, for the same checks a folder import gets.
-                folder::convert(&bytes, source)?;
+                folder::convert(&bytes, source, None)?;
                 let (c, notes) = crate::app::App::connect()?.import(&bytes)?;
                 let mut out = format!("Imported into the SCORMCraft app as {APP_PREFIX}{}.\n", c.id);
                 if !notes.is_empty() {
@@ -343,7 +343,8 @@ pub fn call(name: &str, args: &Value) -> Option<Result<String, String>> {
                 return Ok(out);
             }
             let f = Folder::at(path);
-            let i = folder::import(s(args, "source")?, &f, flag(args, "overwrite"))?;
+            let language = args.get("language").and_then(Value::as_str);
+            let i = folder::import(s(args, "source")?, &f, flag(args, "overwrite"), language)?;
             let mut out = format!("Imported a {} file into {} ({} files in media/).\n", i.format, f.file.display(), i.files);
             if !i.notes.is_empty() {
                 out.push_str("\nWhat changed on the way in:\n");
