@@ -537,6 +537,10 @@ pub fn BlockView(
     }
     if let Some(o) = frame.opacity {
         style.push_str(&format!("opacity:{:.3};", o * block.base.opacity));
+        // Not there yet, or gone: it can't be clicked, tabbed to or read.
+        if o <= 0.0 && !env.editing {
+            style.push_str("visibility:hidden;");
+        }
     }
     let mut transform = css::base_transform(&block.base);
     transform.extend(frame.transform.iter().cloned());
@@ -691,7 +695,7 @@ pub fn BlockView(
             onmouseleave: move |_| env.emit.call(BlockEvent::Leave(leave_id.clone())),
             onmousedown: move |_| env.emit.call(BlockEvent::Down(down_id.clone())),
             onmouseup: move |_| env.emit.call(BlockEvent::Up(up_id.clone())),
-            BlockContent { block: block.clone(), t_ms, typed }
+            BlockContent { block: block.clone(), t_ms, typed, parts: (!frame.parts.is_empty()).then(|| frame.clone()) }
         }
     }
 }
@@ -783,6 +787,44 @@ fn unnamed(block: &Block) -> Option<String> {
         _ => Some(block.base.name.clone().unwrap_or_else(|| format!("Clickable {}", block.kind.type_name().replace('-', " ")))),
     }
 }
+
+/// The course's glossary, provided by the player so that its words are marked
+/// in slide text. Without it (the studio's canvas) they aren't.
+#[derive(Clone)]
+pub struct Glossary {
+    pub index: Memo<crate::terms::TermIndex>,
+    /// The learner asked what the entry at this position means.
+    pub show: Callback<usize>,
+}
+
+/// Marks words in slide text while a course is edited, such as misspelt ones:
+/// sanitized HTML in, the same with the marks out. Provided by the studio's
+/// canvas; the player never has one.
+#[derive(Clone)]
+pub struct WordMarks(pub Memo<Option<Marker>>);
+
+#[derive(Clone)]
+pub struct Marker(pub std::rc::Rc<dyn Fn(&str) -> String>);
+
+impl PartialEq for Marker {
+    fn eq(&self, other: &Self) -> bool {
+        std::rc::Rc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+/// The glossary term under a point on screen, or in focus.
+#[cfg(target_arch = "wasm32")]
+pub(crate) async fn term(at: Option<(f64, f64)>) -> Option<usize> {
+    let doc = web_sys::window()?.document()?;
+    let el = match at {
+        Some((x, y)) => doc.element_from_point(x as f32, y as f32),
+        None => doc.active_element(),
+    }?;
+    el.closest("[data-term]").ok()??.get_attribute("data-term")?.parse().ok()
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use crate::native::blocks::term;
 
 #[cfg(test)]
 mod layer_tests {

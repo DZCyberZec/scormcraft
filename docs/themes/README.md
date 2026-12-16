@@ -192,9 +192,11 @@ errors**, so a misspelt `"temlpates"` is caught instead of silently dropped.
   text or button, size and colour included. The block remembers it in
   `style.preset`.
 - `questionChrome` (optional) styles the player's question panel:
-  `optionRadius`, `optionBorderColor`, `optionSelectedFill` (solid),
-  `headerFill` (solid) with `headerHeight`, a band across the panel's top,
-  and `submitLabel`, the Submit button's text.
+  `optionRadius`, `optionBorderColor`, `optionSelectedFill`,
+  `headerFill` with `headerHeight`, a band across the panel's top,
+  `submitLabel`, the Submit button's text, and `decoration`, a picture behind
+  the question (`position`: `top-right`, `bottom-left` or `watermark`). Fills
+  can be gradients. Authors can change all of it on the Player page.
 - `player` (optional) is the learner player's layout and look (see
   `docs/player.md`): a preset, regions, and colours, corners and fonts.
 - Colours in `playerChrome`, `questionChrome` and `player` may name theme

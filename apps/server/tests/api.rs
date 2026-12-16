@@ -545,6 +545,14 @@ async fn import_language_is_chosen_or_defaulted_but_never_overrides_a_declared_o
     let own = import(&c, &token, &t, file.clone()).await.body["course"]["course"]["metadata"]["language"].clone();
     let r = c.send(authed("POST", &format!("/api/v1/tenants/{t}/import?default_language=it"), &token, None, file)).await;
     assert_eq!(r.body["course"]["course"]["metadata"]["language"], own);
+    // So does one inside a package SCORMCraft exported, English included.
+    let course = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/courses/phishing-awareness.json")).unwrap();
+    let mut z = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    z.start_file("scormcraft/course.json", zip::write::SimpleFileOptions::default()).unwrap();
+    std::io::Write::write_all(&mut z, &course).unwrap();
+    let exported = z.finish().unwrap().into_inner();
+    let r = c.send(authed("POST", &format!("/api/v1/tenants/{t}/import?default_language=it"), &token, None, exported)).await;
+    assert_eq!(r.body["course"]["course"]["metadata"]["language"], "en", "{:?}", r.body);
 }
 
 async fn import_with(c: &Client, token: &str, t: &str, query: &str) -> Res {

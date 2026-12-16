@@ -4,6 +4,8 @@
 #[macro_use]
 mod i18n;
 mod app;
+mod board;
+mod captions;
 mod chrome;
 mod dialog;
 mod focus;
@@ -15,6 +17,7 @@ mod narration;
 #[cfg(not(target_arch = "wasm32"))]
 mod native;
 mod panels;
+mod prefs;
 mod quiz;
 mod shell;
 mod transition;
@@ -22,6 +25,7 @@ mod xapi;
 
 pub use app::{Player, STYLES};
 pub use i18n::lang_for;
+pub use look::question_look;
 /// An audio element in the Mac app's window, driven from Rust.
 #[cfg(not(target_arch = "wasm32"))]
 pub use native::Audio as NativeAudio;

@@ -11,12 +11,17 @@ use scormcraft_core::schema::{
 };
 use scormcraft_core::{Id, LocaleKey};
 use scormcraft_player::{Answer, Effect, Input, Player as Engine, Refusal};
-use scormcraft_render::components::{BlockEvent, Captions, Env, MorphFrom, ReducedMotion, Reflow, Stage, View};
+use scormcraft_render::components::{BlockEvent, Captions, Env, Glossary, MorphFrom, ReducedMotion, Reflow, Stage, View};
+use scormcraft_core::schema::GlossaryEntry;
+use scormcraft_render::terms::TermIndex;
 use scormcraft_render::css::{Assets, BaseUrl};
 
 use crate::chrome::{activation_stays_here, Bar};
 use crate::dialog::Dialog;
+use crate::captions::CaptionSettings;
 use crate::focus;
+use crate::prefs::{self, CaptionLook, CaptionPrefs, Prefs};
+use crate::icons::{self, Icon};
 use crate::guard::{mobile_device, use_video_guard, GuardDialog};
 use crate::lms::{self, Lms};
 use crate::look::look;
@@ -24,7 +29,7 @@ use crate::narration::{Narration, Want};
 use crate::panels::{available, Popup, SideContent, SidePanel};
 use crate::quiz::{unanswered, FeedbackDialog, QuizPanel};
 use crate::shell::{use_shell, Exit, Shell};
-use crate::transition::{self, moves, Incoming, Leaving, Outgoing};
+use crate::transition::{self, moves_going, Incoming, Leaving, Outgoing};
 
 pub const STYLES: &str = include_str!("player.css");
 
@@ -59,6 +64,8 @@ pub struct Ctl {
     pub engine: Signal<Engine>,
     pub view: Signal<View>,
     pub toast: Signal<Option<Toast>>,
+    /// The glossary entry the learner asked about, and what had focus then.
+    term: Signal<Option<(GlossaryEntry, Option<focus::Focusable>)>>,
     pub last_grade: Signal<Option<Graded>>,
     /// Whether the feedback dialog for `last_grade` is up.
     pub feedback_open: Signal<bool>,
@@ -72,6 +79,10 @@ pub struct Ctl {
     pub volume: Signal<f64>,
     pub muted: Signal<bool>,
     pub locale: Signal<String>,
+    /// How the learner wants subtitles to look.
+    pub caption: Signal<CaptionPrefs>,
+    /// Whether the learner's choices are kept for next time.
+    remember: bool,
     /// Base URL that relative media paths resolve against.
     pub base: Signal<String>,
     /// The slide's voiceover audio.
@@ -183,13 +194,34 @@ impl Ctl {
         self.narration.sync(want);
     }
 
+    /// Keep a choice for next time, where the player does that.
+    fn keep(self, change: impl FnOnce(&mut Prefs)) {
+        if self.remember {
+            prefs::update(change);
+        }
+    }
+
+    /// Subtitles on or off.
+    pub fn set_captions(self, on: bool) {
+        self.send(Input::SetCaptions { on });
+        self.keep(|p| p.subtitles = Some(on));
+    }
+
+    /// How subtitles look.
+    pub fn set_caption_look(mut self, caption: CaptionPrefs) {
+        self.caption.set(caption);
+        self.keep(|p| p.caption = caption);
+    }
+
     pub fn set_speed(mut self, speed: f64) {
         self.speed.set(speed);
+        self.keep(|p| p.speed = Some(speed));
         self.levels();
     }
 
     pub fn set_volume(mut self, volume: f64) {
         self.volume.set(volume.clamp(0.0, 1.0));
+        self.keep(|p| p.volume = Some(volume));
         self.muted.set(false);
         self.levels();
     }
@@ -287,6 +319,7 @@ impl Ctl {
                 self.feedback_open.set(false);
                 self.drafts.write().clear();
                 self.toast.set(None);
+                self.term.set(None);
                 // The new slide's media start at the learner's speed and volume.
                 let (volume, speed) = (if *self.muted.peek() { 0.0 } else { *self.volume.peek() }, *self.speed.peek());
                 spawn(async move {
@@ -342,6 +375,14 @@ impl Ctl {
                 self.info(tr("Something on this slide kept repeating, so it was stopped."));
             }
             _ => {}
+        }
+    }
+
+    /// Put the definition away, and focus back where it was.
+    fn close_term(mut self) {
+        let open = self.term.write().take();
+        if let Some((_, back)) = open {
+            focus::focus_later(back);
         }
     }
 
@@ -535,6 +576,31 @@ fn swipe(dx: f64, dy: f64, ms: f64, vertical: bool) -> Option<SwipeDirection> {
 }
 
 #[cfg(test)]
+mod change_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn going_back_undoes_a_transition_that_says_so() {
+        let id = |n: u8| format!("0000000{n}-0000-4000-8000-000000000000");
+        let slide = |n: u8, kind: &str, back: bool| json!({ "id": id(n), "name": "S", "type": "content", "transition": { "type": kind, "reverseOnBack": back } });
+        let course: Course = serde_json::from_value(json!({
+            "id": id(9), "metadata": { "title": { "en": "T" }, "language": "en" },
+            "scenes": [{ "id": id(8), "name": "S", "slides": [slide(1, "fade", false), slide(2, "push", true), slide(3, "zoom", false)] }]
+        }))
+        .unwrap();
+        let go = |a: u8, b: u8| {
+            let (t, back) = transition_between(&course, &Id::try_from(id(a)).unwrap(), &Id::try_from(id(b)).unwrap());
+            (t.unwrap().kind, back)
+        };
+        assert_eq!(go(1, 2), (TransitionType::Push, false));
+        assert_eq!(go(2, 1), (TransitionType::Push, true));
+        assert_eq!(go(3, 2), (TransitionType::Push, false), "zoom doesn't ask to be undone");
+        assert_eq!(go(3, 1), (TransitionType::Fade, false));
+    }
+}
+
+#[cfg(test)]
 mod swipe_tests {
     use super::*;
 
@@ -580,6 +646,9 @@ pub fn Player(
     #[props(default)] showing: Option<Signal<Option<Id>>>,
     /// The author's slide show: adds a button that skips past blocked slides.
     #[props(default)] preview: bool,
+    /// Keep the learner's volume, speed and subtitle choices on this device.
+    /// Off in an author's preview, which shows the course as designed.
+    #[props(default)] remember: bool,
 ) -> Element {
     // The player's own words follow the course's language.
     crate::i18n::set(crate::i18n::lang_for(course.metadata.language.as_str()));
@@ -607,6 +676,8 @@ pub fn Player(
             (session, resume)
         }
     });
+    let layout = course.theme.player.clone().unwrap_or_default().resolve();
+    let liked = use_hook(|| if remember { prefs::load().for_layout(&layout) } else { Prefs::default() });
     let engine = use_signal(|| {
         let mut engine = match resume.state.clone() {
             Some(saved) => Engine::resume(course.clone(), saved),
@@ -614,6 +685,9 @@ pub fn Player(
         };
         engine.set_mobile_device(mobile_device());
         engine.set_preview(preview);
+        if let Some(on) = liked.subtitles {
+            engine.handle(Input::SetCaptions { on });
+        }
         engine
     });
     let view = use_signal(View::default);
@@ -624,14 +698,17 @@ pub fn Player(
         engine,
         view,
         toast: use_signal(|| None),
+        term: use_signal(|| None),
         last_grade: use_signal(|| None),
         feedback_open: use_signal(|| false),
         retry_epoch: use_signal(|| 0),
         drafts: use_signal(BTreeMap::new),
-        speed: use_signal(|| 1.0),
-        volume: use_signal(|| 1.0),
+        speed: use_signal(|| liked.speed.unwrap_or(1.0)),
+        volume: use_signal(|| liked.volume.unwrap_or(1.0)),
         muted: use_signal(|| false),
         locale,
+        caption: use_signal(|| liked.caption),
+        remember,
         base: base_url,
         narration,
         layer_focus: use_signal(Vec::new),
@@ -644,7 +721,6 @@ pub fn Player(
         }
     });
     use_drop(move || narration.stop());
-    let layout = course.theme.player.clone().unwrap_or_default().resolve();
     let look = look(&course, &layout);
     let shell = use_shell(layout);
 
@@ -659,6 +735,18 @@ pub fn Player(
         editing: false,
     });
     use_context_provider(|| ctl);
+    // The glossary's words are marked in slide text, unless the author said not to.
+    let words = use_memo(move || {
+        let course = course_signal.read();
+        let config = course.player.as_ref().filter(|p| p.glossary_in_text);
+        TermIndex::new(config.map(|p| p.glossary.as_slice()).unwrap_or_default())
+    });
+    let mut term = ctl.term;
+    let show = use_callback(move |i: usize| {
+        let entry = course_signal.peek().player.as_ref().and_then(|p| p.glossary.get(i).cloned());
+        term.set(entry.map(|e| (e, focus::active())));
+    });
+    use_context_provider(|| Glossary { index: words, show });
     // Reduced motion, from the course or the learner's system setting.
     let reduced = course.a11y.as_ref().is_some_and(|a| a.reduced_motion) || prefers_reduced_motion();
     use_context_provider(|| ReducedMotion(reduced));
@@ -693,6 +781,7 @@ pub fn Player(
     let sheet = layout.phone_panels == PhonePanels::Sheet;
     let popup = *shell.popup.read();
     let exit = *shell.exit.read();
+    let caption = *ctl.caption.read();
     let mut shell_phone = shell.phone;
 
     if exit == Exit::Left {
@@ -705,12 +794,16 @@ pub fn Player(
 
     rsx! {
         div {
+            id: ROOT_ID,
             class: "scormcraft-player",
             style: "{look.style}",
             "data-scheme": look.scheme,
             "data-density": look.density,
             "data-contrast": contrast,
             "data-phone": "{phone}",
+            // The subtitles a browser draws over a video follow these too.
+            "data-caption-size": caption.size.slug(),
+            "data-caption-look": caption.look.slug(),
             // Not a tab stop (it has no ring to show), but it can hold focus so
             // the arrow keys work from the start and after a panel closes.
             tabindex: "-1",
@@ -734,7 +827,10 @@ pub fn Player(
                 // Escape closes the lightbox, else the layer on top if it is a dialog.
                 // Escape the player used goes no further: a page around it
                 // (the studio's slide show) would close on it too.
-                if e.key() == Key::Escape && ctl.engine.read().state().lightbox.is_some() {
+                if e.key() == Key::Escape && ctl.term.read().is_some() {
+                    e.stop_propagation();
+                    ctl.close_term();
+                } else if e.key() == Key::Escape && ctl.engine.read().state().lightbox.is_some() {
                     e.stop_propagation();
                     ctl.send(Input::CloseLightbox);
                 } else if e.key() == Key::Escape {
@@ -759,6 +855,7 @@ pub fn Player(
                         SidePanel { region: RegionName::Left }
                     }
                     main { class: "scormcraft-main",
+                        ReturnToQuestion {}
                         div { class: "scormcraft-stagearea",
                             if ctl.engine.read().state().lightbox.is_some() {
                                 button {
@@ -768,6 +865,7 @@ pub fn Player(
                                     {tr("Close")}
                                 }
                             }
+                            DefinitionCard {}
                             Viewport { stage: course.stage_size, slide_id: slide_id.clone(), transition, phone, has_quiz }
                         }
                         if phone {
@@ -790,6 +888,9 @@ pub fn Player(
             if let Some(panel) = popup {
                 Popup { panel }
             }
+            if *shell.captions.read() {
+                CaptionSettings {}
+            }
             if exit == Exit::Asking {
                 ExitDialog {}
             }
@@ -798,6 +899,40 @@ pub fn Player(
             }
             if *ctl.guard_open.read() {
                 GuardDialog {}
+            }
+        }
+    }
+}
+
+/// The player itself, which takes focus when what had it goes away.
+pub(crate) const ROOT_ID: &str = "scormcraft-player";
+
+/// While the learner reviews a wrong answer: the way back to the question.
+/// Its own line over the slide, so every player layout has it.
+#[component]
+fn ReturnToQuestion() -> Element {
+    let ctl = use_context::<Ctl>();
+    let shown = {
+        let engine = ctl.engine.read();
+        engine.state().review_return.is_some() && engine.state().lightbox.is_none()
+    };
+    if !shown {
+        return rsx! {};
+    }
+    rsx! {
+        div { class: "scormcraft-review-return",
+            button {
+                r#type: "button",
+                class: "scormcraft-button",
+                // An arrow key pressed on it changes slides as anywhere; Enter and Space are its own.
+                onkeydown: activation_stays_here,
+                onclick: move |_| {
+                    ctl.send(Input::ReturnFromReview);
+                    // The button goes; the arrow keys must still work.
+                    focus::focus_id_later(ROOT_ID);
+                },
+                Icon { path: icons::PREV, size: 18, stroke: 2.2 }
+                span { {tr("Back to the question")} }
             }
         }
     }
@@ -877,7 +1012,16 @@ fn CaptionsBelow() -> Element {
         return rsx! {};
     }
     let text = e.caption_now(&locale).map(|c| c.text.clone()).unwrap_or_default();
-    rsx! { div { class: "scormcraft-captions-below", "aria-live": "polite", "aria-atomic": "true", "{text}" } }
+    let style = ctl.caption.read().over(course_captions(&e));
+    let fill = (style.background_opacity * 100.0).round();
+    // The course's own colours are for over the slide; below it, only the learner's.
+    // Always set: a style that leaves a colour out would keep the last one.
+    let colors = match ctl.caption.read().look {
+        CaptionLook::Course => "color:#fff;background:rgba(15,20,30,.88);".to_owned(),
+        _ => format!("color:{};background:color-mix(in srgb, {} {fill}%, transparent);", style.color, style.background_color),
+    };
+    let size = (16.0 * ctl.caption.read().size.factor()).round();
+    rsx! { div { class: "scormcraft-captions-below", style: "font-size:{size}px;{colors}", "aria-live": "polite", "aria-atomic": "true", "{text}" } }
 }
 
 /// A slide's transition, or its scene's when it has none.
@@ -888,35 +1032,71 @@ fn slide_transition(course: &Course, slide: &Id) -> Option<SlideTransition> {
     })
 }
 
-/// The slide leaving as `slide_id` comes in by `transition`, until the
-/// transition has played. `None` when nothing leaves: the first slide,
-/// no transition, or reduced motion.
-fn use_leaving(slide_id: &Id, transition: Option<&SlideTransition>) -> Option<Leaving> {
+/// How the slide on screen came in: the slide leaving, until the transition
+/// has played, and the transition itself.
+#[derive(Debug, Clone, Default, PartialEq)]
+struct Change {
+    /// `None` when nothing leaves: the first slide, no transition, or
+    /// reduced motion.
+    leaving: Option<Leaving>,
+    transition: Option<SlideTransition>,
+    /// The transition runs in reverse (the learner went back).
+    back: bool,
+}
+
+impl Change {
+    fn enter(&self) -> &'static str {
+        self.transition.as_ref().map(|t| moves_going(t.kind, self.back).enter).unwrap_or("")
+    }
+
+    fn duration_ms(&self) -> f64 {
+        self.transition.as_ref().map(|t| t.duration).unwrap_or(0.0)
+    }
+}
+
+/// The transition that goes from slide `from` to `to`, and whether it runs in
+/// reverse: going back from a slide whose transition says so undoes it,
+/// otherwise the slide coming in has its own.
+fn transition_between(course: &Course, from: &Id, to: &Id) -> (Option<SlideTransition>, bool) {
+    let place = |id: &Id| course.slides().position(|s| s.id() == id);
+    if place(to) < place(from) {
+        if let Some(t) = slide_transition(course, from).filter(|t| t.reverse_on_back) {
+            return (Some(t), true);
+        }
+    }
+    (slide_transition(course, to), false)
+}
+
+/// The [`Change`] to `slide_id`; `first` is the transition of the slide the
+/// course opens on.
+fn use_change(ctl: &Ctl, slide_id: &Id, first: Option<&SlideTransition>) -> Change {
     let env = use_context::<Env>();
     let reduced = try_consume_context::<ReducedMotion>().is_some_and(|r| r.0);
     // The view as it last was, to draw the old slide as it looked.
     let last_view = use_hook(|| std::rc::Rc::new(std::cell::RefCell::new(View::default())));
     let seen = last_view.clone();
     use_effect(move || *seen.borrow_mut() = env.view.read().clone());
-    // The slide on screen, and the one leaving it.
-    let shown = use_hook(|| std::rc::Rc::new(std::cell::RefCell::new((slide_id.clone(), None::<Leaving>))));
+    // The slide on screen, and how it got there.
+    let shown = use_hook(|| std::rc::Rc::new(std::cell::RefCell::new((slide_id.clone(), Change { transition: first.cloned(), ..Default::default() }))));
     // Bumped when a transition has played, to draw the slide alone again.
     let mut played = use_signal(|| 0u32);
     let _ = played();
     let mut now = shown.borrow_mut();
     if &now.0 != slide_id {
-        let leaving = transition.filter(|t| !reduced && t.kind != TransitionType::None && t.duration > 0.0).map(|t| Leaving {
+        let (transition, back) = transition_between(ctl.engine.peek().course(), &now.0, slide_id);
+        let leaving = transition.as_ref().filter(|t| !reduced && t.kind != TransitionType::None && t.duration > 0.0).map(|t| Leaving {
             slide_id: now.0.clone(),
             view: last_view.borrow().clone(),
             kind: t.kind,
             duration_ms: t.duration,
+            back,
         });
         if let Some(l) = &leaving {
             let (shown, id) = (shown.clone(), l.slide_id.clone());
             scormcraft_platform::after(l.duration_ms as u32 + 50, move || {
                 let mut s = shown.borrow_mut();
-                if s.1.as_ref().is_some_and(|l| l.slide_id == id) {
-                    s.1 = None;
+                if s.1.leaving.as_ref().is_some_and(|l| l.slide_id == id) {
+                    s.1.leaving = None;
                     drop(s);
                     // The viewport may be gone by now.
                     if let Ok(mut n) = played.try_write() {
@@ -925,7 +1105,7 @@ fn use_leaving(slide_id: &Id, transition: Option<&SlideTransition>) -> Option<Le
                 }
             });
         }
-        *now = (slide_id.clone(), leaving);
+        *now = (slide_id.clone(), Change { leaving, transition, back });
     }
     now.1.clone()
 }
@@ -988,8 +1168,9 @@ fn Viewport(stage: StageSize, slide_id: Id, transition: Option<SlideTransition>,
             ctl.send(Input::Swipe { direction });
         }
     };
-    // The slide leaving, kept on screen while the transition plays.
-    let leaving = use_leaving(&slide_id, transition.as_ref());
+    // The slide leaving is kept on screen while the transition plays.
+    let change = use_change(&ctl, &slide_id, transition.as_ref());
+    let leaving = change.leaving.clone();
     // The space the slide is given, in px.
     let mut area = use_signal(|| (0.0f64, 0.0f64));
     let (w, h) = area();
@@ -1013,7 +1194,7 @@ fn Viewport(stage: StageSize, slide_id: Id, transition: Option<SlideTransition>,
                 // In a list so a new key mounts a new page: a lone keyed child
                 // would keep the old one, and its old size.
                 for key in [format!("{slide_id}-{}-{}", min_height.round(), (scale * 1000.0).round())].into_iter().filter(|_| !placed) {
-                    PhonePage { key: "{key}", slide_id: slide_id.clone(), transition: transition.clone(), scale, min_height }
+                    PhonePage { key: "{key}", slide_id: slide_id.clone(), enter: change.enter(), duration_ms: change.duration_ms(), scale, min_height }
                 }
                 if has_quiz {
                     QuizPanel { key: "{slide_id}", all: true }
@@ -1049,8 +1230,8 @@ fn Viewport(stage: StageSize, slide_id: Id, transition: Option<SlideTransition>,
                         Incoming {
                             key: "{id}",
                             slide_id: id.clone(),
-                            class: transition.as_ref().map(|t| moves(t.kind).enter).unwrap_or(""),
-                            duration_ms: transition.as_ref().map(|t| t.duration).unwrap_or(0.0),
+                            class: change.enter(),
+                            duration_ms: change.duration_ms(),
                             morph: morph_from(&ctl, leaving.as_ref(), &id),
                         }
                     }
@@ -1071,7 +1252,7 @@ fn Viewport(stage: StageSize, slide_id: Id, transition: Option<SlideTransition>,
 /// `min_height` tall, scaled by `scale` to the screen. Mounted afresh for
 /// each slide and size, which is when its [`Reflow`] is provided.
 #[component]
-fn PhonePage(slide_id: Id, transition: Option<SlideTransition>, scale: f64, min_height: f64) -> Element {
+fn PhonePage(slide_id: Id, enter: &'static str, duration_ms: f64, scale: f64, min_height: f64) -> Element {
     use_context_provider(|| Reflow { width: PHONE_WIDTH, min_height });
     // The page's height before scaling, which grows with the slide.
     let mut page = use_signal(|| min_height);
@@ -1088,13 +1269,18 @@ fn PhonePage(slide_id: Id, transition: Option<SlideTransition>, scale: f64, min_
                 },
                 div {
                     key: "{slide_id}",
-                    class: transition.as_ref().map(|t| moves(t.kind).enter).unwrap_or(""),
-                    style: "animation-duration:{transition.as_ref().map(|t| t.duration).unwrap_or(0.0)}ms;",
+                    class: enter,
+                    style: "animation-duration:{duration_ms}ms;",
                     Stage { slide_id: slide_id.clone() }
                 }
             }
         }
     }
+}
+
+/// How the author wants subtitles to look.
+pub(crate) fn course_captions(e: &Engine) -> scormcraft_core::schema::CaptionStyle {
+    e.course().player.as_ref().map(|p| p.caption_style.clone()).unwrap_or_default()
 }
 
 /// The subtitle at the slide clock, when the learner has them on.
@@ -1107,9 +1293,27 @@ fn SubtitleOverlay() -> Element {
         return rsx! {};
     }
     let text = if e.captions_on() { e.caption_now(&locale).map(|c| c.text.clone()) } else { None };
-    let style = e.course().player.as_ref().map(|p| p.caption_style.clone()).unwrap_or_default();
+    let style = ctl.caption.read().over(course_captions(&e));
     drop(e);
     rsx! { Captions { text, style } }
+}
+
+/// What a glossary word on the slide means, once the learner asks.
+#[component]
+fn DefinitionCard() -> Element {
+    let ctl = use_context::<Ctl>();
+    let Some((entry, _)) = ctl.term.read().clone() else { return rsx! {} };
+    rsx! {
+        div { class: "scormcraft-definition", role: "status", onkeydown: activation_stays_here,
+            div {
+                strong { "{entry.term}" }
+                p { "{entry.definition}" }
+            }
+            button { r#type: "button", class: "scormcraft-round plain", "aria-label": tr("Dismiss"), onclick: move |_| ctl.close_term(),
+                crate::icons::Icon { path: crate::icons::CLOSE }
+            }
+        }
+    }
 }
 
 #[component]

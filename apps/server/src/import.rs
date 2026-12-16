@@ -36,10 +36,8 @@ struct Converted {
 
 /// Optional course language for an imported file. `language` is the author's
 /// choice and always applies; `default_language` only fills in when the file
-/// ends up in `en`, which is what importers fall back to when a package
-/// (Rise especially) declares none. A JSON course file keeps its own.
-/// shortcut: a package that really declares `en` is also re-languaged by
-/// `default_language`; upgrade by having the importers report "declared".
+/// declares none (Rise packages especially). A SCORMCraft course keeps its
+/// own, as a JSON file or inside a package SCORMCraft exported.
 #[derive(serde::Deserialize)]
 pub struct ImportQuery {
     language: Option<String>,
@@ -81,7 +79,10 @@ pub async fn import_file(State(s): State<AppState>, authed: Authed, Path(tenant)
     } else {
         scorm(&s, &slot, &tenant, &authed, &body, chosen.as_ref().map(|l| l.as_str().to_owned()), fallback.as_ref().map(|l| l.as_str().to_owned())).await?
     };
-    let target = chosen.or_else(|| fallback.filter(|_| out.format != "scormcraft" && out.course.metadata.language.as_str() == "en"));
+    // The SCORM importer has applied the default itself: it knows whether the
+    // package declared a language. The other two fall back to a bare `en`
+    // (Office and Storyline write a region, as in `en-US`).
+    let target = chosen.or_else(|| fallback.filter(|_| matches!(out.format.as_str(), "pptx" | "storyline") && out.course.metadata.language.as_str() == "en"));
     if let Some(to) = target {
         if let Some(c) = out.course.with_language(to) {
             out.course = c;

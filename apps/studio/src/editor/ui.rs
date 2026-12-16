@@ -66,6 +66,15 @@ pub struct Ui {
     pub variables_dialog: Signal<bool>,
     /// Help > About SCORMCraft is open.
     pub about_dialog: Signal<bool>,
+    /// Find and Replace, and what it last looked for.
+    pub find_dialog: Signal<bool>,
+    /// The list of every trigger in the course, and what it is narrowed to.
+    pub trigger_list: Signal<bool>,
+    pub trigger_filter: Signal<super::triggers::Filter>,
+    pub find_terms: Signal<super::find_replace::Terms>,
+    /// Check Spelling is open, and what it and the canvas check with.
+    pub spelling_dialog: Signal<bool>,
+    pub spelling: super::spelling::Spelling,
     pub notes: Signal<bool>,
     pub timeline: Signal<bool>,
     pub zoom: Signal<Zoom>,
@@ -99,6 +108,10 @@ pub struct Ui {
     /// Smart guides: snap to other blocks and the slide while dragging.
     pub snap_guides: Signal<bool>,
     /// Paint the grid on the canvas, and snap drags to it.
+    /// Rulers along the slide, with the guides dragged from them.
+    pub rulers: Signal<bool>,
+    /// Guides stay put until unlocked.
+    pub guides_locked: Signal<bool>,
     pub grid_show: Signal<bool>,
     pub grid_snap: Signal<bool>,
     /// Grid spacing, in stage pixels.
@@ -114,6 +127,8 @@ pub struct Ui {
     pub design_gallery: Signal<bool>,
     /// The dialog that gathers quiz slides into a question pool.
     pub pool_dialog: Signal<bool>,
+    /// The dialog that adds questions from a spreadsheet.
+    pub question_file: Signal<bool>,
     /// The canvas shows the slide as a phone held upright lays it out.
     pub phone_view: Signal<bool>,
     /// The Classic ribbon's open tab (see `ribbon/commands.rs`).
@@ -142,6 +157,12 @@ impl Ui {
             trigger_editor: Signal::new(None),
             variables_dialog: Signal::new(false),
             about_dialog: Signal::new(false),
+            find_dialog: Signal::new(false),
+            trigger_list: Signal::new(false),
+            trigger_filter: Signal::new(Default::default()),
+            find_terms: Signal::new(Default::default()),
+            spelling_dialog: Signal::new(false),
+            spelling: super::spelling::Spelling::new(),
             notes: Signal::new(true),
             timeline: Signal::new(false),
             zoom: Signal::new(Zoom::Fit),
@@ -159,6 +180,8 @@ impl Ui {
             slide_props: Signal::new(None),
             layer_props: Signal::new(None),
             snap_guides: Signal::new(true),
+            rulers: Signal::new(false),
+            guides_locked: Signal::new(false),
             grid_show: Signal::new(false),
             grid_snap: Signal::new(false),
             grid_size: Signal::new(GRID_SIZES[1]),
@@ -167,6 +190,7 @@ impl Ui {
             review_pane: Signal::new(false),
             design_gallery: Signal::new(false),
             pool_dialog: Signal::new(false),
+            question_file: Signal::new(false),
             phone_view: Signal::new(false),
             ribbon_tab: Signal::new(TabId::Home),
             ribbon_collapsed: Signal::new(false),

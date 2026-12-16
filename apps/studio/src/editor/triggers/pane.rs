@@ -108,6 +108,13 @@ pub fn TriggersPane() -> Element {
                     onclick: move |_| ui.variables_dialog.set(true),
                     {tr("Variables")}
                 }
+                button {
+                    r#type: "button",
+                    class: "studio-button small ghost",
+                    title: tr("Every trigger in the course: search, check and change many at once"),
+                    onclick: move |_| ui.trigger_list.set(true),
+                    {tr("All in course")}
+                }
             }
             if filtering {
                 div { class: "triggers-filter",

@@ -66,6 +66,7 @@ Blocks (text, image, shape, button, container, ...)
 Course settings (each replaces the whole value; read it with course_get first)
   setMetadata {metadata}, setTheme {theme}, setFonts {fonts}, setStageSize {size},
   setNavigation {navigation}, setScoring {scoring}, setVariables {variables},
+  setCompletion {completion},
   setBranchingPaths {paths}, setQuestionPools {pools}, setPlayer {player},
   setSlideMasters {masters}, setComponents {components}
 

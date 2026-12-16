@@ -51,7 +51,7 @@ use std::sync::Arc;
 
 use scormcraft_core::schema::{
     Block, BlockKind, CompletionConfig, Course, CourseCompletionRule, FeedbackStyle, LinkTarget, LocalizedString,
-    CaptionCue, NavDirection, NavigationMode, Question, RuleCombinator, ScalarValue, ScoringMode, Slide,
+    CaptionCue, NavDirection, NavigationMode, Question, RuleCombinator, ScalarValue, ScoreVariable, ScoringMode, Slide,
     LayerRevisit, PathRun, SlideCompletionRule, SlideKind, SlideLayer, SlideRevisit, StateCondition, SwipeDirection, Timeline, TriggerAction, TriggerEvent,
     VariableScope,
 };
@@ -121,6 +121,8 @@ pub enum Input {
     /// The author, previewing, skips ahead past any block. Refused unless the
     /// host called [`Player::set_preview`].
     PreviewSkip,
+    /// Go back from that review to the slide the question is on.
+    ReturnFromReview,
     /// The learner turned subtitles on or off.
     SetCaptions { on: bool },
     /// The learner paused the slide's timeline.
@@ -284,6 +286,10 @@ pub struct PlayerState {
     /// 36 characters of a 4096-character SCORM 1.2 suspend data).
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub guard_cleared: BTreeSet<Id>,
+    /// The slide to go back to while the learner reviews a wrong answer;
+    /// cleared once they are on it again.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub review_return: Option<Id>,
     pub rng: u64,
 }
 
@@ -323,6 +329,9 @@ pub struct Player {
     chain_conditions: usize,
     /// The chain limit was hit during the current input.
     chain_stopped: bool,
+    /// An answer or a branch may have changed the score since the score
+    /// variables were last worked out.
+    score_stale: bool,
     /// The video guard's timers, and the videos that ended before theirs did.
     /// Not saved: a resumed slide's videos time again.
     timers: guard::Timers,
@@ -367,6 +376,7 @@ impl Player {
             chain_actions: 0,
             chain_conditions: 0,
             chain_stopped: false,
+            score_stale: false,
             timers: Default::default(),
             held_ended: BTreeSet::new(),
             wall_ms: 0.0,
@@ -379,6 +389,7 @@ impl Player {
             preview: false,
         };
         p.draw_pools();
+        p.update_score_variables();
         p
     }
 
@@ -401,6 +412,9 @@ impl Player {
             p.state.position = 0;
         }
         p.state.history.retain(|&h| h < p.outline.len());
+        if p.state.review_return.as_ref().is_some_and(|id| p.outline.position(id).is_none()) {
+            p.state.review_return = None;
+        }
         // A lightbox saved over a slide the course no longer has has nowhere to go back to.
         if p.state
             .lightbox
@@ -411,6 +425,7 @@ impl Player {
         }
         // The page reports its videos a moment after it shows the slide it resumes on.
         p.arm_on_clock = p.state.started;
+        p.update_score_variables();
         p
     }
 
@@ -631,7 +646,12 @@ impl Player {
             Input::Remediate { question_id } => match self.remediation(&question_id).cloned() {
                 Some(slide_id) => {
                     let pos = self.outline.position(&slide_id);
+                    let question = self.current_slide().id().clone();
                     self.go_or_refuse(pos, 0, &mut fx, &mut queue);
+                    // A slide chosen to review itself has nowhere to go back to.
+                    if self.current_slide().id() != &question {
+                        self.state.review_return = Some(question);
+                    }
                 }
                 None => fx.push(Effect::Refused { reason: Refusal::UnknownTarget }),
             },
@@ -643,6 +663,23 @@ impl Player {
                     self.go(pos, true, 0, &mut fx, &mut queue);
                 } else {
                     fx.push(Effect::Refused { reason: Refusal::AtEnd });
+                }
+            }
+            Input::ReturnFromReview => {
+                let pos = self.state.review_return.as_ref().and_then(|id| self.outline.position(id));
+                match pos {
+                    Some(p) if self.guard_refuses(p) => fx.push(Effect::Refused { reason: Refusal::VideoGuard }),
+                    Some(p) => {
+                        self.close_lightbox(&mut fx);
+                        self.go(p, false, 0, &mut fx, &mut queue);
+                        // Back then goes where it went before the review.
+                        if self.state.position == p {
+                            if let Some(k) = self.state.history.iter().rposition(|&h| h == p) {
+                                self.state.history.truncate(k);
+                            }
+                        }
+                    }
+                    None => fx.push(Effect::Refused { reason: Refusal::UnknownTarget }),
                 }
             }
             Input::GoToSlide { slide_id } => {
@@ -688,6 +725,7 @@ impl Player {
             Input::Submit { id, answer } => self.submit(id, answer, &mut fx, &mut queue),
             Input::SetVariable { variable_id, value } => {
                 if self.state.variables.set(&variable_id, value.clone()) {
+                    self.score_stale = true;
                     fx.push(Effect::VariableChanged { variable_id: variable_id.clone(), value });
                     queue.push_back((TriggerEvent::VariableChange { variable_id }, 0));
                 }
@@ -899,6 +937,9 @@ impl Player {
         let revisit = self.state.visited.contains(slide.id());
 
         let s = &mut self.state;
+        if s.review_return.as_ref() == Some(slide.id()) {
+            s.review_return = None;
+        }
         s.layers.clear();
         s.layer_ms.clear();
         s.dwell_ms = 0.0;
@@ -928,6 +969,7 @@ impl Player {
                 s.classes.remove(b.id());
             }
             s.answers.remove(slide.id());
+            self.score_stale = true;
         }
         for v in self.course.variables.iter().filter(|v| v.scope == VariableScope::Slide) {
             if s.variables.set(&v.id, v.default_value.clone()) {
@@ -959,7 +1001,7 @@ impl Player {
     /// slide's duration, else when the last animation or timed block ends;
     /// never shorter than the slide's voiceover.
     pub fn timeline_length(slide: &Slide) -> f64 {
-        let voiceover = slide.base.audio.as_ref().and_then(|a| a.duration_ms).unwrap_or(0.0);
+        let voiceover = slide.base.audio.as_ref().map_or(0.0, |a| a.length_ms());
         Self::visual_length(slide).max(voiceover)
     }
 
@@ -1162,6 +1204,13 @@ impl Player {
         self.current_slide().base.audio.as_ref().is_some_and(|a| a.captions.values().any(|c| !c.is_empty()))
     }
 
+    /// Whether a video on the current slide has subtitles of its own.
+    pub fn has_video_captions(&self) -> bool {
+        self.current_slide().all_blocks().into_iter().any(
+            |b| matches!(&b.kind, BlockKind::Video { captions: Some(c), .. } if !c.is_empty()),
+        )
+    }
+
     /// Whether subtitles show: the learner's choice, else the course's
     /// `showCaptions` (on when the course sets no player config).
     pub fn captions_on(&self) -> bool {
@@ -1239,7 +1288,17 @@ impl Player {
         // Held through a shared handle: the slide is not copied for each event.
         let course = Arc::clone(&self.course);
         let mut index: Option<(usize, HashMap<&Id, &Block>)> = None;
-        while let Some((event, depth)) = queue.pop_front() {
+        let mut next_depth = 0;
+        loop {
+            if self.score_stale {
+                self.score_stale = false;
+                for (variable_id, value) in self.update_score_variables() {
+                    fx.push(Effect::VariableChanged { variable_id: variable_id.clone(), value });
+                    queue.push_back((TriggerEvent::VariableChange { variable_id }, next_depth));
+                }
+            }
+            let Some((event, depth)) = queue.pop_front() else { break };
+            next_depth = depth + 1;
             if self.chain_stopped {
                 queue.clear();
                 return;
@@ -1461,10 +1520,12 @@ impl Player {
     /// layers as they began. Answers and what has been completed stand.
     fn restart_course(&mut self, depth: usize, fx: &mut Vec<Effect>, queue: &mut Queue) {
         self.state.variables = Variables::new(&self.course.variables);
+        self.update_score_variables();
         self.state.block_states.clear();
         self.state.classes.clear();
         self.state.layer_memory.clear();
         self.state.history.clear();
+        self.state.review_return = None;
         let first = self.route().first().copied().unwrap_or(0);
         self.go(first, false, depth + 1, fx, queue);
     }
@@ -1509,6 +1570,7 @@ impl Player {
             }
             TriggerAction::SetVariable { variable_id, value, operator } => {
                 if self.state.variables.apply(variable_id, *operator, value) {
+                    self.score_stale = true;
                     let v = self.state.variables.get(variable_id).cloned().expect("just set");
                     fx.push(Effect::VariableChanged { variable_id: variable_id.clone(), value: v });
                     queue.push_back((TriggerEvent::VariableChange { variable_id: variable_id.clone() }, depth + 1));
@@ -1670,6 +1732,7 @@ impl Player {
         };
         let attempts = attempts + 1;
         self.state.answers.insert(id.clone(), AnswerRecord { attempts, grade: grade.clone() });
+        self.score_stale = true;
         let attempts_left = limit.map(|l| l - attempts);
         let correct = grade.correct;
         fx.push(Effect::Graded { id: id.clone(), grade, attempts, attempts_left });
@@ -1708,7 +1771,8 @@ impl Player {
             if n.fract() == 0.0 && n.abs() < 1e15 { format!("{}", n as i64) } else { format!("{:.2}", n).trim_end_matches('0').trim_end_matches('.').to_owned() }
         }
         let mut out = BTreeMap::new();
-        for v in &self.course.variables {
+        // Score variables show under the names below, rounded.
+        for v in self.course.variables.iter().filter(|v| v.score().is_none()) {
             let value = match self.state.variables.get(&v.id) {
                 Some(ScalarValue::Number(n)) => shown(*n),
                 Some(ScalarValue::String(s)) => s.clone(),
@@ -1717,21 +1781,45 @@ impl Player {
             };
             out.insert(v.name.clone(), value);
         }
+        for (k, v) in self.score_values() {
+            let v = if k == ScoreVariable::ScorePercent { v.round() } else { v };
+            out.insert(format!("*.{}", k.suffix()), shown(v));
+        }
+        out
+    }
+
+    /// What each score variable is worth now. The percentage isn't rounded,
+    /// so a condition on it agrees with the pass mark the LMS is told about.
+    fn score_values(&self) -> [(ScoreVariable, f64); 5] {
         let items = self.assessable();
         let possible: f64 = items.iter().map(|(_, p)| p).sum();
         let earned: f64 = items.iter().filter_map(|(k, _)| self.state.answers.get(k)).map(|r| r.grade.earned).fold(0.0, |a, b| a + b);
         let pass = self.course.scoring.passing_score;
         let percent = if possible > 0.0 { (earned / possible * 100.0).clamp(0.0, 100.0) } else { 0.0 };
-        for (k, v) in [
-            ("ScorePoints", earned),
-            ("ScorePercent", percent.round()),
-            ("MaxPoints", possible),
-            ("PassPercent", pass),
-            ("PassPoints", (pass / 100.0 * possible).ceil()),
-        ] {
-            out.insert(format!("*.{k}"), shown(v));
+        [
+            (ScoreVariable::ScorePoints, earned),
+            (ScoreVariable::ScorePercent, percent),
+            (ScoreVariable::MaxPoints, possible),
+            (ScoreVariable::PassPercent, pass),
+            (ScoreVariable::PassPoints, (pass / 100.0 * possible).ceil()),
+        ]
+    }
+
+    /// Bring the score variables up to date; returns the ones that changed.
+    fn update_score_variables(&mut self) -> Vec<(Id, ScalarValue)> {
+        if !self.state.variables.has_managed() {
+            return Vec::new();
         }
-        out
+        let values = self.score_values();
+        let course = Arc::clone(&self.course);
+        let mut changed = Vec::new();
+        for v in &course.variables {
+            let Some(n) = v.score().and_then(|s| values.iter().find(|(k, _)| *k == s)).map(|(_, n)| *n) else { continue };
+            if self.state.variables.set_managed(&v.id, n) {
+                changed.push((v.id.clone(), self.state.variables.get(&v.id).cloned().expect("just set")));
+            }
+        }
+        changed
     }
 
     /// Score as a percentage, if the route assesses anything.
@@ -1757,9 +1845,11 @@ impl Player {
             return;
         }
         self.state.retries += 1;
+        self.state.review_return = None;
         let assessed: BTreeSet<Id> = self.assessable().into_iter().map(|(k, _)| k).collect();
         self.state.answers.retain(|k, _| !assessed.contains(k));
         self.draw_pools();
+        self.score_stale = true;
         let first = self.route().into_iter().find(|&p| {
             let s = self.slide_at(p);
             matches!(s.kind, SlideKind::Quiz { .. } | SlideKind::QuizPool { .. }) || s.base.freeform_interaction.is_some()

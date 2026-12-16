@@ -54,6 +54,7 @@ pub enum Cmd {
     ChangeDesign,
     MakeMaster,
     Variables,
+    AllTriggers,
     Voiceover,
     /// Course tab > All settings: the full settings page.
     CourseSettings,
@@ -69,6 +70,10 @@ pub enum Cmd {
     InsertContainer(ContainerLayout),
     WrapSelection(ContainerLayout),
     QuestionPool,
+    QuestionFile,
+    FindReplace,
+    CheckSpelling,
+    ToggleSpelling,
     // Publish
     Preview,
     Present,
@@ -85,6 +90,7 @@ pub enum Cmd {
     ToggleAnimations,
     ToggleReview,
     ToggleSnapGuides,
+    ToggleRulers,
     ToggleGrid,
     ToggleGridSnap,
     ZoomIn,
@@ -123,6 +129,7 @@ impl Cmd {
             Cmd::ChangeDesign,
             Cmd::MakeMaster,
             Cmd::Variables,
+            Cmd::AllTriggers,
             Cmd::Voiceover,
             Cmd::CourseSettings,
             Cmd::InsertText,
@@ -133,6 +140,10 @@ impl Cmd {
             Cmd::InsertMarker,
             Cmd::InsertEmbed,
             Cmd::QuestionPool,
+            Cmd::QuestionFile,
+            Cmd::FindReplace,
+            Cmd::CheckSpelling,
+            Cmd::ToggleSpelling,
             Cmd::Preview,
             Cmd::Present,
             Cmd::Export,
@@ -148,6 +159,7 @@ impl Cmd {
             Cmd::ToggleAnimations,
             Cmd::ToggleReview,
             Cmd::ToggleSnapGuides,
+            Cmd::ToggleRulers,
             Cmd::ToggleGrid,
             Cmd::ToggleGridSnap,
             Cmd::ZoomIn,
@@ -240,6 +252,7 @@ impl Menu {
                 let mut v: Vec<Entry> = QUESTION_LAYOUTS.iter().map(|&l| item(Cmd::NewSlide(l), l.label(), l.icon())).collect();
                 v.push(Entry::Rule);
                 v.push(item(Cmd::QuestionPool, mark("Question pool from slides…"), "scene"));
+                v.push(item(Cmd::QuestionFile, mark("Questions from a spreadsheet…"), "upload"));
                 v
             }
         }
@@ -366,6 +379,7 @@ const HOME: &[Group] = &[
     },
     Group { name: mark("Font"), items: &[Widget(self::Widget::TextFormat)] },
     Group { name: mark("Drawing"), items: &[Widget(self::Widget::ShapeColours), Widget(self::Widget::ArrangeTools), Stack(&[btn(DeleteSelected, mark("Delete"), mark("Delete (Del)"), "delete")])] },
+    Group { name: mark("Editing"), items: &[Big(btn(FindReplace, mark("Find"), mark("Find and replace in the whole course (⌘F)"), "search")), Stack(&[btn(CheckSpelling, mark("Spelling"), mark("Check the spelling of the whole course (F7)"), "spelling"), btn(ToggleSpelling, mark("Mark Misspellings"), mark("Underline misspelt words on the slide"), "check")])] },
     Group {
         name: mark("Publish"),
         items: &[
@@ -432,7 +446,13 @@ const SLIDES: &[Group] = &[
             Big(btn(MakeMaster, mark("Slide Master"), mark("Slide master: make one from this slide"), "slide")),
         ],
     },
-    Group { name: mark("Course"), items: &[Big(btn(Variables, mark("Variables"), mark("Variables: create and manage the course's variables"), "variable"))] },
+    Group {
+        name: mark("Course"),
+        items: &[
+            Big(btn(Variables, mark("Variables"), mark("Variables: create and manage the course's variables"), "variable")),
+            Big(btn(AllTriggers, mark("All Triggers"), mark("Every trigger in the course: search, check and change many at once"), "trigger")),
+        ],
+    },
 ];
 
 const ANIMATIONS: &[Group] = &[
@@ -483,7 +503,7 @@ const VIEW: &[Group] = &[
     },
     Group {
         name: mark("Guides"),
-        items: &[Stack(&[btn(ToggleSnapGuides, mark("Smart Guides"), mark("Smart guides: snap to other blocks and the slide while dragging"), "select"), btn(ToggleGrid, mark("Grid"), mark("Grid: show it on the slide"), "grid"), btn(ToggleGridSnap, mark("Snap to Grid"), mark("Snap to grid: snap drags to it"), "grid")]), Widget(self::Widget::GridMenu)],
+        items: &[Big(btn(ToggleRulers, mark("Rulers"), mark("Rulers: drag guides from them onto the slide"), "ruler")), Stack(&[btn(ToggleSnapGuides, mark("Smart Guides"), mark("Smart guides: snap to other blocks and the slide while dragging"), "select"), btn(ToggleGrid, mark("Grid"), mark("Grid: show it on the slide"), "grid"), btn(ToggleGridSnap, mark("Snap to Grid"), mark("Snap to grid: snap drags to it"), "grid")]), Widget(self::Widget::GridMenu)],
     },
     Group { name: mark("Window"), items: &[Big(btn(Appearance, mark("Appearance"), mark("Appearance: skins change colours, corners, font and where the toolbar lives"), "settings"))] },
 ];
@@ -603,7 +623,9 @@ pub struct State {
     pub story: bool,
     pub phone: bool,
     pub snap_guides: bool,
+    pub rulers: bool,
     pub grid: bool,
+    pub spelling: bool,
     pub grid_snap: bool,
     pub fit: bool,
 }
@@ -631,7 +653,9 @@ impl Cmd {
             Cmd::ToggleAnimations => s.animations,
             Cmd::ToggleReview => s.review,
             Cmd::ToggleSnapGuides => s.snap_guides,
+            Cmd::ToggleRulers => s.rulers,
             Cmd::ToggleGrid => s.grid,
+            Cmd::ToggleSpelling => s.spelling,
             Cmd::ToggleGridSnap => s.grid_snap,
             Cmd::StoryView => s.story,
             Cmd::NormalView => !s.story,

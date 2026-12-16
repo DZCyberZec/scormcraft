@@ -17,11 +17,12 @@ use scormcraft_core::schema::expand::Expansion;
 use scormcraft_core::{CaptionSrc, Color, Id, LocaleKey, MediaSrc, SafeKey};
 
 use super::video::{AudioPlayer, VideoPlayer};
-use super::{BlockEvent, BlockView, Env};
+use super::{BlockEvent, BlockView, Env, Glossary, WordMarks};
 use crate::css;
 use crate::flow::FlowParent;
 use crate::html;
 use crate::icons;
+use crate::motion::Frame;
 
 #[component]
 pub(super) fn BlockContent(
@@ -30,11 +31,19 @@ pub(super) fn BlockContent(
     /// How much of a text block is typed so far, while Typewriter plays.
     #[props(default)]
     typed: Option<f64>,
+    /// The effects playing a paragraph at a time.
+    #[props(default)]
+    parts: Option<Frame>,
 ) -> Element {
     let env = use_context::<Env>();
     let id = block.id().clone();
     match &block.kind {
-        BlockKind::Text { content, style } => text(&env, content, style, typed),
+        BlockKind::Text { content, style } => {
+            // Words in a text that is itself a button stay plain: a control
+            // can't hold others.
+            let glossary = try_consume_context::<Glossary>().filter(|g| !g.index.read().is_empty() && !super::has_click_trigger(&env.course(), &id));
+            text(&env, content, style, typed, parts, glossary)
+        }
         BlockKind::Image { src, alt, fit, filter, crop } => image(&env, src, alt, *fit, filter.as_ref(), crop.as_ref()),
         BlockKind::Video { src, provider, autoplay, captions, chapters } => {
             video(env, &block, src, *provider, *autoplay, captions, chapters)
@@ -90,14 +99,58 @@ fn plain_label(env: &Env, label: Option<&BlockLocalizedString>) -> String {
     label.map(|l| html::plain(&env.text(l))).unwrap_or_default()
 }
 
-fn text(env: &Env, content: &BlockLocalizedString, style: &TextStyle, typed: Option<f64>) -> Element {
+fn text(env: &Env, content: &BlockLocalizedString, style: &TextStyle, typed: Option<f64>, parts: Option<Frame>, glossary: Option<Glossary>) -> Element {
     let html = html::sanitize(&env.text(content));
     let html = if env.editing { html } else { html::with_values(&html, &env.view.read().values) };
+    let html = match &glossary {
+        Some(g) => g.index.read().mark(&html),
+        None => html,
+    };
+    let marks = env.editing.then(try_consume_context::<WordMarks>).flatten().and_then(|m| m.0.read().clone());
+    let html = match marks {
+        Some(m) => (m.0)(&html),
+        None => html,
+    };
     let html = match typed {
         Some(p) => html::typed(&html, p),
         None => html,
     };
-    rsx! { div { style: "{css::text(style)}", dangerous_inner_html: "{html}" } }
+    let html = match parts {
+        Some(f) => html::in_parts(&html, |i, n| f.part_css(i, n)),
+        None => html,
+    };
+    let html = html::in_one_flow(&html);
+    let Some(Glossary { show, .. }) = glossary else {
+        return rsx! { div { style: "{css::text(style)}", dangerous_inner_html: "{html}" } };
+    };
+    let look_up = move |at: Option<(f64, f64)>| {
+        spawn(async move {
+            if let Some(i) = super::term(at).await {
+                show.call(i);
+            }
+        });
+    };
+    rsx! {
+        div {
+            style: "{css::text(style)}",
+            dangerous_inner_html: "{html}",
+            onclick: move |e| {
+                let p = e.client_coordinates();
+                look_up(Some((p.x, p.y)));
+            },
+            // The block this is in keeps Enter and Space from the course's triggers.
+            onkeydown: move |e| {
+                let space = matches!(e.key(), Key::Character(ref c) if c == " ");
+                if space {
+                    // Not a scroll of the page.
+                    e.prevent_default();
+                }
+                if space || e.key() == Key::Enter {
+                    look_up(None);
+                }
+            },
+        }
+    }
 }
 
 fn image(env: &Env, src: &MediaSrc, alt: &BlockLocalizedString, fit: ImageBlockFit, filter: Option<&ImageFilter>, crop: Option<&ImageCrop>) -> Element {

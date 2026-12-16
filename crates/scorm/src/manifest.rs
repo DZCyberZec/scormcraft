@@ -140,7 +140,18 @@ fn parse(root: Node, pkg: &Package) -> Result<Manifest, ImportError> {
         notes.push("manifest has no organization title".into());
     }
     let (resources, resource_order) = parse_resources(root);
-    Ok(Manifest { version, schema_version, title, description: lom.description, language: lom.language, items, resources, resource_order, mastery, notes })
+    Ok(Manifest {
+        version,
+        schema_version,
+        title,
+        description: lom.description,
+        language: lom.language,
+        items,
+        resources,
+        resource_order,
+        mastery,
+        notes,
+    })
 }
 
 fn detect_version(root: Node, schema_version: Option<&str>) -> ScormVersion {
@@ -167,7 +178,9 @@ fn detect_version(root: Node, schema_version: Option<&str>) -> ScormVersion {
 
 fn default_organization<'a, 'b>(orgs: Node<'a, 'b>) -> Option<Node<'a, 'b>> {
     let wanted = attr(orgs, "default");
-    wanted.and_then(|d| children(orgs, "organization").find(|o| attr(*o, "identifier") == Some(d))).or_else(|| child(orgs, "organization"))
+    wanted
+        .and_then(|d| children(orgs, "organization").find(|o| attr(*o, "identifier") == Some(d)))
+        .or_else(|| child(orgs, "organization"))
 }
 
 /// Items nest at most this deep in a manifest; deeper trees are refused
@@ -258,9 +271,7 @@ fn mastery_from_sequencing(seq: Node, notes: &mut Vec<String>) -> Option<f64> {
 // ---------------------------------------------------------------------------
 
 fn parse_resources(root: Node) -> (HashMap<String, Resource>, Vec<String>) {
-    let Some(res_root) = child(root, "resources") else {
-        return Default::default();
-    };
+    let Some(res_root) = child(root, "resources") else { return Default::default() };
     let root_base = base_of(root, "");
     let group_base = base_of(res_root, &root_base);
     let all: Vec<(String, Resource)> = children(res_root, "resource")
@@ -312,22 +323,14 @@ struct Lom {
 /// LOM metadata from the manifest's `<metadata>`, inline or in the file
 /// named by `<adlcp:location>`.
 fn lom_metadata(root: Node, pkg: &Package) -> Lom {
-    let Some(meta) = child(root, "metadata") else {
-        return Lom::default();
-    };
+    let Some(meta) = child(root, "metadata") else { return Lom::default() };
     let inline = read_lom(meta);
     if inline.title.is_some() || inline.description.is_some() || inline.language.is_some() {
         return inline;
     }
-    let Some(location) = child(meta, "location").map(text) else {
-        return Lom::default();
-    };
-    let Some(path) = Package::resolve_ref(MANIFEST_PATH, &location) else {
-        return Lom::default();
-    };
-    let Some(bytes) = pkg.get(&path) else {
-        return Lom::default();
-    };
+    let Some(location) = child(meta, "location").map(text) else { return Lom::default() };
+    let Some(path) = Package::resolve_ref(MANIFEST_PATH, &location) else { return Lom::default() };
+    let Some(bytes) = pkg.get(&path) else { return Lom::default() };
     let src = crate::xml::decode(bytes);
     match parse_xml(&src) {
         Ok(doc) => read_lom(doc.root_element()),
@@ -337,11 +340,13 @@ fn lom_metadata(root: Node, pkg: &Package) -> Lom {
 
 fn read_lom(scope: Node) -> Lom {
     let general = scope.descendants().find(|n| n.is_element() && n.tag_name().name() == "general");
-    let Some(general) = general else {
-        return Lom::default();
-    };
+    let Some(general) = general else { return Lom::default() };
     let lang_string = |name: &str| child(general, name).and_then(|n| child(n, "string").or(Some(n))).map(text).filter(|t| !t.is_empty());
-    Lom { title: lang_string("title"), description: lang_string("description"), language: child(general, "language").map(text).filter(|t| !t.is_empty()) }
+    Lom {
+        title: lang_string("title"),
+        description: lang_string("description"),
+        language: child(general, "language").map(text).filter(|t| !t.is_empty()),
+    }
 }
 
 #[cfg(test)]

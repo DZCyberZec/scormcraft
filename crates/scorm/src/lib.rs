@@ -62,15 +62,9 @@ pub fn import_limited(bytes: &[u8], max_expanded: u64) -> Result<Imported, Impor
 }
 
 /// Like [`import_limited`], building with a language chosen by the caller so
-/// the labels the importer generates (Submit, ...) are in it. `language`
-/// always applies; `default_language` only when the package declares none
-/// (or `en`).
+/// the labels the importer generates are in it. `language` always applies;
+/// `default_language` only when the package declares none.
 pub fn import_with_language(bytes: &[u8], max_expanded: u64, language: Option<&str>, default_language: Option<&str>) -> Result<Imported, ImportError> {
-    let pick = |declared: Option<&str>| match (language, declared) {
-        (Some(l), _) => Some(l.to_owned()),
-        (None, None | Some("en")) => default_language.map(str::to_owned).or_else(|| declared.map(str::to_owned)),
-        (None, Some(d)) => Some(d.to_owned()),
-    };
     if bytes.len() > MAX_INPUT_BYTES {
         return Err(ImportError::TooLarge);
     }
@@ -85,12 +79,20 @@ pub fn import_with_language(bytes: &[u8], max_expanded: u64, language: Option<&s
         lossless::Embedded::Unusable(why) => notes.push(why),
         lossless::Embedded::Absent => {}
     }
+    // The manifest, in the language the import is to use.
+    let read_manifest = || {
+        manifest::read(&pkg).map(|mut m| {
+            m.language = language.map(str::to_owned).or(m.language).or_else(|| default_language.map(str::to_owned));
+            m
+        })
+    };
     // Rise 360 draws its pages with scripts, so its course data is read directly.
     // If that conversion yields nothing or an invalid course, the ordinary manifest path still runs.
     if let Some((path, data)) = rise::detect(&pkg, &mut notes) {
-        let manifest = manifest::read(&pkg).ok();
-        let lang = pick(manifest.as_ref().and_then(|m| m.language.as_deref()));
+        let manifest = read_manifest().ok();
         let scorm_version = manifest.as_ref().map(|m| m.version);
+        // Without a readable manifest the caller's language still labels the course.
+        let lang = manifest.as_ref().map_or_else(|| language.or(default_language).map(str::to_owned), |m| m.language.clone());
         if let Ok(built) = rise::build(&pkg, &path, &data, manifest, lang.as_deref()) {
             match Course::from_value(built.course) {
                 Ok(course) => {
@@ -101,10 +103,7 @@ pub fn import_with_language(bytes: &[u8], max_expanded: u64, language: Option<&s
             }
         }
     }
-    let mut manifest = manifest::read(&pkg)?;
-    if let Some(l) = pick(manifest.language.as_deref()) {
-        manifest.language = Some(l);
-    }
+    let manifest = read_manifest()?;
     let (built, scorm_version) = (build::build(&pkg, &manifest)?, Some(manifest.version));
     notes.extend(built.notes);
     match Course::from_value(built.course) {
@@ -121,6 +120,24 @@ mod tests {
     use super::*;
     use crate::archive::testing::zip_of;
     use crate::build::tests::{package, MANIFEST};
+
+    #[test]
+    fn the_chosen_language_wins_and_the_default_only_fills_in() {
+        let lang = |l, d| import_with_language(&package(&[("a.html", b"<p>a</p>"), ("b.html", b"<p>b</p>")]), u64::MAX, l, d).unwrap().course.metadata.language.as_str().to_owned();
+        assert_eq!(lang(None, None), "en");
+        assert_eq!(lang(None, Some("es")), "es");
+        assert_eq!(lang(Some("fr"), Some("es")), "fr");
+        // A package that declares a language keeps it under a default.
+        let manifest = MANIFEST.replace("<metadata>", "<metadata><lom:lom xmlns:lom=\"http://ltsc.ieee.org/xsd/LOM\"><lom:general><lom:language>de</lom:language></lom:general></lom:lom>");
+        let z = zip_of(&[("imsmanifest.xml", manifest.as_bytes()), ("a.html", b"<p>a</p>"), ("b.html", b"<p>b</p>")]);
+        let got = |l, d| import_with_language(&z, u64::MAX, l, d).unwrap().course.metadata.language.as_str().to_owned();
+        assert_eq!(got(None, Some("es")), "de");
+        assert_eq!(got(Some("es"), None), "es");
+        // English that is declared is a choice like any other.
+        let manifest = manifest.replace(">de<", ">en<");
+        let z = zip_of(&[("imsmanifest.xml", manifest.as_bytes()), ("a.html", b"<p>a</p>"), ("b.html", b"<p>b</p>")]);
+        assert_eq!(import_with_language(&z, u64::MAX, None, Some("es")).unwrap().course.metadata.language.as_str(), "en");
+    }
 
     #[test]
     fn embedded_course_is_restored_exactly() {

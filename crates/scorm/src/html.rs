@@ -48,7 +48,18 @@ pub(crate) const GAP: f64 = 16.0;
 const BLOCK_H: f64 = 44.0;
 
 /// Calls and file names that mark a script as plain SCORM plumbing.
-const SCORM_MARKERS: [&str; 10] = ["lmsinitialize", "lmsfinish", "lmscommit", "lmsgetvalue", "lmssetvalue", "api_1484_11", "apiwrapper", "scormfunctions", "pipwerks", "scorm"];
+const SCORM_MARKERS: [&str; 10] = [
+    "lmsinitialize",
+    "lmsfinish",
+    "lmscommit",
+    "lmsgetvalue",
+    "lmssetvalue",
+    "api_1484_11",
+    "apiwrapper",
+    "scormfunctions",
+    "pipwerks",
+    "scorm",
+];
 
 #[derive(Clone)]
 pub(crate) enum Piece {
@@ -341,8 +352,7 @@ impl Walk<'_, '_> {
             },
             "img" => self.image(el),
             "video" | "audio" => self.media(el),
-            "div" | "section" | "article" | "main" | "header" | "footer" | "aside" | "nav" | "center" | "blockquote" | "figure" | "figcaption" | "pre" | "dl" | "dt" | "dd" | "form" | "body"
-            | "html" => {
+            "div" | "section" | "article" | "main" | "header" | "footer" | "aside" | "nav" | "center" | "blockquote" | "figure" | "figcaption" | "pre" | "dl" | "dt" | "dd" | "form" | "body" | "html" => {
                 self.line_break();
                 self.walk(el);
                 self.line_break();
@@ -384,9 +394,7 @@ impl Walk<'_, '_> {
     }
 
     fn image(&mut self, el: ElementRef) {
-        let Some(src) = el.value().attr("src") else {
-            return;
-        };
+        let Some(src) = el.value().attr("src") else { return };
         if let Some(src) = self.resolve(src, "Image") {
             self.flush();
             self.pieces.push(Piece::Image { src, alt: el.value().attr("alt").unwrap_or("").to_owned() });
@@ -395,10 +403,9 @@ impl Walk<'_, '_> {
 
     fn media(&mut self, el: ElementRef) {
         let v = el.value();
-        let src = v
-            .attr("src")
-            .map(str::to_owned)
-            .or_else(|| el.descendants().filter_map(ElementRef::wrap).find(|s| s.value().name() == "source" && s.value().attr("src").is_some()).and_then(|s| s.value().attr("src").map(str::to_owned)));
+        let src = v.attr("src").map(str::to_owned).or_else(|| {
+            el.descendants().filter_map(ElementRef::wrap).find(|s| s.value().name() == "source" && s.value().attr("src").is_some()).and_then(|s| s.value().attr("src").map(str::to_owned))
+        });
         let Some(src) = src else { return };
         if let Some(src) = self.resolve(&src, "Media file") {
             self.flush();
@@ -604,7 +611,13 @@ mod tests {
 
     #[test]
     fn interactive_or_empty_pages_are_preserved() {
-        for body in ["<script>document.write('x')</script><p>hi</p>", "<iframe src='x.html'></iframe>", "<p>q</p><input type='text'>", "<canvas></canvas><p>hi</p>", "<div></div>"] {
+        for body in [
+            "<script>document.write('x')</script><p>hi</p>",
+            "<iframe src='x.html'></iframe>",
+            "<p>q</p><input type='text'>",
+            "<canvas></canvas><p>hi</p>",
+            "<div></div>",
+        ] {
             let (out, _) = run(&[("a.html", &format!("<body>{body}</body>"))], "a.html", "T");
             assert!(matches!(out, Outcome::Preserve(_)), "{body}");
         }

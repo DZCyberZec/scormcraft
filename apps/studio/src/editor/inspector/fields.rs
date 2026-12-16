@@ -35,6 +35,7 @@ pub(crate) fn TextField(label: String, value: String, on_change: EventHandler<St
             if multiline.unwrap_or(false) {
                 textarea {
                     rows: "5",
+                    spellcheck: "true",
                     value: "{value}",
                     oninput: move |e| on_change.call(e.value()),
                     onblur: move |_| on_done.call(()),
@@ -43,6 +44,7 @@ pub(crate) fn TextField(label: String, value: String, on_change: EventHandler<St
             } else {
                 input {
                     r#type: "text",
+                    spellcheck: "true",
                     value: "{value}",
                     oninput: move |e| on_change.call(e.value()),
                     onblur: move |_| on_done.call(()),
@@ -93,7 +95,7 @@ pub(crate) fn color_view(value: Option<&Color>, colors: &scormcraft_core::schema
 /// A theme colour shows by its name ("Theme text") with the colour it
 /// currently resolves to, never as `var(...)`.
 #[component]
-pub(super) fn ColorField(label: String, value: Option<Color>, on_change: EventHandler<Option<Color>>, on_done: EventHandler<()>) -> Element {
+pub(crate) fn ColorField(label: String, value: Option<Color>, on_change: EventHandler<Option<Color>>, on_done: EventHandler<()>) -> Element {
     let doc = use_context::<crate::editor::Doc>();
     let theme = doc.course.read().theme.clone();
     let theme_name = value.as_ref().and_then(|c| theme_color_label(c.as_str()));

@@ -49,6 +49,9 @@ pub struct Shared<'p> {
     pub locale: LocaleKey,
     /// Author variables by Storyline guid.
     pub vars: HashMap<String, (Id, VarType)>,
+    /// The quizzes' score variables (`Quiz1.ScorePercent`). Triggers can test
+    /// these, and nothing can set them.
+    pub score_vars: HashMap<String, Id>,
     /// SCORMCraft slide ids by Storyline slide guid.
     pub slides: HashMap<String, Id>,
     /// Slide background colours by layout guid.

@@ -91,6 +91,8 @@ fn MoreMenu() -> Element {
             MenuItem { icon: "paste", label: tr("Paste"), hint: "⌘V", disabled: !can_paste, onclick: move |_| actions::paste(ui, doc) }
             MenuItem { icon: "duplicate", label: tr("Duplicate"), hint: "⌘D", disabled: !selected, onclick: move |_| actions::duplicate(doc) }
             MenuItem { icon: "select", label: tr("Select all"), hint: "⌘A", onclick: move |_| actions::select_all(doc) }
+            MenuItem { icon: "search", label: tr("Find and replace…"), hint: "⌘F", onclick: move |_| ui.find_dialog.set(true) }
+            MenuItem { icon: "spelling", label: tr("Check spelling…"), hint: "F7", onclick: move |_| ui.spelling_dialog.set(true) }
             hr {}
             MenuItem { icon: "duplicate", label: tr("Duplicate slide"), onclick: move |_| actions::duplicate_slide(doc) }
             MenuItem { icon: "delete", label: tr("Delete slide"), hint: tr("⌫ in slide list"), onclick: move |_| actions::delete_slide(doc) }
@@ -104,6 +106,7 @@ fn MoreMenu() -> Element {
             MenuItem { icon: "notes", label: if (ui.notes)() { tr("Hide notes") } else { tr("Show notes") }, onclick: move |_| ui.notes.toggle() }
             if !interface::simple() {
                 MenuItem { icon: "variable", label: tr("Variables…"), onclick: move |_| ui.variables_dialog.set(true) }
+                MenuItem { icon: "trigger", label: tr("All triggers…"), onclick: move |_| ui.trigger_list.set(true) }
             }
             MenuItem { icon: "settings", label: tr("Appearance…"), onclick: move |_| crate::skin::store::open_appearance() }
             MenuItem { icon: "info", label: tr("About SCORMCraft…"), onclick: move |_| ui.about_dialog.set(true) }

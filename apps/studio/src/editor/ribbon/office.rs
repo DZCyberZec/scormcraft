@@ -46,7 +46,9 @@ fn state(doc: Doc, ui: Ui) -> State {
         story: (ui.story)(),
         phone: (ui.phone_view)(),
         snap_guides: (ui.snap_guides)(),
+        rulers: (ui.rulers)(),
         grid: (ui.grid_show)(),
+        spelling: (ui.spelling.marks)(),
         grid_snap: (ui.grid_snap)(),
         fit: (ui.zoom)() == Zoom::Fit,
     }
@@ -85,6 +87,7 @@ pub fn run(cmd: Cmd, mut doc: Doc, mut ui: Ui) {
             ui.backstage.set(true);
         }
         Cmd::Variables => ui.variables_dialog.set(true),
+        Cmd::AllTriggers => ui.trigger_list.set(true),
         Cmd::Voiceover => ui.voiceover.set(true),
         Cmd::InsertText => actions::insert_block(doc, actions::new_text(&locale, "<p>New text</p>", actions::TEXT_FONT_SIZE), actions::TEXT_SIZE),
         Cmd::InsertShape(kind) => actions::insert_block(doc, actions::new_shape(kind), actions::SHAPE_SIZE),
@@ -97,6 +100,7 @@ pub fn run(cmd: Cmd, mut doc: Doc, mut ui: Ui) {
         Cmd::InsertContainer(layout) => actions::insert_container(doc, layout),
         Cmd::WrapSelection(layout) => actions::wrap_selection(doc, layout),
         Cmd::QuestionPool => ui.pool_dialog.set(true),
+        Cmd::QuestionFile => ui.question_file.set(true),
         Cmd::Preview => {
             ui.preview_from.set(Some(doc.slide.peek().clone()));
             doc.previewing.set(true);
@@ -120,6 +124,7 @@ pub fn run(cmd: Cmd, mut doc: Doc, mut ui: Ui) {
         Cmd::ToggleAnimations => ui.animation_pane.toggle(),
         Cmd::ToggleReview => ui.review_pane.toggle(),
         Cmd::ToggleSnapGuides => ui.snap_guides.toggle(),
+        Cmd::ToggleRulers => ui.rulers.toggle(),
         Cmd::ToggleGrid => ui.grid_show.toggle(),
         Cmd::ToggleGridSnap => ui.grid_snap.toggle(),
         Cmd::ZoomIn => ui.step_zoom(true),
@@ -128,6 +133,9 @@ pub fn run(cmd: Cmd, mut doc: Doc, mut ui: Ui) {
         Cmd::Appearance => crate::skin::store::open_appearance(),
         // A link: the button is an anchor and the browser opens it.
         Cmd::Help(_) => {}
+        Cmd::FindReplace => ui.find_dialog.set(true),
+        Cmd::CheckSpelling => ui.spelling_dialog.set(true),
+        Cmd::ToggleSpelling => ui.spelling.toggle_marks(),
         Cmd::About => ui.about_dialog.set(true),
     }
 }

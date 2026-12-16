@@ -221,12 +221,17 @@ fn catalog(domain: Domain, lang: Lang) -> &'static Catalog {
     })
 }
 
+/// Ends a text that other languages say differently for an animation than
+/// elsewhere ("Exit" the app, an object's "Exit"). Only translators see it.
+const ANIMATION_NOTE: &str = " (animation)";
+
 /// `en` in `lang` from `domain`'s catalogs, or `en` itself when it has no translation.
 pub fn lookup_in(domain: Domain, lang: Lang, en: &'static str) -> &'static str {
+    let shown = en.strip_suffix(ANIMATION_NOTE).unwrap_or(en);
     if lang == Lang::En {
-        return en;
+        return shown;
     }
-    catalog(domain, lang).get(en).copied().unwrap_or(en)
+    catalog(domain, lang).get(en).copied().unwrap_or(shown)
 }
 
 /// `en` in `lang`, from the studio's catalogs.
@@ -301,6 +306,13 @@ pub fn placeholders(text: &str) -> Vec<&str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_translators_note_is_not_shown() {
+        assert_eq!(lookup(Lang::En, "Exit (animation)"), "Exit");
+        assert_eq!(lookup(Lang::Es, "Exit (animation)"), "Salida");
+        assert_eq!(lookup(Lang::Es, "No such text (animation)"), "No such text");
+    }
 
     #[test]
     fn english_is_its_own_translation() {

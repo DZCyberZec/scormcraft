@@ -1697,6 +1697,14 @@ mod tests {
     }
 
     #[test]
+    fn a_rise_course_takes_the_language_asked_for() {
+        let rt = runtime(&one_lesson(vec![block("text", "paragraph", json!([{ "paragraph": "<p>x</p>" }]))]));
+        let z = zip_of(&[("scormcontent/runtime-data.js", &rt), ("imsmanifest.xml", b"<manifest><organizations><organization><title>T</title></organization></organizations></manifest>")]);
+        let lang = |l, d| crate::import_with_language(&z, u64::MAX, l, d).unwrap().course.metadata.language.as_str().to_owned();
+        assert_eq!((lang(None, None), lang(None, Some("es")), lang(Some("it"), Some("es"))), ("en".into(), "es".into(), "it".into()));
+    }
+
+    #[test]
     fn an_empty_rise_course_falls_back_to_the_manifest_path() {
         let rt = runtime(&json!({ "course": { "title": "C", "lessons": [] } }));
         let z = crate::build::tests::package(&[("a.html", b"<p>a</p>"), ("b.html", b"<p>b</p>"), ("scormcontent/runtime-data.js", &rt)]);

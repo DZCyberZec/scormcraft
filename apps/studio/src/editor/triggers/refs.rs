@@ -4,7 +4,7 @@
 //! cleaned up or the course would no longer validate.
 
 use scormcraft_core::schema::{
-    Block, BlockKind, Course, Slide, SlideCompletionRule, Trigger, TriggerAction, TriggerEvent, Variable, VariableType,
+    Block, BlockKind, Course, CourseCompletionRule, ScoreVariable, Slide, SlideCompletionRule, Trigger, TriggerAction, TriggerEvent, Variable, VariableType,
 };
 use scormcraft_core::Id;
 use scormcraft_edit::Op;
@@ -61,6 +61,22 @@ pub fn new_variable(variables: &[Variable], kind: VariableType) -> Variable {
     }
 }
 
+/// The quiz score variables the course doesn't have yet, ready to add.
+pub fn missing_score_variables(variables: &[Variable]) -> Vec<Variable> {
+    ScoreVariable::ALL
+        .into_iter()
+        .filter(|s| !variables.iter().any(|v| v.score() == Some(*s)))
+        .map(|s| Variable {
+            id: Id::new(),
+            name: format!("Quiz.{}", s.suffix()),
+            kind: VariableType::Number,
+            default_value: default_for(VariableType::Number),
+            scope: Default::default(),
+            system: true,
+        })
+        .collect()
+}
+
 pub fn default_for(kind: VariableType) -> scormcraft_core::schema::ScalarValue {
     use scormcraft_core::schema::ScalarValue;
     match kind {
@@ -79,7 +95,7 @@ pub struct Usage {
     pub conditions: usize,
     /// Sliders and dials bound to it.
     pub controls: usize,
-    /// Slide completion rules that test it.
+    /// Completion rules that test it, the slides' and the course's.
     pub completion: usize,
 }
 
@@ -133,6 +149,12 @@ fn completion_tests(s: &Slide, var: &Id) -> bool {
     matches!(&s.base.completion_rule, Some(SlideCompletionRule::VariableEquals { variable_id, .. }) if variable_id == var)
 }
 
+/// How many of the course's own completion rules test a variable.
+fn course_rules_on(course: &Course, var: &Id) -> usize {
+    let rules = course.completion.iter().flat_map(|c| &c.course_rules);
+    rules.filter(|r| matches!(r, CourseCompletionRule::Custom { variable_id, .. } if variable_id == var)).count()
+}
+
 pub fn usage_of(course: &Course, var: &Id) -> Usage {
     let mut u = Usage::default();
     for (_, _, here) in places_of(course, var) {
@@ -141,6 +163,7 @@ pub fn usage_of(course: &Course, var: &Id) -> Usage {
         u.controls += here.controls;
         u.completion += here.completion;
     }
+    u.completion += course_rules_on(course, var);
     u
 }
 
@@ -203,6 +226,13 @@ pub fn delete_ops(course: &Course, var: &Id) -> Vec<Op> {
             }
             ops.push(Op::ReplaceBlock { block: unbound });
         }
+    }
+    if course_rules_on(course, var) > 0 {
+        let mut completion = course.completion.clone().unwrap_or_default();
+        completion.course_rules.retain(|r| !matches!(r, CourseCompletionRule::Custom { variable_id, .. } if variable_id == var));
+        // Back to the default: with no rules left nothing could complete it.
+        let completion = (!completion.course_rules.is_empty()).then_some(completion);
+        ops.push(Op::SetCompletion { completion });
     }
     let rest: Vec<Variable> = course.variables.iter().filter(|v| &v.id != var).cloned().collect();
     ops.push(Op::SetVariables { variables: rest });
@@ -279,6 +309,20 @@ mod tests {
         assert_eq!(usage_of(&c, &id(51)).triggers, 1);
         assert!(usage_of(&course(), &id(50)).is_unused());
         assert_eq!(Usage::default().describe(), "");
+    }
+
+    #[test]
+    fn a_course_rule_is_a_use_and_goes_with_its_variable() {
+        use scormcraft_core::schema::CompletionConfig;
+        let mut c = course();
+        let rule = CourseCompletionRule::Custom { variable_id: id(50), operator: ComparisonOperator::Ge, value: ScalarValue::Number(1.0) };
+        c.completion = Some(CompletionConfig { course_rules: vec![rule, CourseCompletionRule::AllSlides], ..Default::default() });
+        assert_eq!(usage_of(&c, &id(50)).completion, 1);
+        for op in delete_ops(&c, &id(50)) {
+            scormcraft_edit::apply(&mut c, op).unwrap();
+        }
+        assert_eq!(c.completion.as_ref().unwrap().course_rules, [CourseCompletionRule::AllSlides]);
+        c.check().unwrap();
     }
 
     #[test]

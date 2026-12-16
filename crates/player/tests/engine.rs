@@ -241,6 +241,60 @@ fn a_wrong_answer_can_go_to_its_remediation_slide_even_when_navigation_is_locked
     assert_eq!(entered(&p.handle(Input::Remediate { question_id: iid(111) })), [iid(10)]);
 }
 
+/// The review slide here is after the question and off to the side, and Back
+/// is not allowed: without the way back the learner would be stuck there.
+#[test]
+fn a_review_leads_back_to_the_question() {
+    let c = course(
+        vec![
+            slide(9, json!({})),
+            json!({ "id": id(11), "name": "Q", "type": "quiz", "question": {
+                "id": id(111), "type": "true-false", "prompt": { "en": "?" }, "correctAnswer": true, "maxAttempts": 0,
+                "remediation": { "slideId": id(20) } } }),
+            slide(20, json!({})),
+            slide(21, json!({})),
+        ],
+        json!({ "navigation": { "mode": "locked", "allowBack": false } }),
+    );
+    let mut p = Player::new(c.clone(), 1);
+    p.handle(Input::Start);
+    assert_eq!(refused(&p.handle(Input::ReturnFromReview)), Some(Refusal::UnknownTarget), "nothing is being reviewed");
+    p.handle(Input::Next);
+    p.handle(Input::Submit { id: iid(111), answer: Answer::TrueFalse(false) });
+    p.handle(Input::Remediate { question_id: iid(111) });
+    assert_eq!(p.state().review_return, Some(iid(11)));
+    // It holds over more than one slide, and over closing the course.
+    p.handle(Input::Next);
+    assert_eq!(p.current_slide().id(), &iid(21));
+    let mut p = Player::resume(c, p.state().clone());
+    assert_eq!(entered(&p.handle(Input::ReturnFromReview)), [iid(11)]);
+    assert_eq!(p.state().review_return, None);
+    assert_eq!(p.state().history, [0], "Back goes where it did before the review");
+    // And the question can be answered again.
+    p.handle(Input::Submit { id: iid(111), answer: Answer::TrueFalse(true) });
+    assert_eq!(p.score(), Some(100.0));
+}
+
+#[test]
+fn walking_back_to_the_question_ends_the_review() {
+    let c = course(
+        vec![
+            slide(10, json!({})),
+            json!({ "id": id(11), "name": "Q", "type": "quiz", "question": {
+                "id": id(111), "type": "true-false", "prompt": { "en": "?" }, "correctAnswer": true,
+                "remediation": { "slideId": id(10) } } }),
+        ],
+        json!({}),
+    );
+    let mut p = Player::new(c, 1);
+    p.handle(Input::Start);
+    p.handle(Input::Next);
+    p.handle(Input::Submit { id: iid(111), answer: Answer::TrueFalse(false) });
+    p.handle(Input::Remediate { question_id: iid(111) });
+    p.handle(Input::Next);
+    assert_eq!((p.current_slide().id(), &p.state().review_return), (&iid(11), &None));
+}
+
 #[test]
 fn retry_clears_answers_and_returns_to_the_first_question() {
     let c = course(
@@ -1488,27 +1542,6 @@ fn an_enormous_slide_with_a_state_listener_stops_the_chain_early() {
     assert!(fx.iter().any(|e| matches!(e, Effect::TriggerLimit { .. })));
 }
 
-/// The gate the Rise importer builds: Next locked on slide start until the video ends, and not locked again on a revisit.
-#[test]
-fn a_video_gate_refuses_next_until_the_media_ends_and_stays_open_on_a_revisit() {
-    let video = json!({ "id": id(30), "type": "video", "src": "media/v.mp4", "position": { "x": 0, "y": 0 }, "size": { "width": 10, "height": 10 } });
-    let gate = json!([
-        { "id": id(40), "event": { "type": "slideStart" }, "conditions": [{ "variableId": id(50), "operator": "==", "value": false }],
-          "actions": [{ "type": "lockNavigation", "direction": "next" }] },
-        { "id": id(41), "event": { "type": "mediaComplete", "objectId": id(30) },
-          "actions": [{ "type": "unlockNavigation", "direction": "next" }, { "type": "setVariable", "variableId": id(50), "value": true }] }
-    ]);
-    let vars = json!({ "variables": [{ "id": id(50), "name": "done-1", "type": "boolean", "defaultValue": false }] });
-    let c = course(vec![slide(10, json!({ "blocks": [video], "triggers": gate })), slide(11, json!({})), slide(12, json!({}))], vars);
-    let mut p = Player::new(c, 1);
-    p.handle(Input::Start);
-    assert_eq!(refused(&p.handle(Input::Next)), Some(Refusal::Locked));
-    p.handle(Input::MediaEnded { block_id: iid(30) });
-    assert_eq!(entered(&p.handle(Input::Next)), [iid(11)]);
-    assert_eq!(entered(&p.handle(Input::Prev)), [iid(10)]);
-    assert_eq!(entered(&p.handle(Input::Next)), [iid(11)], "a finished slide does not lock again");
-}
-
 // ---------------------------------------------------------------------------
 // Video guard
 // ---------------------------------------------------------------------------
@@ -1619,8 +1652,29 @@ fn completed_and_media_complete_wait_for_the_timer() {
     assert!(fx.iter().any(|e| matches!(e, Effect::Status { completed: true, .. })));
 }
 
-/// The Rise gate (lock Next on slide start, unlock on the video's end) under the guard, the video ended early.
-fn rise_player() -> Player {
+/// The gate the Rise importer builds: Next locked on slide start until the video ends, and not locked again on a revisit.
+#[test]
+fn a_video_gate_refuses_next_until_the_media_ends_and_stays_open_on_a_revisit() {
+    let video = json!({ "id": id(30), "type": "video", "src": "media/v.mp4", "position": { "x": 0, "y": 0 }, "size": { "width": 10, "height": 10 } });
+    let gate = json!([
+        { "id": id(40), "event": { "type": "slideStart" }, "conditions": [{ "variableId": id(50), "operator": "==", "value": false }],
+          "actions": [{ "type": "lockNavigation", "direction": "next" }] },
+        { "id": id(41), "event": { "type": "mediaComplete", "objectId": id(30) },
+          "actions": [{ "type": "unlockNavigation", "direction": "next" }, { "type": "setVariable", "variableId": id(50), "value": true }] }
+    ]);
+    let vars = json!({ "variables": [{ "id": id(50), "name": "done-1", "type": "boolean", "defaultValue": false }] });
+    let c = course(vec![slide(10, json!({ "blocks": [video], "triggers": gate })), slide(11, json!({})), slide(12, json!({}))], vars);
+    let mut p = Player::new(c, 1);
+    p.handle(Input::Start);
+    assert_eq!(refused(&p.handle(Input::Next)), Some(Refusal::Locked));
+    p.handle(Input::MediaEnded { block_id: iid(30) });
+    assert_eq!(entered(&p.handle(Input::Next)), [iid(11)]);
+    assert_eq!(entered(&p.handle(Input::Prev)), [iid(10)]);
+    assert_eq!(entered(&p.handle(Input::Next)), [iid(11)], "a finished slide does not lock again");
+}
+
+/// A gate (lock Next on slide start, unlock on the video's end) under the guard, the video ended early.
+fn gate_player() -> Player {
     let gate = json!([
         { "id": id(40), "event": { "type": "slideStart" }, "conditions": [{ "variableId": id(50), "operator": "==", "value": false }],
           "actions": [{ "type": "lockNavigation", "direction": "next" }] },
@@ -1635,29 +1689,29 @@ fn rise_player() -> Player {
     p
 }
 
-fn rise_guarded() -> Player {
-    let mut p = rise_player();
+fn gate_guarded() -> Player {
+    let mut p = gate_player();
     at(&mut p, 10_000.0, Input::MediaEnded { block_id: iid(30) });
     assert_eq!(refused(&at(&mut p, 11_000.0, Input::Next)), Some(Refusal::VideoGuard));
     p
 }
 
 #[test]
-fn a_rise_gate_opens_on_next_once_the_early_end_is_let_through() {
-    let mut p = rise_guarded();
+fn a_trigger_gate_opens_on_next_once_the_early_end_is_let_through() {
+    let mut p = gate_guarded();
     assert_eq!(entered(&at(&mut p, 240_000.0, Input::Next)), [iid(11)]);
 }
 
 #[test]
-fn a_rise_gate_opens_on_a_tick_once_the_early_end_is_let_through() {
-    let mut p = rise_guarded();
+fn a_trigger_gate_opens_on_a_tick_once_the_early_end_is_let_through() {
+    let mut p = gate_guarded();
     at(&mut p, 240_000.0, Input::Tick { ms: 50.0 });
     assert_eq!(entered(&at(&mut p, 240_050.0, Input::Next)), [iid(11)]);
 }
 
 #[test]
-fn a_rise_gate_opens_when_the_video_ends_after_the_timer_ran_out() {
-    let mut p = rise_player();
+fn a_trigger_gate_opens_when_the_video_ends_after_the_timer_ran_out() {
+    let mut p = gate_player();
     at(&mut p, 236_000.0, Input::MediaEnded { block_id: iid(30) });
     assert_eq!(entered(&at(&mut p, 237_000.0, Input::Next)), [iid(11)]);
 }
@@ -1811,4 +1865,86 @@ fn the_guard_setting_is_written_only_when_on_and_the_saved_set_only_when_used() 
     let mut used = old.clone();
     used.guard_cleared.insert(iid(11));
     assert_eq!(serde_json::to_value(&used).unwrap()["guardCleared"], json!([id(11)]));
+}
+
+/// Two true/false questions, the five score variables and a plain one.
+fn scored_course(triggers: Value) -> Arc<Course> {
+    let quiz = |n: u32| {
+        json!({ "id": id(n), "name": "Q", "type": "quiz", "triggers": triggers.clone(), "question": {
+            "id": id(n + 100), "type": "true-false", "prompt": { "en": "?" }, "correctAnswer": true } })
+    };
+    let score = |n: u32, name: &str| json!({ "id": id(n), "name": name, "type": "number", "defaultValue": 0, "system": true });
+    course(
+        vec![quiz(10), quiz(11), json!({ "id": id(12), "name": "Results", "type": "results", "retryAllowed": true, "maxRetries": 1 })],
+        json!({
+            "navigation": { "mode": "free" }, "scoring": { "passingScore": 60 },
+            "variables": [
+                score(50, "Quiz1.ScorePercent"), score(51, "Quiz1.PassPercent"), score(52, "Quiz1.ScorePoints"),
+                score(53, "Quiz1.PassPoints"), score(54, "Quiz1.MaxPoints"),
+                { "id": id(60), "name": "passed", "type": "boolean", "defaultValue": false },
+                { "id": id(61), "name": "Mine.ScorePercent", "type": "number", "defaultValue": 7 }
+            ]
+        }),
+    )
+}
+
+fn number(p: &Player, n: u32) -> f64 {
+    match p.state().variables.get(&iid(n)) {
+        Some(ScalarValue::Number(x)) => *x,
+        other => panic!("{other:?}"),
+    }
+}
+
+fn answer(p: &mut Player, q: u32, b: bool) -> Vec<Effect> {
+    p.handle(Input::Submit { id: iid(q), answer: Answer::TrueFalse(b) })
+}
+
+#[test]
+fn score_variables_follow_the_answers_and_a_retry() {
+    let c = scored_course(json!([]));
+    let mut p = Player::new(c.clone(), 1);
+    // The pass mark and the points are there before anything is answered.
+    let points = number(&p, 54);
+    assert!(points > 0.0);
+    assert_eq!((number(&p, 50), number(&p, 51), number(&p, 53)), (0.0, 60.0, (points * 0.6).ceil()));
+    p.handle(Input::Start);
+    let fx = answer(&mut p, 110, true);
+    assert!(fx.contains(&Effect::VariableChanged { variable_id: iid(50), value: ScalarValue::Number(50.0) }), "{fx:?}");
+    assert_eq!((number(&p, 50), number(&p, 52)), (50.0, points / 2.0));
+
+    // They come back right after a resume, whatever the save says.
+    let mut saved = p.state().clone();
+    saved.variables = Player::new(c.clone(), 1).state().variables.clone();
+    assert_eq!(number(&Player::resume(c, saved), 50), 50.0);
+
+    p.handle(Input::Next);
+    p.handle(Input::Next);
+    p.handle(Input::Retry);
+    assert_eq!((number(&p, 50), number(&p, 52)), (0.0, 0.0));
+    assert_eq!(number(&p, 61), 7.0, "an author's own variable is left alone, whatever its name");
+}
+
+#[test]
+fn nothing_but_the_player_sets_a_score_variable() {
+    let set = json!([{ "id": id(70), "event": { "type": "slideStart" },
+        "actions": [{ "type": "setVariable", "variableId": id(50), "value": 100, "operator": "set" }] }]);
+    let mut p = Player::new(scored_course(set), 1);
+    let fx = p.handle(Input::Start);
+    assert!(!fx.iter().any(|e| matches!(e, Effect::VariableChanged { .. })), "{fx:?}");
+    p.handle(Input::SetVariable { variable_id: iid(50), value: ScalarValue::Number(100.0) });
+    assert_eq!(number(&p, 50), 0.0);
+}
+
+#[test]
+fn a_trigger_can_branch_on_the_score_reaching_the_pass_mark() {
+    let passed = json!([{ "id": id(70), "event": { "type": "variableChange", "variableId": id(50) },
+        "conditions": [{ "variableId": id(50), "operator": ">=", "value": 0, "compareVariableId": id(51) }],
+        "actions": [{ "type": "setVariable", "variableId": id(60), "value": true, "operator": "set" }] }]);
+    let mut p = Player::new(scored_course(passed), 1);
+    p.handle(Input::Start);
+    answer(&mut p, 110, true);
+    assert_eq!(p.state().variables.get(&iid(60)), Some(&ScalarValue::Bool(false)), "50% is under the mark");
+    p.handle(Input::Next);
+    answer(&mut p, 111, true);
+    assert_eq!(p.state().variables.get(&iid(60)), Some(&ScalarValue::Bool(true)));
 }

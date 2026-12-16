@@ -97,8 +97,14 @@ pub fn media_kind(mime: &str, src: MediaSrc) -> BlockKind {
 }
 
 /// Insert a block of `size`, centred on the current slide, and select it.
-pub fn insert_block(doc: Doc, kind: BlockKind, size: Size) {
+pub fn insert_block(doc: Doc, mut kind: BlockKind, size: Size) {
     let Some(slide) = doc.current_slide() else { return };
+    // Black words on a dark slide can't be seen.
+    if let BlockKind::Text { style, .. } = &mut kind {
+        if let Some(color) = scormcraft_a11y::text_color_on(&slide, &doc.course.peek().theme, &style.color) {
+            style.color = color;
+        }
+    }
     let stage = doc.course.peek().stage_size;
     let at = Position {
         x: ((stage.width as f64 - size.width) / 2.0).round(),
@@ -465,7 +471,7 @@ pub fn layout_slide(layout: Layout, locale: &str, stage: scormcraft_core::schema
 }
 
 /// (scene id, index) just after the selected slide.
-fn after_current(doc: Doc) -> Option<(Id, usize)> {
+pub fn after_current(doc: Doc) -> Option<(Id, usize)> {
     let course = doc.course.peek();
     let current = doc.slide.peek();
     course.scenes.iter().find_map(|s| s.slides.iter().position(|sl| sl.id() == &*current).map(|i| (s.id.clone(), i + 1)))
@@ -553,6 +559,7 @@ pub fn set_transition(doc: Doc, kind: TransitionType) {
             kind,
             duration: s.base.transition.as_ref().map(|t| t.duration).unwrap_or(TRANSITION_MS),
             easing: Easing::Ease,
+            reverse_on_back: s.base.transition.as_ref().is_some_and(|t| t.reverse_on_back),
         });
     });
     doc.seal();

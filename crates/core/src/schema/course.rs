@@ -449,6 +449,10 @@ pub struct Theme {
     pub text_styles: Vec<TextStylePreset>,
     #[serde(default)]
     pub button_styles: Vec<ButtonStylePreset>,
+    /// The `textStyles` and `buttonStyles` the author saved, by id. They stay
+    /// when another design is applied. (Added in 1.7.0.)
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub saved_styles: Vec<Id>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub question_chrome: Option<QuestionChrome>,
     /// The theme pack this theme was applied from, if any.
@@ -472,6 +476,7 @@ impl Default for Theme {
             background_stack: None,
             text_styles: Vec::new(),
             button_styles: Vec::new(),
+            saved_styles: Vec::new(),
             question_chrome: None,
             pack: None,
             player: None,
@@ -492,6 +497,7 @@ impl Validate for Theme {
         v.unique_by("textStyles", &self.text_styles, |p| p.id.clone(), "text style id");
         v.each("buttonStyles", &self.button_styles, MAX_ITEMS);
         v.unique_by("buttonStyles", &self.button_styles, |p| p.id.clone(), "button style id");
+        v.count("savedStyles", self.saved_styles.len(), 0, MAX_ITEMS * 2);
         v.nested("questionChrome", &self.question_chrome);
         v.nested("player", &self.player);
     }

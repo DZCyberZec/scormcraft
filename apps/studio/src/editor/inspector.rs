@@ -6,7 +6,9 @@
 mod asset_picker;
 pub(crate) use asset_picker::UploadButton;
 mod block;
+mod completion;
 pub(crate) mod fields;
+mod question_settings;
 mod flow;
 mod slide;
 mod states;
@@ -21,6 +23,7 @@ use crate::trf;
 use block::BlockPanel;
 use slide::{CoursePanel, SlidePanel};
 pub(crate) use asset_picker::AssetPicker;
+pub(crate) use fields::ColorField;
 pub(crate) use block::type_label;
 pub(crate) use slide::{CourseLanguage, NavigationSetting, PassingScoreSetting, QuestionsSetting, VideoGuardSetting};
 pub(crate) use slide::CourseSettings;

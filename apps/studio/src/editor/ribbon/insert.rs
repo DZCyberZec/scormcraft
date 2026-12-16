@@ -76,6 +76,7 @@ pub fn InsertTools(compact: Option<bool>) -> Element {
                         MenuItem { icon: "text", label: tr("Fill in the blank slide"), onclick: move |_| actions::new_slide(doc, Layout::FillInBlank) }
                         MenuItem { icon: "hotspot", label: tr("Drag and drop slide"), onclick: move |_| actions::new_slide(doc, Layout::DragDrop) }
                         MenuItem { icon: "scene", label: tr("Question pool from slides…"), onclick: move |_| { let mut ui = ui; ui.pool_dialog.set(true) } }
+                        MenuItem { icon: "upload", label: tr("Questions from a spreadsheet…"), onclick: move |_| { let mut ui = ui; ui.question_file.set(true) } }
                     }
                 }
                 ToolUpload { icon: "picture", title: tr("Add a picture"), accept: "image/*", on_pick: move |e| upload_and_insert(doc, e) }
@@ -120,6 +121,7 @@ pub fn InsertTools(compact: Option<bool>) -> Element {
                 MenuItem { icon: "text", label: tr("Fill in the blank"), onclick: move |_| actions::new_slide(doc, Layout::FillInBlank) }
                 MenuItem { icon: "hotspot", label: tr("Drag and drop"), onclick: move |_| actions::new_slide(doc, Layout::DragDrop) }
                 MenuItem { icon: "scene", label: tr("Question pool from slides…"), onclick: move |_| { let mut ui = ui; ui.pool_dialog.set(true) } }
+                MenuItem { icon: "upload", label: tr("Questions from a spreadsheet…"), onclick: move |_| { let mut ui = ui; ui.question_file.set(true) } }
             }
             ComponentsMenu {}
         }

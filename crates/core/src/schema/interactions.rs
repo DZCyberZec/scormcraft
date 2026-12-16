@@ -350,6 +350,48 @@ pub struct Variable {
     pub system: bool,
 }
 
+/// The quiz score as a variable the player keeps up to date. A `system` number
+/// variable is one when its name ends in `.ScorePercent` (or another of these),
+/// the way Storyline names them (`Quiz1.ScorePercent`). Triggers can test it but
+/// not set it. Every one reads the whole course's score.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ScoreVariable {
+    ScorePoints,
+    ScorePercent,
+    MaxPoints,
+    PassPoints,
+    PassPercent,
+}
+
+impl ScoreVariable {
+    pub const ALL: [ScoreVariable; 5] =
+        [Self::ScorePercent, Self::PassPercent, Self::ScorePoints, Self::PassPoints, Self::MaxPoints];
+
+    /// The last part of its name.
+    pub fn suffix(self) -> &'static str {
+        match self {
+            Self::ScorePoints => "ScorePoints",
+            Self::ScorePercent => "ScorePercent",
+            Self::MaxPoints => "MaxPoints",
+            Self::PassPoints => "PassPoints",
+            Self::PassPercent => "PassPercent",
+        }
+    }
+
+    /// The one a name such as `Quiz1.ScorePercent` stands for.
+    pub fn from_name(name: &str) -> Option<Self> {
+        let (_, last) = name.rsplit_once('.')?;
+        Self::ALL.into_iter().find(|s| s.suffix() == last)
+    }
+}
+
+impl Variable {
+    /// Which part of the score this variable holds, if the player manages it.
+    pub fn score(&self) -> Option<ScoreVariable> {
+        (self.system && self.kind == VariableType::Number).then(|| ScoreVariable::from_name(&self.name)).flatten()
+    }
+}
+
 impl Validate for Variable {
     fn validate(&self, v: &mut Validator) {
         v.len_between("name", &self.name, 1, MAX_NAME);
@@ -497,7 +539,10 @@ pub struct TimelineEntry {
     pub animation: AnimationType,
     #[serde(default = "ease")]
     pub easing: Easing,
-    /// Custom CSS properties to tween.
+    /// Properties the effect moves from one value to another, on top of
+    /// whatever `animation` does (`none` for just these): `x` and `y` in
+    /// stage pixels, `scale` (1 is full size), `rotate` in degrees,
+    /// `opacity` from 0 to 1 and `blur` in pixels. Others are ignored.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub properties: Option<BTreeMap<String, PropertyTween>>,
     /// Times the effect plays back to back; `duration` is one play.
@@ -509,6 +554,10 @@ pub struct TimelineEntry {
     /// The point the effect scales and turns around; the centre if unset.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<Origin>,
+    /// Play the effect on each paragraph or bullet of a text in turn, each
+    /// taking an equal share of `duration`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub by_paragraph: bool,
 }
 
 impl TimelineEntry {
@@ -524,6 +573,7 @@ impl TimelineEntry {
             repeat: 1,
             alternate: false,
             origin: None,
+            by_paragraph: false,
         }
     }
 
