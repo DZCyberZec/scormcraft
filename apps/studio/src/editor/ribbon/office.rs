@@ -95,6 +95,7 @@ pub fn run(cmd: Cmd, mut doc: Doc, mut ui: Ui) {
         Cmd::InsertContainer(layout) => actions::insert_container(doc, layout),
         Cmd::WrapSelection(layout) => actions::wrap_selection(doc, layout),
         Cmd::QuestionPool => ui.pool_dialog.set(true),
+        Cmd::QuestionFile => ui.question_file.set(true),
         Cmd::Preview => {
             ui.preview_from.set(Some(doc.slide.peek().clone()));
             doc.previewing.set(true);

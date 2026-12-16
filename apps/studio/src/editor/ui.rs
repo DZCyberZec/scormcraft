@@ -124,6 +124,8 @@ pub struct Ui {
     pub design_gallery: Signal<bool>,
     /// The dialog that gathers quiz slides into a question pool.
     pub pool_dialog: Signal<bool>,
+    /// The dialog that adds questions from a spreadsheet.
+    pub question_file: Signal<bool>,
     /// The canvas shows the slide as a phone held upright lays it out.
     pub phone_view: Signal<bool>,
     /// The Classic ribbon's open tab (see `ribbon/commands.rs`).
@@ -183,6 +185,7 @@ impl Ui {
             review_pane: Signal::new(false),
             design_gallery: Signal::new(false),
             pool_dialog: Signal::new(false),
+            question_file: Signal::new(false),
             phone_view: Signal::new(false),
             ribbon_tab: Signal::new(TabId::Home),
             ribbon_collapsed: Signal::new(false),

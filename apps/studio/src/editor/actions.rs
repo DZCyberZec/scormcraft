@@ -464,7 +464,7 @@ pub fn layout_slide(layout: Layout, locale: &str, stage: scormcraft_core::schema
 }
 
 /// (scene id, index) just after the selected slide.
-fn after_current(doc: Doc) -> Option<(Id, usize)> {
+pub fn after_current(doc: Doc) -> Option<(Id, usize)> {
     let course = doc.course.peek();
     let current = doc.slide.peek();
     course.scenes.iter().find_map(|s| s.slides.iter().position(|sl| sl.id() == &*current).map(|i| (s.id.clone(), i + 1)))

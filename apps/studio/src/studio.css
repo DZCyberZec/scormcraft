@@ -950,6 +950,10 @@ details.studio-section[open] summary { margin-bottom: 6px; }
 
 /* Question pools: picking slides, and the draw slide's question list. */
 .pool-pick { list-style: none; margin: 8px 0 12px; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 280px; overflow: auto; }
+.question-file-pick { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
+.question-file-problems { margin: 4px 0 12px; padding-left: 18px; max-height: 180px; overflow: auto; }
+.question-file-how { border: 0; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.question-file-how legend { padding: 0 0 4px; font-weight: 600; }
 .pool-pick .review-check { align-items: flex-start; line-height: 1.4; }
 .pool-questions { margin: 8px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
 .pool-questions li { display: flex; flex-direction: column; gap: 2px; }

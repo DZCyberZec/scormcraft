@@ -68,6 +68,7 @@ pub enum Cmd {
     InsertContainer(ContainerLayout),
     WrapSelection(ContainerLayout),
     QuestionPool,
+    QuestionFile,
     FindReplace,
     // Publish
     Preview,
@@ -134,6 +135,7 @@ impl Cmd {
             Cmd::InsertMarker,
             Cmd::InsertEmbed,
             Cmd::QuestionPool,
+            Cmd::QuestionFile,
             Cmd::FindReplace,
             Cmd::Preview,
             Cmd::Present,
@@ -243,6 +245,7 @@ impl Menu {
                 let mut v: Vec<Entry> = QUESTION_LAYOUTS.iter().map(|&l| item(Cmd::NewSlide(l), l.label(), l.icon())).collect();
                 v.push(Entry::Rule);
                 v.push(item(Cmd::QuestionPool, mark("Question pool from slides…"), "scene"));
+                v.push(item(Cmd::QuestionFile, mark("Questions from a spreadsheet…"), "upload"));
                 v
             }
         }
