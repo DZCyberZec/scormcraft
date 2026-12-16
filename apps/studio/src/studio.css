@@ -1150,7 +1150,10 @@ a.studio-button { text-decoration: none; display: inline-flex; align-items: cent
 .about a:hover { text-decoration-thickness: 2px; }
 .about-thanks { align-self: stretch; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line-soft); display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .about-thanks h3 { margin: 0; font-size: 12px; font-weight: 700; color: var(--ink); }
-.about-people { list-style: none; margin: 0; padding: 0; max-height: 160px; overflow: auto; display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; }
+.about-people { list-style: none; margin: 0; padding: 0; max-height: 160px; overflow: auto; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 8px; }
+.about-people li { list-style: none; }
+.about-people li > a, .about-people li:not(:has(a)) { display: inline-block; padding: 3px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--ink); font-size: 13px; text-decoration: none; }
+.about-people li > a:hover { border-color: var(--accent); color: var(--accent); }
 .about-join { margin: 0; color: var(--muted); font-size: 12px; }
 
 /* Galleries and folded groups in the ribbon. A gallery shows a fixed window of

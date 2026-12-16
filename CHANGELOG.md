@@ -8,6 +8,7 @@ What changed in each SCORMCraft release, newest first. The format follows
 
 ### Added
 
+- Help > About thanks everyone who has written code for SCORMCraft, each name linking to them on GitHub. Thank you, Daniele Zecca (@DZCyberZec), for Rise 360 import, the Italian studio, the video guard, choosing an imported course's language and the Simple / Advanced interface.
 - The look of questions belongs to the theme, and can be changed under File > Player: the header band, the answers' border, corners and picked colour, the Submit button's words, and a picture in the panel. Gradients and pictures in a theme now show; only plain colours did (#63).
 - Matching and drag-and-drop questions are really dragged: answers are tiles the learner drags to their places, by mouse or touch. A tile can also be picked and then its place picked, which is how it works from the keyboard. They were drop-down lists (#63).
 - Add questions from a spreadsheet: Insert > Quiz > Questions from a spreadsheet reads a CSV file of multiple-choice, true or false, fill-in-the-blank and matching questions, as slides or as a pool to draw from. Rows it can't use are listed with the reason, and there is an example file to start from (#63).
