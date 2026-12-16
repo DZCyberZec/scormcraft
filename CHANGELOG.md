@@ -26,6 +26,7 @@ What changed in each SCORMCraft release, newest first. The format follows
 
 ### Fixed
 
+- The updater could leave the old copy of the app behind when two of its steps ran at the same moment.
 - The Format pane's Weight list shows and offers every weight, from Thin to the heaviest. A semi-bold or extra-bold heading used to read "Regular" there.
 - **The contrast check sees what the learner sees.** It follows the order the player paints in: a text's own fill, shapes inside groups, layers over the slide, hidden panels and stacked backgrounds all count, and text over a picture is left alone instead of reported. It also checks words coloured inside a text, not just the text's main colour.
 
