@@ -122,10 +122,14 @@ pub fn FlipTools() -> Element {
 #[component]
 pub fn GridMenuItems() -> Element {
     let mut ui = use_context::<Ui>();
+    let doc = use_context::<Doc>();
     let size = (ui.grid_size)();
     rsx! {
         div { class: "popover-title", {tr("Guides and grid")} }
         MenuItem { icon: "select", label: state(mark("Smart guides"), (ui.snap_guides)()), onclick: move |_| ui.snap_guides.toggle() }
+        MenuItem { icon: "ruler", label: state(mark("Rulers and guides"), (ui.rulers)()), onclick: move |_| ui.rulers.toggle() }
+        MenuItem { icon: "ruler", label: state(mark("Lock guides"), (ui.guides_locked)()), onclick: move |_| ui.guides_locked.toggle() }
+        MenuItem { icon: "delete", label: tr("Remove this slide's guides"), onclick: move |_| super::rulers::clear(doc) }
         MenuItem { icon: "grid", label: state(mark("Show grid"), (ui.grid_show)()), onclick: move |_| ui.grid_show.toggle() }
         MenuItem { icon: "grid", label: state(mark("Snap to grid"), (ui.grid_snap)()), onclick: move |_| ui.grid_snap.toggle() }
         for n in GRID_SIZES {

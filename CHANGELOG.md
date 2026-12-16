@@ -8,6 +8,7 @@ What changed in each SCORMCraft release, newest first. The format follows
 
 ### Added
 
+- **Rulers and guides** (#58). Turn on Rulers on the View tab, then drag a guide from a ruler onto the slide. Objects snap to guides, and guides snap to objects, the slide's centre and the grid. Arrow keys move a focused guide, Delete or dragging it off the slide removes it, and they can be locked. Guides are saved with the slide and learners never see them.
 - **Saved styles** (#58). Save a text's or a button's look under a name in the Format pane, then give it to others from the style list. "Update the style" restyles everything that uses it. Your styles stay when you switch to another design. Course format 1.7.0 (`theme.savedStyles`).
 - **Move objects between a slide and its layers** from the right-click menu. Their effects move with them, and triggers keep working.
 - **Copy as CSS** in the same menu copies an object's look, with theme colours and fonts written out.

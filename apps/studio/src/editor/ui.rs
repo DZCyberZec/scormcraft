@@ -102,6 +102,10 @@ pub struct Ui {
     /// Smart guides: snap to other blocks and the slide while dragging.
     pub snap_guides: Signal<bool>,
     /// Paint the grid on the canvas, and snap drags to it.
+    /// Rulers along the slide, with the guides dragged from them.
+    pub rulers: Signal<bool>,
+    /// Guides stay put until unlocked.
+    pub guides_locked: Signal<bool>,
     pub grid_show: Signal<bool>,
     pub grid_snap: Signal<bool>,
     /// Grid spacing, in stage pixels.
@@ -164,6 +168,8 @@ impl Ui {
             slide_props: Signal::new(None),
             layer_props: Signal::new(None),
             snap_guides: Signal::new(true),
+            rulers: Signal::new(false),
+            guides_locked: Signal::new(false),
             grid_show: Signal::new(false),
             grid_snap: Signal::new(false),
             grid_size: Signal::new(GRID_SIZES[1]),

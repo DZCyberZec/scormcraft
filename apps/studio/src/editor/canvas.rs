@@ -8,6 +8,7 @@ mod frame;
 mod geom;
 mod inline_text;
 mod motion_overlay;
+pub mod rulers;
 mod tools;
 
 use std::collections::BTreeSet;
@@ -70,11 +71,14 @@ fn scene_of(doc: Doc, ui: Ui, free: bool, scale: f64, measured: &Measured) -> Sc
         .map(|(b, hit)| (b.id().clone(), hit.map_or_else(|| block_bounds(&b), |h| h.rect), b.base.locked))
         .collect();
     let grid = (*ui.grid_snap.peek() && !free).then(|| *ui.grid_size.peek() as f64);
+    let lines = slide.as_ref().and_then(|s| s.base.guides.clone()).filter(|_| *ui.rulers.peek() && !free).unwrap_or_default();
     Scene {
         stage: Rect::new(0.0, 0.0, stage.width as f64, stage.height as f64),
         blocks,
         guides: *ui.snap_guides.peek() && !free,
         grid,
+        upright: lines.vertical.into_iter().map(f64::from).collect(),
+        flat: lines.horizontal.into_iter().map(f64::from).collect(),
         threshold: geom::SNAP_PX / scale,
         scale,
     }
@@ -121,6 +125,10 @@ pub fn Canvas() -> Element {
     // Smart guides and the marquee, drawn while a drag is under way.
     let mut guides = use_signal(Vec::<Guide>::new);
     let mut marquee = use_signal(|| None::<Rect>);
+    // A guide being dragged out of a ruler, or along the slide.
+    let pull = use_signal(|| None::<rulers::Pull>);
+    // The canvas itself, to give it the keyboard.
+    let mut root = use_signal(|| None::<Rc<MountedData>>);
     // The motion path bend point selected for deleting, as (path, index).
     let mut bend = use_signal(|| None::<(Id, usize)>);
     // The overlay's element, to turn client coordinates into stage ones.
@@ -202,7 +210,22 @@ pub fn Canvas() -> Element {
     let layer_name = active.as_ref().and_then(|id| slide.base.layers.iter().find(|l| &l.id == id)).map(|l| l.name.clone());
     let grid = (ui.grid_show)().then(|| (ui.grid_size)() as f64);
 
+    let focus_canvas = move || {
+        if let Some(el) = root.peek().clone() {
+            spawn(async move { let _ = el.set_focus(true).await; });
+        }
+    };
     let on_move = move |e: PointerEvent| {
+        if pull.peek().is_some() {
+            let p = e.client_coordinates();
+            let free = e.modifiers().alt() || e.modifiers().meta();
+            let mut scene = scene_of(doc, ui, free, scale, &measured.peek());
+            // Not to other guides, itself included.
+            (scene.upright, scene.flat) = (Vec::new(), Vec::new());
+            let targets = scene.targets(&[]);
+            rulers::pull_to(pull, (p.x, p.y), scale, |vertical, at| geom::snap_line(at, vertical, &targets, scene.threshold));
+            return;
+        }
         let Some(d) = drag.peek().clone() else { return };
         let p = e.client_coordinates();
         let delta = ((p.x - d.start.0) / scale, (p.y - d.start.1) / scale);
@@ -222,6 +245,11 @@ pub fn Canvas() -> Element {
     // Ending a drag on the canvas drops a flow child where the bar is;
     // leaving the canvas cancels that.
     let mut end_drag = move |drop_it: bool| {
+        if pull.peek().is_some() {
+            rulers::let_go(doc, pull, drop_it);
+            // The guide may be gone, and the keyboard's place with it.
+            focus_canvas();
+        }
         if drag.peek().is_some() {
             drag.set(None);
             guides.set(Vec::new());
@@ -244,6 +272,7 @@ pub fn Canvas() -> Element {
             class: if (ui.zoom)() == Zoom::Fit { "canvas fit" } else { "canvas" },
             tabindex: "0",
             "aria-label": tr("Slide canvas"),
+            onmounted: move |e| root.set(Some(e.data())),
             onkeydown: move |e: KeyboardEvent| canvas_keys(ui, doc, bend, measured, e),
             onresize: move |e| {
                 if let Ok(size) = e.get_content_box_size() {
@@ -325,6 +354,10 @@ pub fn Canvas() -> Element {
                         }
                     }
                     super::review::CanvasPins { scale }
+                }
+                if (ui.rulers)() {
+                    rulers::Rulers { scale, stage, pull, on_grab: move |_| focus_canvas() }
+                    rulers::GuideLines { scale, stage, pull, on_gone: move |_| focus_canvas() }
                 }
             }
             if let Some(name) = &layer_name {
