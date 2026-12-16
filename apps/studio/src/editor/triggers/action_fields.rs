@@ -254,7 +254,7 @@ fn url_fields(url: &str, target: LinkTarget, set: Callback<TriggerAction>) -> El
                 placeholder: "https://",
                 value: "{url}",
                 oninput: move |e| set.call(TriggerAction::OpenUrl { url: e.value(), target }),
-                onkeydown: move |e| e.stop_propagation(),
+                onkeydown: crate::editor::dialog::keep_key,
             }
         }
         Select {
@@ -290,7 +290,7 @@ fn feedback_fields(message: &LocalizedString, style: FeedbackStyle, l: &Lookup, 
                     m.0.insert(language.clone(), e.value());
                     set.call(TriggerAction::ShowFeedback { message: m, style });
                 },
-                onkeydown: move |e| e.stop_propagation(),
+                onkeydown: crate::editor::dialog::keep_key,
             }
         }
         Select {
@@ -324,7 +324,7 @@ fn class_fields(target: &Id, class_name: &str, l: &Lookup, set: Callback<Trigger
                 r#type: "text",
                 value: "{class_name}",
                 oninput: move |e| set.call(TriggerAction::AddClass { target_id: target_now.clone(), class_name: e.value() }),
-                onkeydown: move |e| e.stop_propagation(),
+                onkeydown: crate::editor::dialog::keep_key,
             }
         }
     }

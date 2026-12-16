@@ -187,7 +187,7 @@ fn reach_fields(cue: Option<Id>, time: Option<f64>, layer: Option<Id>, l: &Looku
                             set.call(TriggerEvent::TimelineReach { cue_point_id: None, time: Some((s * 1000.0).round()), layer_id: for_time.clone() })
                         }
                     },
-                    onkeydown: move |e| e.stop_propagation(),
+                    onkeydown: crate::editor::dialog::keep_key,
                 }
             }
             if !hint.is_empty() {

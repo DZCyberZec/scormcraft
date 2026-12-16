@@ -66,6 +66,7 @@ pub fn VariablesDialog(on_close: EventHandler<()>) -> Element {
     let mut new_kind = use_signal(|| VariableType::Number);
     let dom_id = use_hook(|| a11y::next_id("variables"));
     a11y::use_return_focus();
+    use_context_provider(|| crate::editor::dialog::InDialog);
     let course = doc.course.read().clone();
     let rows: Vec<(Variable, Usage)> = course.variables.iter().map(|v| (v.clone(), usage_of(&course, &v.id))).collect();
     let full = rows.len() >= MAX_VARIABLES;
@@ -204,7 +205,7 @@ fn VariableRow(var: Variable, usage: Usage) -> Element {
                     class: if error.is_some() { "invalid" } else { "" },
                     oninput: rename,
                     onblur: leave,
-                    onkeydown: move |e| e.stop_propagation(),
+                    onkeydown: crate::editor::dialog::keep_key,
                 }
             }
             if !locked {

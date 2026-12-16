@@ -105,6 +105,7 @@ fn MoreMenu() -> Element {
             MenuItem { icon: "notes", label: if (ui.notes)() { tr("Hide notes") } else { tr("Show notes") }, onclick: move |_| ui.notes.toggle() }
             if !interface::simple() {
                 MenuItem { icon: "variable", label: tr("Variables…"), onclick: move |_| ui.variables_dialog.set(true) }
+                MenuItem { icon: "trigger", label: tr("All triggers…"), onclick: move |_| ui.trigger_list.set(true) }
             }
             MenuItem { icon: "settings", label: tr("Appearance…"), onclick: move |_| crate::skin::store::open_appearance() }
             MenuItem { icon: "info", label: tr("About SCORMCraft…"), onclick: move |_| ui.about_dialog.set(true) }

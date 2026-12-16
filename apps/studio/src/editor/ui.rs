@@ -68,6 +68,9 @@ pub struct Ui {
     pub about_dialog: Signal<bool>,
     /// Find and Replace, and what it last looked for.
     pub find_dialog: Signal<bool>,
+    /// The list of every trigger in the course, and what it is narrowed to.
+    pub trigger_list: Signal<bool>,
+    pub trigger_filter: Signal<super::triggers::Filter>,
     pub find_terms: Signal<super::find_replace::Terms>,
     pub notes: Signal<bool>,
     pub timeline: Signal<bool>,
@@ -150,6 +153,8 @@ impl Ui {
             variables_dialog: Signal::new(false),
             about_dialog: Signal::new(false),
             find_dialog: Signal::new(false),
+            trigger_list: Signal::new(false),
+            trigger_filter: Signal::new(Default::default()),
             find_terms: Signal::new(Default::default()),
             notes: Signal::new(true),
             timeline: Signal::new(false),
