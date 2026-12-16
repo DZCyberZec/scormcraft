@@ -330,6 +330,12 @@ details.studio-section[open] summary { margin-bottom: 6px; }
 .statusbar-zoom > button:not(.statusbar-toggle) { appearance: none; border: 0; background: none; width: 24px; height: 24px; border-radius: 50%; cursor: pointer; font-size: 15px; color: var(--ink); }
 .statusbar-zoom > button:not(.statusbar-toggle):hover { background: var(--press); }
 .statusbar-zoom input[type=range] { width: 120px; accent-color: var(--accent); }
+/* No room for every word (more so in longer languages): the icons stay, and
+   their names are still read out. */
+@media (max-width: 1280px) {
+  .statusbar-toggle > .studio-icon + span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .statusbar-zoom input[type=range] { width: 90px; }
+}
 .statusbar-percent { min-width: 38px; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 500; }
 
 /* Context menus and dialogs */

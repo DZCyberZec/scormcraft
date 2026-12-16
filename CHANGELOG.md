@@ -37,6 +37,7 @@ What changed in each SCORMCraft release, newest first. The format follows
 
 ### Fixed
 
+- The studio no longer scrolls sideways in a narrow window: below 1280px the status bar shows its buttons as icons.
 - After the last try, matching, drag-and-drop and fill-in-the-blank questions show the right answer, as the message says they do.
 - A matching question whose terms share an answer no longer marks the learner wrong for picking the "other" one.
 - Matching questions shuffle their answers. They were only listed backwards, so the last answer always belonged to the first term.
