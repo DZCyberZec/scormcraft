@@ -54,6 +54,7 @@ pub enum Cmd {
     ChangeDesign,
     MakeMaster,
     Variables,
+    AllTriggers,
     Voiceover,
     // Insert
     InsertText,
@@ -123,6 +124,7 @@ impl Cmd {
             Cmd::ChangeDesign,
             Cmd::MakeMaster,
             Cmd::Variables,
+            Cmd::AllTriggers,
             Cmd::Voiceover,
             Cmd::InsertText,
             Cmd::InsertButton,
@@ -431,7 +433,13 @@ const SLIDES: &[Group] = &[
             Big(btn(MakeMaster, mark("Slide Master"), mark("Slide master: make one from this slide"), "slide")),
         ],
     },
-    Group { name: mark("Course"), items: &[Big(btn(Variables, mark("Variables"), mark("Variables: create and manage the course's variables"), "variable"))] },
+    Group {
+        name: mark("Course"),
+        items: &[
+            Big(btn(Variables, mark("Variables"), mark("Variables: create and manage the course's variables"), "variable")),
+            Big(btn(AllTriggers, mark("All Triggers"), mark("Every trigger in the course: search, check and change many at once"), "trigger")),
+        ],
+    },
 ];
 
 const ANIMATIONS: &[Group] = &[

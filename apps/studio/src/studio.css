@@ -624,6 +624,8 @@ details.studio-section[open] summary { margin-bottom: 6px; }
 .trigger-then { color: var(--muted); }
 .trigger-when { color: var(--muted); font-size: 12px; }
 .trigger-text em { font-style: normal; color: var(--accent-text); font-weight: 600; }
+.trigger-row-off .find-result-text p { opacity: .6; }
+.trigger-row-problem { display: block; margin-top: 2px; }
 .trigger-missing { color: var(--bad); font-weight: 600; }
 .trigger-badges { display: flex; gap: 4px; flex-wrap: wrap; }
 .trigger-badges:empty { display: none; }

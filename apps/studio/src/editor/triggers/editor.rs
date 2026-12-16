@@ -32,6 +32,7 @@ pub fn TriggerEditor(draft: TriggerDraft) -> Element {
     let mut save_error = use_signal(|| None::<String>);
     let dom_id = use_hook(|| a11y::next_id("trigger-editor"));
     a11y::use_return_focus();
+    use_context_provider(|| crate::editor::dialog::InDialog);
     let course = doc.course.read().clone();
     let Some(slide) = course.find_slide(&draft.slide) else { return rsx! {} };
     let l = Lookup::new(&course, slide);
@@ -252,7 +253,7 @@ fn OptionsSection(trigger: Signal<Trigger>) -> Element {
                         let v = e.value();
                         trigger.write().name = (!v.trim().is_empty()).then_some(v);
                     },
-                    onkeydown: move |e| e.stop_propagation(),
+                    onkeydown: crate::editor::dialog::keep_key,
                 }
             }
         }

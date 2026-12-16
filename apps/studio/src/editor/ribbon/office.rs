@@ -82,6 +82,7 @@ pub fn run(cmd: Cmd, mut doc: Doc, mut ui: Ui) {
             masters::make_master(doc, &id);
         }
         Cmd::Variables => ui.variables_dialog.set(true),
+        Cmd::AllTriggers => ui.trigger_list.set(true),
         Cmd::Voiceover => ui.voiceover.set(true),
         Cmd::InsertText => actions::insert_block(doc, actions::new_text(&locale, "<p>New text</p>", actions::TEXT_FONT_SIZE), actions::TEXT_SIZE),
         Cmd::InsertShape(kind) => actions::insert_block(doc, actions::new_shape(kind), actions::SHAPE_SIZE),

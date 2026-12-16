@@ -55,7 +55,7 @@ pub fn Select(label: String, value: String, options: Vec<Opt>, on_change: EventH
                 class: if known { "" } else { "invalid" },
                 "aria-invalid": if known { "false" } else { "true" },
                 onchange: move |e| on_change.call(e.value()),
-                onkeydown: move |e| e.stop_propagation(),
+                onkeydown: crate::editor::dialog::keep_key,
                 if !known {
                     option { value: "{value}", selected: true, {tr("⚠ Not available")} }
                 }
@@ -102,7 +102,7 @@ pub fn ValueField(label: String, kind: VariableType, value: ScalarValue, on_chan
                         step: "any",
                         value: "{super::lookup::number(n)}",
                         oninput: move |e| if let Ok(v) = e.value().parse::<f64>() { if v.is_finite() { on_change.call(ScalarValue::Number(v)) } },
-                        onkeydown: move |e| e.stop_propagation(),
+                        onkeydown: crate::editor::dialog::keep_key,
                     }
                 }
             }
@@ -116,7 +116,7 @@ pub fn ValueField(label: String, kind: VariableType, value: ScalarValue, on_chan
                         r#type: "text",
                         value: "{s}",
                         oninput: move |e| on_change.call(ScalarValue::String(e.value())),
-                        onkeydown: move |e| e.stop_propagation(),
+                        onkeydown: crate::editor::dialog::keep_key,
                     }
                 }
             }
