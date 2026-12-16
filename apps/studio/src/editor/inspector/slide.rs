@@ -442,15 +442,17 @@ const MAX_PASSING_SCORE: f64 = 100.0;
 /// Course settings, collapsed under the slide's properties.
 #[component]
 pub(super) fn CoursePanel() -> Element {
+    // Built once opened: checking the completion rules plays the course's start.
+    let mut open = use_signal(|| false);
     rsx! {
-        details { class: "studio-section",
+        details { class: "studio-section", ontoggle: move |_| open.toggle(),
             summary { {tr("Course settings")} }
-            CourseSettings {}
+            if open() { CourseSettings {} }
         }
     }
 }
 
-/// The course's title, navigation mode and passing score.
+/// The course's title, navigation mode, passing score and completion rules.
 #[component]
 pub(crate) fn CourseSettings() -> Element {
     let doc = use_context::<Doc>();
@@ -533,6 +535,7 @@ pub(crate) fn CourseSettings() -> Element {
                 },
                 on_done: done,
             }
+            super::completion::CompletionRules {}
         }
     }
 }
