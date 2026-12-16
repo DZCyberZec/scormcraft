@@ -12,6 +12,7 @@ use scormcraft_core::{Color, Validate};
 use scormcraft_edit::Op;
 
 use super::player_content::{GlossaryCard, ResourcesCard};
+use super::player_questions::QuestionsCard;
 use super::ribbon::home::FONTS;
 use super::Doc;
 use crate::i18n::{mark, tr};
@@ -240,6 +241,7 @@ pub fn PlayerPage() -> Element {
                         }
                     }
                 }
+                QuestionsCard { message }
                 SubtitlesCard { message }
                 GlossaryCard { message }
                 ResourcesCard { message }
@@ -434,8 +436,7 @@ fn Preview(phone: bool) -> Element {
     let start_at = doc.slide.read().clone();
     let base = crate::api::media_base(&doc.tenant.read());
     let mut shown = (*course).clone();
-    // Any slide can be shown, whatever the course's navigation rules say.
-    shown.navigation.mode = scormcraft_core::schema::NavigationMode::Free;
+    super::preview::open_every_slide(&mut shown);
     let class = if phone { "player-preview phone" } else { "player-preview" };
     rsx! {
         div { class: "{class}", "aria-label": tr("Player preview"),

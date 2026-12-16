@@ -25,6 +25,7 @@ mod xapi;
 
 pub use app::{Player, STYLES};
 pub use i18n::lang_for;
+pub use look::question_look;
 /// An audio element in the Mac app's window, driven from Rust.
 #[cfg(not(target_arch = "wasm32"))]
 pub use native::Audio as NativeAudio;

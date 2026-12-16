@@ -23,6 +23,7 @@ use crate::trf;
 use block::BlockPanel;
 use slide::{CoursePanel, SlidePanel};
 pub(crate) use asset_picker::AssetPicker;
+pub(crate) use fields::ColorField;
 pub(crate) use block::type_label;
 pub(crate) use slide::CourseSettings;
 

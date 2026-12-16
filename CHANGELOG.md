@@ -8,6 +8,7 @@ What changed in each SCORMCraft release, newest first. The format follows
 
 ### Added
 
+- The look of questions belongs to the theme, and can be changed under File > Player: the header band, the answers' border, corners and picked colour, the Submit button's words, and a picture in the panel. Gradients and pictures in a theme now show; only plain colours did (#63).
 - Matching and drag-and-drop questions are really dragged: answers are tiles the learner drags to their places, by mouse or touch. A tile can also be picked and then its place picked, which is how it works from the keyboard. They were drop-down lists (#63).
 - Add questions from a spreadsheet: Insert > Quiz > Questions from a spreadsheet reads a CSV file of multiple-choice, true or false, fill-in-the-blank and matching questions, as slides or as a pool to draw from. Rows it can't use are listed with the reason, and there is an example file to start from (#63).
 - Quiz questions: set how many tries a learner gets (for one question or the whole course), the points a wrong answer costs, and what learners are told after a right answer, a wrong one, or one answer in particular. The player already did all three, but only imported courses could use them (#63).
@@ -37,6 +38,8 @@ What changed in each SCORMCraft release, newest first. The format follows
 
 ### Fixed
 
+- The preview under File > Player opens on the slide being edited in a course with locked scenes, not on the first slide with "That part of the course isn't available yet".
+- Words on a picked answer stay readable when the theme gives it a dark colour.
 - The studio no longer scrolls sideways in a narrow window: below 1280px the status bar shows its buttons as icons.
 - After the last try, matching, drag-and-drop and fill-in-the-blank questions show the right answer, as the message says they do.
 - A matching question whose terms share an answer no longer marks the learner wrong for picking the "other" one.
