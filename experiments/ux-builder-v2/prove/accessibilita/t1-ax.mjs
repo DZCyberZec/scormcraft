@@ -7,7 +7,7 @@ const sez = async (titolo, sel) => { out.push(`\n===== ${titolo} =====`); out.pu
 const click = async (sel) => { await b.clicSel(sel); await pausa(400); };
 await b.vai(BASE);
 // galleria modelli (dalla pagina vuota)
-await click('.porta:not(.principale)'); await sez('A galleria modelli', 'dialog');
+await click('.vuoto-modello'); await sez('A galleria modelli', 'dialog');
 await b.tasto('Escape'); await pausa(200);
 // scorciatoie
 await b.clicTesto('button','Scorciatoie da tastiera'); await pausa(400); await sez('B finestra scorciatoie', 'dialog'); await b.tasto('Escape'); await pausa(200);

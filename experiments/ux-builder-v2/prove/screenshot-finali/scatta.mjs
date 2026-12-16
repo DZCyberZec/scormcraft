@@ -46,8 +46,8 @@ for (const mis of misure) {
   await b.vai(URL_APP, 1300);
   // 01 pagina vuota, primo accesso
   await foto('01-pagina-vuota', mis);
-  // 02 libreria aperta (clic vero su "Parti da zero")
-  await b.clicSel('.porta.principale'); await attesa(500);
+  // 02 libreria aperta (clic vero su "Aggiungi blocco")
+  await b.clicSel('.vuoto-aggiungi'); await attesa(500);
   await foto('02-libreria-blocchi', mis);
   // costruzione della lezione con clic veri
   await b.clicSel('dialog[open] .tessera[data-tipo="titolo"]'); await attesa(300);
@@ -114,9 +114,9 @@ for (const mis of misure) {
   await b.clicTesto('button', 'Smartphone'); await attesa(700);
   await foto('11-anteprima-smartphone', mis);
   await b.clicTesto('button', 'Modifica'); await attesa(500);
-  // 07 galleria modelli: lezione nuova vuota -> "Parti da un modello"
+  // 07 galleria modelli: lezione nuova vuota -> "Usa un modello"
   await b.clicSel('[aria-label^="Nuova lezione in"]'); await attesa(600);
-  await b.clicTesto('button', 'Parti da un modello'); await attesa(700);
+  await b.clicTesto('button', 'Usa un modello'); await attesa(700);
   await foto('07-galleria-modelli', mis);
   await b.tasto('Escape', 0, false); await attesa(400);
   // torna alla prima lezione dall'indice
@@ -147,7 +147,7 @@ for (const mis of misure) {
 
   // 15 salvataggio non ripristinabile: corso vero salvato, poi la busta in memoria viene portata a v:2 ("versione piu recente"); la ricarica tiene una copia e lo dice
   await b.vai(URL_APP, 1300);
-  await b.clicSel('.porta.principale'); await attesa(500);
+  await b.clicSel('.vuoto-aggiungi'); await attesa(500);
   await b.clicSel('dialog[open] .tessera[data-tipo="titolo"]'); await attesa(300);
   await b.scrivi('Lavorare bene al videoterminale'); await attesa(1200);
   await b.js(`(()=>{const k=${JSON.stringify(CHIAVE)};const o=JSON.parse(localStorage.getItem(k));o.v=2;localStorage.setItem(k,JSON.stringify(o))})()`);
@@ -155,7 +155,7 @@ for (const mis of misure) {
   await foto('15-salvataggio-quarantena', mis);
   // 16 due schede: B (scheda vera) modifica e salva; A mostra l'avviso e smette di salvare
   await b.vai(URL_APP, 1300);
-  await b.clicSel('.porta.principale'); await attesa(500);
+  await b.clicSel('.vuoto-aggiungi'); await attesa(500);
   await b.clicSel('dialog[open] .tessera[data-tipo="titolo"]'); await attesa(300);
   await b.scrivi('Lavorare bene al videoterminale'); await attesa(1200);
   const B = await secondaScheda(URL_APP); await attesa(1200);

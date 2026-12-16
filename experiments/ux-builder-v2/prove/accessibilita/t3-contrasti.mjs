@@ -9,9 +9,9 @@ const fmt = (r) => { const l = [`  testo controllato: ${r.testoTot}, sotto sogli
   for (const c of r.controlli) l.push(`   COMPONENTE ${c.tipo} ${c.el} ${JSON.stringify({ bordo: c.bordo, riemp: c.riempimento, ic: c.rapporto })} ${c.nota}`); return l.join('\n'); };
 const stato = async (nome, sel = 'body') => { log(`\n--- ${nome} ---`); log(fmt(await b.js(CONTRASTI(sel)))); };
 await b.vai(BASE); await stato('S1 pagina vuota');
-await b.clicTesto('button', 'Parti da un modello'); await pausa(400); await stato('S2 galleria modelli', 'dialog'); await b.tasto('Escape'); await pausa(200);
+await b.clicTesto('button', 'Usa un modello'); await pausa(400); await stato('S2 galleria modelli', 'dialog'); await b.tasto('Escape'); await pausa(200);
 await b.clicTesto('button', 'Scorciatoie da tastiera'); await pausa(400); await stato('S3 scorciatoie', 'dialog'); await b.tasto('Escape'); await pausa(200);
-await b.clicTesto('button', 'Parti da zero'); await pausa(400); await stato('S4 libreria', 'dialog'); await b.tasto('Escape'); await pausa(200);
+await b.clicTesto('button', 'Aggiungi blocco'); await pausa(400); await stato('S4 libreria', 'dialog'); await b.tasto('Escape'); await pausa(200);
 await tutti12(b); await b.js("__builder.bu.impostaUi('pannelloProprieta', true)"); await pausa(300);
 const qid = await b.js("__builder.stato().blocchi.find(x=>x.tipo==='quiz').id"); await b.js(`__builder.bu.seleziona('${qid}')`); await pausa(300);
 await stato('S5 12 blocchi + pannello (quiz selezionato)');

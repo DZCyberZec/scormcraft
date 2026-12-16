@@ -70,22 +70,15 @@
 .menu-voce small { display: block; margin-top: 2px; font-size: 12px; line-height: 1.35; color: var(--inchiostro-2); }
 .menu-voce .i { margin-top: 2px; color: var(--abete); }
 
-/* ---------- pagina vuota ---------- */
-.invito { padding: var(--s6) var(--s6) var(--s5); border: 1.5px dashed var(--bordo); border-radius: var(--r-l); background: var(--incavo); color: var(--inchiostro); text-align: center; font-family: var(--sans); font-size: 14px; line-height: 1.45; }
-.invito h2 { font: 700 26px/1.25 var(--serif); margin-bottom: var(--s2); letter-spacing: -.01em; }
-.invito > p { max-width: 460px; margin: 0 auto var(--s5); color: var(--inchiostro-2); font-size: 15.5px; line-height: 1.55; }
-.porte { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: var(--s4); margin-bottom: var(--s5); }
-.porta { display: flex; flex-direction: column; align-items: center; gap: var(--s2); min-height: 200px; padding: var(--s4); border: 1px solid var(--bordo); border-radius: var(--r-l); background: var(--foglio); color: var(--inchiostro); text-align: center; }
-.porta:hover { background: var(--abete-tinta); border-color: var(--abete); }
-.porta.principale { border: 2px solid var(--abete); }
-.porta strong { font: 700 18px/1.25 var(--serif); }
-.porta span { color: var(--inchiostro-2); font-size: 13.5px; }
-.porta-ill { width: 170px; height: 112px; }
-.rapidi { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: var(--s2); padding-top: var(--s4); border-top: 1px solid var(--linea); }
-.rapidi > span { width: 100%; font-size: 13px; color: var(--inchiostro-2); }
-.chip { display: inline-flex; align-items: center; gap: 6px; min-height: var(--bersaglio); padding: 0 var(--s3); border: 1px solid var(--bordo); border-radius: var(--r-pill); background: var(--foglio); font-size: 14px; }
-.chip:hover { background: var(--abete-tinta); border-color: var(--abete); }
-.chip .i { color: var(--abete); }
+/* ---------- pagina vuota: si scrive subito (titolo e primo paragrafo); sotto, due strade distinte ---------- */
+.invito { margin-top: var(--s2); font-family: var(--sans); font-size: 14px; line-height: 1.45; color: var(--inchiostro); }
+.vuoto-testo { min-height: 5em; margin: 0 -16px; padding: 8px 16px; border-radius: var(--r-m); font-family: var(--tema-font); font-size: var(--tema-font-base); line-height: var(--tema-interlinea); color: var(--tema-testo); }
+.vuoto-testo:hover { background: color-mix(in srgb, var(--tema-testo) 4%, transparent); }
+.vuoto-azioni { display: flex; flex-wrap: wrap; gap: var(--s3); margin-top: var(--s5); padding-top: var(--s4); border-top: 1px solid var(--linea); }
+.vuoto-azioni .btn { min-height: 44px; padding: 0 var(--s5); font-size: 15px; font-weight: 600; }
+.vuoto-modello { border: 1.5px solid var(--abete); color: var(--abete); background: var(--foglio); } /* seconda strada: contorno, mai alla pari del pulsante pieno */
+.vuoto-modello:hover { background: var(--abete-tinta); }
+.vuoto-aiuto { margin-top: var(--s3); color: var(--inchiostro-2); font-size: 13.5px; }
 
 /* miniature (un solo accento) */
 .ill { display: block; width: 100%; height: auto; }
@@ -105,10 +98,14 @@
 .nota { font-size: 13px; color: var(--inchiostro-2); line-height: 1.45; }
 
 /* ---------- messaggi di stato ---------- */
-.avvisi { position: absolute; left: 50%; bottom: var(--s5); z-index: 20; transform: translateX(-50%); max-width: min(560px, calc(100% - 32px)); pointer-events: none; }
-.avviso-stato { display: flex; align-items: center; gap: var(--s3); padding: var(--s2) var(--s2) var(--s2) var(--s4); background: var(--inchiostro); color: #F4F0E6; border-radius: var(--r-l); box-shadow: var(--ombra-fluttuante); pointer-events: auto; font-size: 14px; }
+.avvisi { position: fixed; left: var(--s3); bottom: calc(var(--indice-piede) + var(--s3)); z-index: 20; width: calc(var(--indice-larghezza) - var(--s5)); pointer-events: none; } /* sull'indice, sopra i suoi comandi: il foglio resta libero */
+.avviso-stato { position: relative; display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s2); padding: var(--s3); background: var(--inchiostro); color: #F4F0E6; border-radius: var(--r-l); box-shadow: var(--ombra-fluttuante); pointer-events: auto; font-size: 14px; }
+.avviso-stato > .i { margin-top: 2px; }
 .avviso-stato.errore { background: #fff; color: var(--terracotta); border: 2px solid var(--terracotta); }
-.avviso-stato span { flex: 1; min-width: 0; }
+.avviso-stato > span { flex: 1 1 calc(100% - 36px); min-width: 0; padding-right: 36px; overflow-wrap: anywhere; } /* il testo lascia posto alla X, in alto a destra */
+.avviso-azioni { position: absolute; top: var(--s1); right: var(--s1); display: flex; align-items: center; gap: var(--s1); }
+.avviso-stato.con-azione > span { padding-right: 0; }
+.avviso-stato.con-azione .avviso-azioni { position: static; flex: 1 1 100%; justify-content: flex-end; } /* con "Annulla": una riga sotto il testo, a destra */
 .avviso-stato .btn { background: #F4F0E6; color: var(--inchiostro); border-color: #F4F0E6; }
 .avviso-stato .btn-icona { color: inherit; }
 .avviso-stato .btn-icona:hover { background: rgba(255,255,255,.18); color: inherit; }
@@ -176,9 +173,10 @@
   .barra { gap: var(--s1); padding: 0 var(--s2); }
   .indice { position: absolute; left: 0; top: var(--barra-alta); bottom: 0; z-index: 16; width: min(300px, 86vw); box-shadow: var(--ombra-fluttuante); transform: translateX(-102%); visibility: hidden; }
   .app.indice-aperto .indice { transform: none; visibility: visible; }
-  .tavolo-scroll { padding: var(--s3) var(--s2) 0; }
+  .tavolo-scroll { padding: var(--s3) var(--s2) 0; scroll-padding-top: 112px; } /* il messaggio di stato sta in alto: un campo che prende il fuoco non finisce sotto di lui */
   .foglio { padding: 40px 28px var(--s7); }
   .blocco { margin: 0 -8px; padding: 8px; }
   .barra-blocco { right: 8px; }
+  .avvisi { left: var(--s2); right: var(--s2); bottom: auto; top: calc(var(--barra-alta) + var(--s2)); width: auto; } /* senza indice laterale: sotto la barra alta, non sui comandi in fondo */
 }
 @media (max-width: 900px) and (prefers-reduced-motion: no-preference) { .indice { transition: transform .15s, visibility .15s; } }

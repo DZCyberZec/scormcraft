@@ -4,11 +4,12 @@ const b = await avvia({ url: URL_V2 });
 const bl = async (i = 0) => (await blocchi(b))[i];
 const avviso = () => b.js(`[...document.querySelectorAll('[role=status],[role=alert]')].map(x=>x.textContent.trim()).filter(Boolean).join(' | ')`);
 const riga = (i) => `.blocco .riga-voce:nth-child(${i + 1})`;
-const az = async (i, a) => { await b.muovi(10, 10); await b.clicSel(`.blocco .voci > .riga-voce:nth-child(${i + 1}) [data-azione="${a}"]`); await attesa(150); };
+// azione di una risposta/voce: UN "..." per riga (apre il menu) e poi la voce (data-azione) del menu
+const az = async (i, a) => { await b.muovi(10, 10); await b.clicSel(`.blocco .voci > .riga-voce:nth-child(${i + 1}) .azioni`); await attesa(100); await b.clicSel(`.menu-nav [data-azione="${a}"]`); await attesa(150); };
 const nCorrette = async () => (await bl()).voci.filter((v) => v.corretta).length;
 
 // ---------- QUIZ da zero ----------
-await b.clicSel('.chip:nth-of-type(5)'); await attesa(300); // chip rapido: Quiz
+await b.clicSel('.vuoto-aggiungi'); await attesa(300); await b.clicSel('dialog[open] .tessera[data-tipo="quiz"]'); await attesa(300); // chip rapido: Quiz
 verifica('B quiz inserito dalla pagina vuota (chip rapido)', (await bl()).tipo === 'quiz' && (await bl()).voci.length === 3);
 await b.scrivi('Quando si indossa il casco?');
 verifica('B quiz: domanda scritta nel campo', (await bl()).domanda === 'Quando si indossa il casco?', (await bl()).domanda);
@@ -17,7 +18,7 @@ for (let i = 0; i < 3; i++) { await clicCampo(b, 0, 1 + i); await b.scrivi(testi
 verifica('B quiz: 3 risposte scritte', JSON.stringify((await bl()).voci.map((v) => v.testo)) === JSON.stringify(testi), JSON.stringify((await bl()).voci.map((v) => v.testo)));
 verifica('B quiz: una sola corretta all\'inizio (la prima)', (await nCorrette()) === 1 && (await bl()).voci[0].corretta);
 // aggiungi risposta
-await b.clicTesto('button', 'Aggiungi una risposta'); await attesa(200);
+await b.clicTesto('button', 'Aggiungi risposta'); await attesa(200);
 verifica('B quiz: aggiungi una risposta (4), cursore nella nuova', (await bl()).voci.length === 4 && (await b.js(`document.activeElement.closest('.riga-voce')?.dataset.voceId`)) === (await bl()).voci[3].id);
 await b.scrivi('Quando fa freddo');
 // duplica la risposta 1 (indice 0: la corretta)
@@ -32,7 +33,7 @@ verifica('B quiz: scegliere un\'altra risposta come corretta lascia UNA sola cor
 await az(2, 'giu');
 verifica('B quiz: sposta giu la risposta (la corretta resta corretta)', (await bl()).voci[3].testo === 'Solo in quota' && (await bl()).voci[3].corretta);
 // rimuovi fino a 2
-await b.clicSel('.blocco .voci > .riga-voce:nth-child(5) [data-azione="elimina"]'); await attesa(150); // risposta non corretta (la 5a)
+await az(4, 'elimina'); // risposta non corretta (la 5a)
 await az(0, 'elimina'); await attesa(100);
 verifica('B quiz: rimozione a 3 e poi 4 risposte', (await bl()).voci.length === 3, (await bl()).voci.length);
 await az(0, 'elimina');
@@ -41,7 +42,7 @@ await az(0, 'elimina'); await attesa(150);
 verifica('B quiz: oltre il minimo (2) la rimozione e rifiutata con messaggio', (await bl()).voci.length === 2, `risposte ${(await bl()).voci.length}; messaggio: ${await avviso()}`);
 await b.shot('b3-quiz-minimo.png');
 // elimina la corretta (con 3 risposte ok): aggiungi una e togli la corretta
-await b.clicTesto('button', 'Aggiungi una risposta'); await attesa(200);
+await b.clicTesto('button', 'Aggiungi risposta'); await attesa(200);
 const corId = (await bl()).voci.find((x) => x.corretta).id;
 const idxCor = (await bl()).voci.findIndex((x) => x.corretta);
 await az(idxCor, 'elimina'); await attesa(150);
@@ -54,7 +55,7 @@ await b.clicSel('.chip, button', 1, false).catch(() => {});
 // ---------- schede, fisarmonica, flashcard, elenco: voci ----------
 async function provaVoci(tipo, nomeBtn, n0) {
   await b.js(`(()=>{const bu=__builder.bu; for(const x of __builder.stato().blocchi.slice().reverse()) bu.eliminaBlocco(x.id);})()`); await attesa(100);
-  await b.clicSel('.porta.principale'); await attesa(250); await b.clicSel(`.tessera[data-tipo="${tipo}"]`); await attesa(300);
+  await b.clicSel('.vuoto-aggiungi'); await attesa(250); await b.clicSel(`.tessera[data-tipo="${tipo}"]`); await attesa(300);
   let x = await bl(); verifica(`B ${tipo}: parte con ${n0} voci`, x.voci.length === n0, x.voci.length);
   await b.clicTesto('button', nomeBtn); await attesa(200);
   x = await bl(); verifica(`B ${tipo}: aggiungi voce (${n0 + 1})`, x.voci.length === n0 + 1);

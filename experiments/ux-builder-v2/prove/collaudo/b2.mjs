@@ -46,7 +46,7 @@ console.log('layout titolo 5000', JSON.stringify(lay));
 verifica('B titolo 5000: nessuno scorrimento orizzontale della pagina, barra e indice intatti', lay.sw <= lay.cw && !lay.barraOver && lay.rigaW <= lay.indiceW, lay);
 await b.shot('b2-titolo-5000-lezione.png');
 // titolo di un blocco titolo
-await b.clicSel('.porta.principale'); await attesa(250); await b.clicSel('.tessera[data-tipo="titolo"]'); await attesa(250);
+await b.clicSel('.vuoto-aggiungi'); await attesa(250); await b.clicSel('.tessera[data-tipo="titolo"]'); await attesa(250);
 await b.scrivi(L);
 const lay2 = await b.js(`JSON.stringify({sw:document.scrollingElement.scrollWidth,cw:document.scrollingElement.clientWidth, h:document.querySelector('.b-titolo').getBoundingClientRect().height, w:document.querySelector('.b-titolo').getBoundingClientRect().width, foglioW:document.querySelector('.foglio').getBoundingClientRect().width, tw: document.querySelector('.tavolo-scroll').scrollWidth, tc: document.querySelector('.tavolo-scroll').clientWidth})`).then(JSON.parse);
 console.log('layout blocco titolo 5000', JSON.stringify(lay2));
@@ -85,11 +85,11 @@ await b.clicTesto('button', 'Modifica'); await attesa(300);
 await b.js(`(()=>{const bu=__builder.bu; for(const x of __builder.stato().blocchi.slice().reverse()) bu.eliminaBlocco(x.id);})()`);
 await attesa(200);
 verifica('B pagina svuotata dallo stato (preparazione)', (await tipi(b)).length === 0);
-await b.clicSel('.chip:nth-of-type(2)'); await attesa(250); await b.scrivi('Unico blocco');
+await b.clicSel('.vuoto-aggiungi'); await attesa(300); await b.clicSel('dialog[open] .tessera[data-tipo="paragrafo"]'); await attesa(250); await b.scrivi('Unico blocco');
 await b.tasto('Escape'); await attesa(100); // dal campo alla cornice
 const f1 = await b.js(`document.activeElement.className`);
 await b.tasto('Delete'); await attesa(250);
-verifica('B ultimo blocco eliminato con Esc + Canc: pagina vuota, fuoco su "Parti da un modello" o invito', (await tipi(b)).length === 0 && (await b.js(`!document.querySelector('.invito').hidden`)), `fuoco prima: ${f1}, dopo: ${await b.js(`document.activeElement.className+'|'+document.activeElement.textContent.slice(0,30)`)}`);
+verifica('B ultimo blocco eliminato con Esc + Canc: pagina vuota, fuoco su "Usa un modello" o invito', (await tipi(b)).length === 0 && (await b.js(`!document.querySelector('.invito').hidden`)), `fuoco prima: ${f1}, dopo: ${await b.js(`document.activeElement.className+'|'+document.activeElement.textContent.slice(0,30)`)}`);
 await b.clicTesto('button', 'Annulla'); await attesa(200);
 verifica('B ultimo blocco: messaggio "Annulla" lo riporta', (await tipi(b)).length === 1 && (await blocchi(b))[0].testo === 'Unico blocco');
 console.log(b.log.join('\n') || '(console pulita)');

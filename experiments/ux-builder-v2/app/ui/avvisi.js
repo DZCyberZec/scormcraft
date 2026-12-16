@@ -1,4 +1,6 @@
 // Messaggi di stato (aria-live). Un messaggio alla volta, sempre con testo (mai solo colore); `azione` = un solo pulsante (es. Annulla).
+// Posizione (stile/interfaccia.css): in basso a sinistra della finestra, sopra i comandi dell'indice, mai sul foglio. Il riquadro e l'unica parte che prende i clic.
+// Chiusura: X, Esc con il fuoco nel messaggio, o da solo (7 s; fermo finche mouse o fuoco ci sono sopra: WCAG 2.2.1).
 import { h } from './dom.js';
 import { icona } from './icone.js';
 
@@ -15,6 +17,7 @@ export function creaAvvisi(contenitore, { rifocalizza } = {}) {
   el.addEventListener('pointerenter', () => clearTimeout(timer));
   el.addEventListener('focusin', () => clearTimeout(timer));
   el.addEventListener('pointerleave', () => { if (!el.contains(document.activeElement) && el.classList.contains('visibile')) riparti(); });
+  el.addEventListener('keydown', (e) => { if (e.key === 'Escape' && el.classList.contains('visibile')) { e.preventDefault(); e.stopPropagation(); if (chiudiDaPulsante()) rifocalizza?.(); } }); // Esc con il fuoco nel messaggio lo chiude
   el.addEventListener('focusout', (e) => { if (!el.contains(e.relatedTarget) && el.classList.contains('visibile')) riparti(); });
   return {
     el,
@@ -22,11 +25,12 @@ export function creaAvvisi(contenitore, { rifocalizza } = {}) {
     annuncia(testo, { tipo = 'info', azione, durata = 7000 } = {}) {
       clearTimeout(timer);
       el.replaceChildren(
-        h('div', { classe: `avviso-stato ${tipo}` },
+        h('div', { classe: `avviso-stato ${tipo}${azione ? ' con-azione' : ''}` },
           icona(tipo === 'errore' ? 'warning' : 'info'),
           h('span', null, testo),
-          azione && h('button', { type: 'button', classe: 'btn piccolo', onClick: () => { const aveva = chiudiDaPulsante(); azione.fai(); if (aveva) rifocalizza?.(); } }, azione.etichetta),
-          h('button', { type: 'button', classe: 'btn-icona piccolo', 'aria-label': 'Chiudi il messaggio', onClick: () => { if (chiudiDaPulsante()) rifocalizza?.(); } }, icona('close'))),
+          h('div', { classe: 'avviso-azioni' },
+            azione && h('button', { type: 'button', classe: 'btn piccolo', onClick: () => { const aveva = chiudiDaPulsante(); azione.fai(); if (aveva) rifocalizza?.(); } }, azione.etichetta),
+            h('button', { type: 'button', classe: 'btn-icona piccolo', 'aria-label': 'Chiudi il messaggio', onClick: () => { if (chiudiDaPulsante()) rifocalizza?.(); } }, icona('close')))),
       );
       el.classList.add('visibile');
       durataCorrente = durata;

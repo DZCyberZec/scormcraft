@@ -27,6 +27,7 @@ const ICONE = {
   info: '<circle cx="10" cy="10" r="7"/><path d="M10 9v4.5M10 6.6v.1"/>',
   bulb: '<path d="M7.5 13.5h5M8 16h4M10 3a4.5 4.5 0 0 0-2.5 8.2c.4.3.5.8.5 1.3h4c0-.5.1-1 .5-1.3A4.5 4.5 0 0 0 10 3z"/>',
   warning: '<path d="M10 3.5l7 12.5H3z"/><path d="M10 8.5v3.5M10 14v.1"/>',
+  altro: '<circle cx="4.5" cy="10" r="1.5" fill="currentColor" stroke="none"/><circle cx="10" cy="10" r="1.5" fill="currentColor" stroke="none"/><circle cx="15.5" cy="10" r="1.5" fill="currentColor" stroke="none"/>',
   star: '<path d="M10 3l2.1 4.3 4.7.7-3.4 3.3.8 4.7L10 13.7 5.8 16l.8-4.7L3.2 8l4.7-.7z"/>',
   // tipi di blocco (nomi del registro)
   heading: '<path d="M5 4v12M15 4v12M5 10h10"/>',

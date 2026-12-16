@@ -1,4 +1,4 @@
-// Barra del blocco selezionato: tipo, "Trasforma in", sposta su/giu, duplica, elimina.
+// Barra del blocco selezionato: tipo, "Trasforma in", sposta su/giu, duplica, elimina. Sono le azioni sull'INTERO blocco (le righe interne hanno il loro "...": comune.js).
 // Sta dentro il blocco (la pagina la sposta sul blocco selezionato), quindi segue il fuoco da tastiera.
 import { h } from './dom.js';
 import { icona } from './icone.js';
@@ -54,6 +54,7 @@ export function creaBarraBlocco(ctx) {
     aggiorna(b, indice, totale) {
       if (!menu.hidden && blocco?.id !== b.id) chiudiMenu();
       blocco = b;
+      el.setAttribute('aria-label', `Comandi dell'intero blocco ${TIPI[b.tipo].nome}`);
       tipo.replaceChildren(icona(TIPI[b.tipo].icona), TIPI[b.tipo].nome);
       trasforma.hidden = COMPATIBILI[b.tipo].length === 0; // niente voce se il blocco non si puo trasformare
       bSu.setAttribute('aria-label', `Sposta il blocco su (ora è il ${indice + 1} di ${totale})`);

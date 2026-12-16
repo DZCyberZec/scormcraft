@@ -36,7 +36,7 @@ Comandi (tutti annullabili tranne selezione/ui):
 | Corso | `nuovoCorso(titolo)`, `rinominaCorso(titolo)` |
 | Capitoli | `aggiungiCapitolo(titolo?)`, `rinominaCapitolo(id, titolo)`, `spostaCapitolo(id, dest)`, `eliminaCapitolo(id)` |
 | Lezioni | `aggiungiLezione(capitoloId, titolo?, indice?)`, `rinominaLezione(id, titolo)`, `duplicaLezione(id)`, `spostaLezione(id, dest)`, `eliminaLezione(id)`, `nuovaLezioneDaModello(capitoloId, modelloId, titolo?)`, `applicaModello(lezioneId, modelloId, { modo:'aggiungi'\|'sostituisci' })` |
-| Blocchi | `inserisciBlocco(tipo, { indice?, lezioneId? })`, `duplicaBlocco(id)`, `spostaBlocco(id, dest)`, `eliminaBlocco(id)`, `modificaCampo(id, campo, valore)`, `trasformaBlocco(id, nuovoTipo)` |
+| Blocchi | `inserisciBlocco(tipo, { indice?, lezioneId?, valori? })`, `duplicaBlocco(id)`, `spostaBlocco(id, dest)`, `eliminaBlocco(id)`, `modificaCampo(id, campo, valore)`, `trasformaBlocco(id, nuovoTipo)` |
 | Formattazione | `formattaSelezione(id, campo, da, a, { grassetto?, corsivo?, link? }, voceId?)`, `rimuoviLink(id, campo, da, a, voceId?)` (un passo annullabile ciascuno) |
 | Voci | `aggiungiVoce(id, indice?)`, `duplicaVoce(id, voceId)`, `spostaVoce(id, voceId, dest)`, `rimuoviVoce(id, voceId)`, `modificaVoce(id, voceId, campo, valore)`, `impostaRispostaCorretta(id, voceId)` |
 | Tema | `modificaTema(percorso, valore)`, `applicaPreset(id)` |
@@ -47,7 +47,7 @@ Comandi (tutti annullabili tranne selezione/ui):
 `dest` = `'su'` \| `'giu'` \| indice finale (0..n-1). Per `spostaLezione` anche `{ capitoloId, indice }` (cosi si trascina tra capitoli); `'su'`/`'giu'` attraversano i capitoli.
 
 Comportamenti da conoscere:
-- `inserisciBlocco` mette il blocco **subito dopo quello selezionato** (altrimenti in fondo alla lezione aperta) e **lo seleziona**; con `{ indice }` lo mette li. Esito: `{ ok, id, indice, lezioneId }`.
+- `inserisciBlocco` mette il blocco **subito dopo quello selezionato** (altrimenti in fondo alla lezione aperta) e **lo seleziona**; con `{ indice }` lo mette li; con `{ valori }` (campi iniziali, es. `{ testo }`) lo crea gia scritto in un solo passo di cronologia (lo usa la pagina vuota: scrivere nel primo paragrafo). Esito: `{ ok, id, indice, lezioneId }`.
 - `duplicaBlocco`/`duplicaLezione`/`aggiungiVoce`/`duplicaVoce` selezionano la copia; `eliminaBlocco` seleziona il blocco che prende il suo posto (o il precedente; `null` se la pagina resta vuota); `eliminaLezione` apre la successiva (o la precedente).
 - **Digitazione**: `modificaCampo`/`modificaVoce` su campi di testo e `modificaTema` su colori e numeri si fondono in un solo passo finche non cambia campo. Chiama `bu.chiudiGruppo()` quando l'utente esce dal campo (blur), cosi la modifica successiva e un passo nuovo.
 - `trasformaBlocco` restituisce `{ ok, perdite:[...], avviso? }`: mostra `avviso` (o chiedi conferma) quando `perdite` non e vuoto; l'annulla riporta tutto com'era.

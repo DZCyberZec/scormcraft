@@ -1,15 +1,14 @@
 // Indice del corso (colonna sinistra): corso, capitoli, lezioni. Contratto: montaNavigazione(ctx, contenitore) -> { aggiorna(vista), cassetto }.
-// - Albero ARIA (tree) con una sola sosta per Tab (roving tabindex) e frecce; righe di altezza fissa e VIRTUALIZZATE:
+// - Albero ARIA (tree) con una sola sosta per Tab (roving tabindex) e frecce; righe VIRTUALIZZATE (altezza 40 px, 56 se il titolo va su due linee; offset cumulati, ricerca binaria):
 //   si disegnano solo quelle in vista (+ qualche riga di margine), cosi 500 lezioni costano come 20.
 // - Rinomina in linea (doppio clic o F2: Invio conferma, Esc annulla), duplica, elimina (con "Annulla" nel messaggio, mai conferme bloccanti),
 //   sposta su/giu (menu, Alt+frecce), capitoli richiudibili, ricerca. Tutto passa dai comandi del nucleo (bu.*): ogni cosa e annullabile con Ctrl+Z.
-// Moduli: navigazione-modello.js (righe e ricerca, senza DOM), navigazione-menu.js (menu Azioni), navigazione-trascinamento.js (+ trascinamento-puntatore.js),
+// Moduli: navigazione-modello.js (righe e ricerca, senza DOM), menu-azioni.js (menu Azioni, condiviso con le voci dei blocchi), navigazione-trascinamento.js (+ trascinamento-puntatore.js),
 // navigazione-cassetto.js (sotto i 900 px l'indice e un cassetto: `cassetto.apri()`, `cassetto.chiudi()`, `cassetto.aperto()`).
 // Esporta anche normalizza()/cercaLezioni() (usati dal "Vai a una lezione" di tastiera.js) e `misure` (tempi di disegno, per i test).
 import { h, ordina, svgStatico } from './dom.js';
 import { icona } from './icone.js';
-import { ALTEZZA, calcolaRighe, corto, normalizza, titoloRiga, vuoto } from './navigazione-modello.js';
-import { creaMenu } from './navigazione-menu.js';
+import { calcolaOffset, calcolaRighe, corto, intervalloVisibile, normalizza, titoloRiga, vuoto } from './navigazione-modello.js';
 import { montaCassetto } from './navigazione-cassetto.js';
 import { montaTrascinamentoAlbero } from './navigazione-trascinamento.js';
 
@@ -38,13 +37,15 @@ export function montaNavigazione(ctx, contenitore) {
   let vista = bu.leggi();
   let righe = [];                    // righe visibili (piatte), una per voce dell'albero
   let indice = new Map();            // chiave -> posizione in `righe`
+  let offset = [0];                  // y cumulate delle righe (offset[i] = inizio della riga i, l'ultimo = altezza totale)
+  let larghezzaAlbero = 0;
   const nodi = new Map();            // chiave -> elemento disegnato (solo quelli in vista)
   const chiusi = new Set();          // capitoli richiusi
   let filtro = '';
   let modifica = null;               // chiave della riga in rinomina
   let focoChiave = null;             // riga con tabindex 0 (una sola sosta per Tab)
   let lezioneVista = null;
-  const menu = creaMenu();
+  const menu = ctx.menu; // menu delle azioni condiviso (ui/menu-azioni.js): uno solo aperto alla volta in tutta l'app
 
   // ---------- scheletro ----------
   const cerca = h('input', { type: 'search', classe: 'indice-cerca', 'aria-label': 'Cerca nell\'indice', placeholder: 'Cerca una lezione', autocomplete: 'off', spellcheck: 'false' });
@@ -66,14 +67,38 @@ export function montaNavigazione(ctx, contenitore) {
     indice = new Map(righe.map((r, i) => [r.chiave, i]));
     if (!indice.has(focoChiave)) focoChiave = indice.has(`l:${vista.selezione.lezioneId}`) ? `l:${vista.selezione.lezioneId}` : righe[0].chiave;
     if (modifica && !indice.has(modifica)) modifica = null;
+    ricalcolaOffset();
     if (filtro.trim()) { const n = righe.filter((r) => r.t === 'lez').length; stato.textContent = n ? `${n} ${n === 1 ? 'lezione trovata' : 'lezioni trovate'}` : 'Nessuna lezione trovata'; } else stato.textContent = '';
     stato.hidden = !filtro.trim();
     disegna();
   }
 
+  // ---------- altezze delle righe (titoli lunghi su due linee) ----------
+  // Una sola lettura del DOM per tipo di riga (non per riga): font e spazio che resta al testo, misurati su una riga di prova nascosta.
+  const canvas = document.createElement('canvas').getContext('2d'), cacheMisure = new Map();
+  let dimensioni = null; // { cap: { px, font }, lez: { px, font } }
+  function misuraDimensioni() {
+    const out = {};
+    for (const t of ['cap', 'lez']) {
+      const el = creaRiga({ t }); el.style.visibility = 'hidden'; el.style.width = `${albero.clientWidth}px`;
+      el.rif.testo.textContent = 'x'.repeat(400); lista.append(el);
+      const cs = getComputedStyle(el.rif.testo);
+      out[t] = { px: el.rif.testo.clientWidth - 20, font: `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}` }; // -20: spazio per il numero di lezioni a piu cifre
+      el.remove();
+    }
+    return out;
+  }
+  function ricalcolaOffset() {
+    if (!dimensioni || albero.clientWidth !== larghezzaAlbero) { larghezzaAlbero = albero.clientWidth; dimensioni = larghezzaAlbero ? misuraDimensioni() : null; }
+    if (!dimensioni) { offset = calcolaOffset(righe, {}, () => 0); return; } // albero non visibile (cassetto chiuso): righe a una linea
+    const misura = (t, tipo) => { const font = dimensioni[tipo].font, k = `${font}\u0001${t}`; let w = cacheMisure.get(k); if (w === undefined) { canvas.font = font; w = canvas.measureText(t).width; cacheMisure.set(k, w); } return w; };
+    const larghezze = { cap: dimensioni.cap.px, lez: dimensioni.lez.px };
+    offset = calcolaOffset(righe, larghezze, misura);
+  }
+
   // ---------- disegno virtualizzato ----------
   function creaRiga(r) {
-    const rif = { sig: '', y: -1, roving: null };
+    const rif = { sig: '', y: -1, alt: 0, roving: null };
     const testo = h('span', { classe: 'riga-testo' });
     const input = h('input', { type: 'text', classe: 'riga-input', 'aria-label': 'Nuovo nome', autocomplete: 'off', spellcheck: 'false', hidden: true });
     let voce;
@@ -85,7 +110,7 @@ export function montaNavigazione(ctx, contenitore) {
     const el = h('div', { classe: `riga riga-${r.t}`, role: 'treeitem', tabindex: '-1', 'aria-level': String(r.livello), dati: { chiave: r.chiave } },
       (r.t === 'lez' || r.t === 'cap') && h('span', { classe: 'riga-grip', 'aria-hidden': 'true', title: 'Trascina per spostare' }), voce, input);
     if (r.t !== 'nuova') {
-      rif.menu = h('button', { type: 'button', classe: 'riga-menu', tabindex: '-1', 'aria-haspopup': 'menu' }, iconaLocale('altro'));
+      rif.menu = h('button', { type: 'button', classe: 'riga-menu', tabindex: '-1', 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, iconaLocale('altro'));
       el.append(rif.menu);
     }
     Object.assign(rif, { testo, input, voce });
@@ -123,8 +148,9 @@ export function montaNavigazione(ctx, contenitore) {
       else { el.setAttribute('aria-label', `Corso: ${nome}`); el.setAttribute('aria-expanded', 'true'); }
       rif.menu?.setAttribute('aria-label', `Azioni: ${nome}`);
     }
-    const y = i * ALTEZZA;
+    const y = offset[i], alt = offset[i + 1] - y;
     if (rif.y !== y) { el.style.transform = `translateY(${y}px)`; rif.y = y; }
+    if (rif.alt !== alt) { el.style.height = `${alt}px`; rif.alt = alt; }
     const roving = r.chiave === focoChiave;
     if (rif.roving !== roving) { el.tabIndex = roving ? 0 : -1; if (rif.menu) rif.menu.tabIndex = roving ? 0 : -1; rif.roving = roving; }
   }
@@ -132,8 +158,8 @@ export function montaNavigazione(ctx, contenitore) {
   function disegna() {
     const t0 = performance.now();
     const n = righe.length, alt = albero.clientHeight || 480;
-    pista.style.height = `${n * ALTEZZA}px`;
-    const da = Math.max(0, Math.floor(albero.scrollTop / ALTEZZA) - MARGINE), a = Math.min(n, Math.ceil((albero.scrollTop + alt) / ALTEZZA) + MARGINE);
+    pista.style.height = `${offset[n]}px`;
+    const [da, a] = intervalloVisibile(offset, albero.scrollTop, alt, MARGINE);
     const posizioni = new Set();
     for (let i = da; i < a; i++) posizioni.add(i);
     for (const k of [focoChiave, modifica, trascina.chiave()]) if (indice.has(k)) posizioni.add(indice.get(k)); // queste righe non spariscono mai (fuoco, rinomina, trascinamento)
@@ -153,9 +179,9 @@ export function montaNavigazione(ctx, contenitore) {
   function scorriA(chiave) {
     const i = indice.get(chiave);
     if (i === undefined) return;
-    const alt = albero.clientHeight || 480, su = i * ALTEZZA;
+    const alt = (albero.clientHeight || 480) - (document.querySelector('.avviso-stato')?.offsetHeight ?? 0), su = offset[i], giu = offset[i + 1]; // il messaggio di stato sta sopra le ultime righe: la riga col fuoco non ci finisce sotto
     if (su < albero.scrollTop) albero.scrollTop = su;
-    else if (su + ALTEZZA > albero.scrollTop + alt) albero.scrollTop = su + ALTEZZA - alt;
+    else if (giu > albero.scrollTop + alt) albero.scrollTop = giu - alt;
   }
   function focalizza(chiave) {
     if (!indice.has(chiave)) return;
@@ -164,7 +190,7 @@ export function montaNavigazione(ctx, contenitore) {
   }
   let rotella = 0;
   albero.addEventListener('scroll', () => { if (!rotella) rotella = requestAnimationFrame(() => { rotella = 0; disegna(); }); }, { passive: true });
-  new ResizeObserver(() => disegna()).observe(albero);
+  new ResizeObserver(() => { if (albero.clientWidth !== larghezzaAlbero) ricalcolaOffset(); disegna(); }).observe(albero); // se cambia la larghezza cambiano le righe a due linee
 
   // ---------- azioni ----------
   function inizia(chiave) {
@@ -321,7 +347,7 @@ export function montaNavigazione(ctx, contenitore) {
   });
 
   // ---------- trascinamento di lezioni e capitoli, cassetto ----------
-  const trascina = montaTrascinamentoAlbero(ctx, { albero, bersaglio, nodi, righe: () => righe, datiDi, filtroAttivo: () => !!filtro.trim(), chiudiMenu: () => menu.chiudi(), disegna, annunciaSposta });
+  const trascina = montaTrascinamentoAlbero(ctx, { albero, bersaglio, nodi, righe: () => righe, offset: () => offset, datiDi, filtroAttivo: () => !!filtro.trim(), chiudiMenu: () => menu.chiudi(), disegna, annunciaSposta });
   const cassetto = montaCassetto(ctx, { app, contenitore, focalizzaPrimo: () => focalizza(indice.has(focoChiave) ? focoChiave : righe[0].chiave) });
 
   return {

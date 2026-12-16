@@ -76,11 +76,10 @@ button.b-video-gioca:hover { background: rgba(0,0,0,.55); }
 .riga-voce { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s2) var(--s3); padding: var(--s2) var(--s3); border: 1px solid var(--tema-bordo); border-radius: var(--r-m); background: var(--tema-sfondo); }
 .riga-voce.corrente { border-color: var(--abete); box-shadow: 0 0 0 1px var(--abete); }
 .riga-contenuto { flex: 1 1 220px; min-width: 0; padding-top: 6px; }
-.riga-azioni { display: flex; visibility: hidden; flex: none; gap: 2px; margin-left: auto; } /* lo spazio e sempre riservato: se i comandi comparissero spostando il layout, il primo clic su "Aggiungi" andrebbe perso */
-.blocco.selezionato .riga-azioni, .riga-voce:focus-within .riga-azioni { visibility: visible; }
-.riga-azioni .btn-icona { border-color: var(--bordo); background: var(--foglio); color: var(--inchiostro-2); }
-.riga-azioni .btn-icona:hover { background: var(--incavo); color: var(--inchiostro); }
-.riga-azioni .btn-icona.elimina:hover { background: var(--terracotta-tinta); color: var(--terracotta); }
+.riga-azioni { display: flex; visibility: hidden; flex: none; margin-left: auto; } /* lo spazio e sempre riservato: se il "..." comparisse spostando il layout, il primo clic su "Aggiungi" andrebbe perso */
+.blocco.selezionato .riga-azioni, .riga-voce:focus-within .riga-azioni, .riga-voce:hover .riga-azioni { visibility: visible; }
+.riga-azioni .azioni { border-color: var(--bordo); background: var(--foglio); color: var(--inchiostro-2); } /* "..." di una voce: contorno 3:1, bersaglio da 40 px */
+.riga-azioni .azioni:hover, .riga-azioni .azioni[aria-expanded="true"] { background: var(--incavo); color: var(--inchiostro); }
 .voci-wrap .aggiungi-voce { width: 100%; margin-top: var(--s2); justify-content: center; border: 1.5px dashed var(--bordo); background: var(--foglio); color: var(--inchiostro-2); }
 .voci-wrap .aggiungi-voce:hover { border-color: var(--abete); color: var(--abete); background: var(--abete-tinta); }
 .voce-numero { flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin-top: 6px; border: 1px solid var(--tema-bordo); border-radius: 50%; font: 600 12.5px/1 var(--sans); color: var(--tema-testo-attenuato); }
@@ -97,15 +96,15 @@ button.b-video-gioca:hover { background: rgba(0,0,0,.55); }
 .quiz-tag { display: inline-flex; align-items: center; gap: 6px; margin-bottom: var(--s2); font: 600 12.5px/1.2 var(--sans); color: var(--tema-primario); }
 .b-quiz-domanda, .quiz-domanda { margin-bottom: var(--s3); font-size: var(--tema-font-h3); font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
 .riga-voce.e-corretta { border-color: var(--tema-primario); background: color-mix(in srgb, var(--tema-primario) 9%, var(--tema-sfondo)); }
-.radio { position: relative; flex: none; display: grid; place-items: center; width: var(--bersaglio); height: var(--bersaglio); margin: -4px -4px -4px -8px; padding: 0; border: 0; background: transparent; color: var(--tema-su-primario); }
-.radio::before { content: ""; position: absolute; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--tema-testo-attenuato); background: var(--tema-sfondo); }
-.radio:hover::before { border-color: var(--tema-primario); }
-.radio .i { position: relative; width: 14px; height: 14px; stroke-width: 2.5; opacity: 0; }
-.radio[aria-checked="true"]::before { border-color: var(--tema-primario); background: var(--tema-primario); }
-.radio[aria-checked="true"] .i { opacity: 1; }
+.radio { flex: none; width: 172px; white-space: nowrap; /* larghezza fissa: il grassetto della scelta corretta non sposta i campi di testo */  display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--bersaglio); margin: -4px 0; padding: 0 var(--s2) 0 0; border: 0; border-radius: var(--r-m); background: transparent; color: var(--tema-testo-attenuato); font: 600 13px/1.2 var(--sans); text-align: left; }
+.radio-cerchio { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid var(--tema-testo-attenuato); border-radius: 50%; background: var(--tema-sfondo); color: var(--tema-su-primario); }
+.radio-cerchio .i { opacity: 0; stroke-width: 2.5; }
+.radio:hover .radio-cerchio { border-color: var(--tema-primario); }
+.radio[aria-checked="true"] { color: var(--tema-primario); font-weight: 700; }
+.radio[aria-checked="true"] .radio-cerchio { border-color: var(--tema-primario); background: var(--tema-primario); }
+.radio[aria-checked="true"] .radio-cerchio .i { opacity: 1; }
 .quiz-riga { display: flex; align-items: flex-start; gap: var(--s2); }
 .quiz-riga .campo-testo { flex: 1; }
-.etichetta-ok { flex: none; margin-top: 3px; padding: 2px 10px; border: 1px solid var(--tema-primario); border-radius: var(--r-pill); font: 600 12px/1.5 var(--sans); color: var(--tema-primario); background: var(--tema-sfondo); }
 .quiz-spieg { margin-top: var(--s4); padding-top: var(--s3); border-top: 1px solid var(--tema-bordo); }
 
 /* ---------- separatore ---------- */

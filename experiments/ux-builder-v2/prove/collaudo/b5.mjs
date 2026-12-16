@@ -10,7 +10,7 @@ async function parola(i, w) {
 }
 const frm = async () => JSON.stringify((await bl()).testo);
 // ---------- FORMATTAZIONE ----------
-await b.clicSel('.chip:nth-of-type(2)'); await attesa(300);
+await b.clicSel('.vuoto-aggiungi'); await attesa(300); await b.clicSel('dialog[open] .tessera[data-tipo="paragrafo"]'); await attesa(300);
 await b.scrivi('Ciao mondo bello');
 await parola(0, 'mondo'); await attesa(250);
 const visibile = await b.js(`(()=>{const e=document.querySelector('.barra-formattazione'); return !!e && !e.hidden && e.getBoundingClientRect().width>0})()`);
@@ -44,7 +44,7 @@ verifica('B formattazione: Ctrl+Z annulla l\'ultima formattazione (ridà il link
 
 // ---------- COMANDO "/" ----------
 await b.js(`(()=>{const bu=__builder.bu; for(const x of __builder.stato().blocchi.slice().reverse()) bu.eliminaBlocco(x.id);})()`); await attesa(150);
-await b.clicSel('.chip:nth-of-type(2)'); await attesa(300);
+await b.clicSel('.vuoto-aggiungi'); await attesa(300); await b.clicSel('dialog[open] .tessera[data-tipo="paragrafo"]'); await attesa(300);
 await b.digita('/');
 await attesa(250);
 const menuAperto = await b.js(`!!document.querySelector('.slash-menu')`);

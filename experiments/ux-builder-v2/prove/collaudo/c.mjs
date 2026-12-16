@@ -10,7 +10,9 @@ const tab_n = async (n) => { for (let i = 0; i < n; i++) await k('Tab'); };
 const focus = async (parte, nome) => { const d = await desc(); if (!d.includes(parte)) { reg.push(`     !!! ATTESO fuoco su ${nome}, trovato ${d}`); stuck.push(`${nome}: ${d}`); } };
 const stuck = [];
 reg.push('     [pagina caricata] fuoco iniziale: ' + await desc());
-await focus('Parti da zero', 'Parti da zero');
+await focus('Titolo della lezione', 'titolo della lezione (il fuoco parte li, 0 clic)');
+await k('Tab', 0, 'al paragrafo da scrivere'); await k('Tab', 0, 'ad "Aggiungi blocco"');
+await focus('Aggiungi blocco', 'Aggiungi blocco');
 // 1 TITOLO
 await k('Enter', 0, 'apre la libreria'); await t('titolo'); await k('Enter', 0, 'inserisce Titolo'); await focus('Titolo', 'campo del titolo'); await t('Sicurezza in cantiere');
 // 2 PARAGRAFO
@@ -36,8 +38,8 @@ await k('/', 2, 'dal campo della sezione 4'); await t('quiz'); await k('Enter');
 await k('Tab', 0, 'radio 1 (unica sosta del gruppo)'); await k('Tab', 0, 'testo risposta 1'); await t('Sempre');
 await k('Tab', 8, 'indietro al gruppo dei radio'); await k('ArrowDown', 0, 'freccia: radio 2'); await k(' ', 0, 'segna la risposta 2 corretta');
 await k('Tab', 0, 'testo risposta 2'); await t('Solo in quota');
-await tab_n(5); await t('Mai'); // su, giu, duplica, elimina e il testo della risposta 3 (il radio 3 non e una sosta)
-await tab_n(5, 'su, giu, duplica, elimina, Aggiungi una risposta');
+await tab_n(2); await t('Mai'); // il "..." della risposta 2 e il testo della risposta 3 (il radio 3 non e una sosta)
+await tab_n(2, '"..." della risposta 3, Aggiungi risposta');
 await k('Enter', 0, 'aggiunge risposta 4'); await t('Quando fa freddo');
 const q = (await blocchi(b)).at(-1);
 verifica('C quiz: domanda, 4 risposte scritte, la 2a corretta, tutto da tastiera', q.tipo === 'quiz' && q.voci.length === 4 && q.voci.map((v) => v.testo).join('|') === 'Sempre|Solo in quota|Mai|Quando fa freddo' && q.voci[1].corretta && q.voci.filter((v) => v.corretta).length === 1, JSON.stringify(q.voci.map((v) => [v.testo, v.corretta])));

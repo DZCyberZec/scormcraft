@@ -1,6 +1,6 @@
 import { avvia, URL_V2, attesa, blocchi, tipi, verifica, riepilogo } from './cdp.mjs';
 const b = await avvia({ url: URL_V2 });
-await b.clicSel('.chip:nth-of-type(2)'); await attesa(300); await b.scrivi('Testo che non voglio perdere');
+await b.clicSel('.vuoto-aggiungi'); await attesa(300); await b.clicSel('dialog[open] .tessera[data-tipo="paragrafo"]'); await attesa(300); await b.scrivi('Testo che non voglio perdere');
 await b.clicSel('button[aria-label="Azioni: Nuovo corso"]'); await b.clicTesto('[role=menuitem]', 'Rinomina il corso'); await attesa(200); await b.scrivi('Corso importante'); await b.tasto('Enter');
 console.log('prima', (await tipi(b)).join(','), await b.js(`__builder.bu.leggi().contenuti.titolo`));
 // testo visibile "salvato"/"salvataggio"/"memoria" nella pagina?

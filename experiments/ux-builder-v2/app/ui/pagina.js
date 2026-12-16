@@ -1,18 +1,18 @@
-// Foglio centrale (modifica diretta nella pagina): titolo della lezione, blocchi, '+' tra i blocchi, pagina vuota con le due porte.
+// Foglio centrale (modifica diretta nella pagina): titolo della lezione, blocchi, '+' tra i blocchi, pagina vuota.
+// Pagina vuota: titolo e primo paragrafo sono GIA campi da scrivere (il fuoco parte sul titolo); la prima lettera scritta nel paragrafo crea il blocco
+// (un passo del nucleo, con il testo gia dentro) e il cursore passa nel blocco vero. Sotto: "Aggiungi blocco" (libreria) e "Usa un modello".
 // Aggiornamento "per chiave": i blocchi non cambiati non si toccano e l'ordine si corregge con il minimo di spostamenti nel DOM,
 // cosi chi sta scrivendo non perde ne il fuoco ne il cursore.
-// Eventi emessi con ctx.emetti: 'apri-libreria' { indice, origine } (clic su '+' o "Parti da zero"), 'apri-galleria-modelli'.
+// Eventi emessi con ctx.emetti: 'apri-libreria' { indice, origine } (clic su '+' o "Aggiungi blocco"), 'apri-galleria-modelli'.
 import { h, ordina } from './dom.js';
 import { icona } from './icone.js';
-import { illustrazione } from './miniature.js';
 import { campo } from './campo.js';
 import { COMPONENTI } from './blocchi/index.js';
 import { creaBarraBlocco } from './barra-blocco.js';
 import { applicaTema } from './tema-applica.js';
 import { TIPI } from '../../core/tipi-blocco.js';
+import { testoSemplice } from '../../core/testo-ricco.js';
 import { trovaLezione } from '../../core/contenuti.js';
-
-const TIPI_RAPIDI = ['titolo', 'paragrafo', 'immagine', 'schede', 'quiz'];
 
 export function montaPagina(ctx, contenitore) {
   const { bu } = ctx;
@@ -25,25 +25,35 @@ export function montaPagina(ctx, contenitore) {
   const titolo = campo({
     etichetta: 'Titolo della lezione', segnaposto: 'Titolo della lezione', classe: 'lezione-titolo',
     scrivi: (v) => bu.rinominaLezione(lezioneId, v), alBlur: () => bu.chiudiGruppo(),
-    alInvio: () => {
+    alInvio: () => { // Invio nel titolo: va al testo (il primo blocco, o il paragrafo ancora da scrivere)
       const l = trovaLezione(bu.leggi().contenuti, lezioneId).lezione;
-      if (l.blocchi.length) return ctx.focalizzaBlocco(l.blocchi[0].id), true;
-      const r = ctx.esito(bu.inserisciBlocco('paragrafo', { indice: 0 }));
-      if (r.ok) ctx.focalizzaBlocco(r.id);
+      if (l.blocchi.length) ctx.focalizzaBlocco(l.blocchi[0].id); else primo.el.focus();
       return true;
     },
   });
 
-  // --- pagina vuota: invito al primo blocco ---
-  const porta = (classe, nome, titoloPorta, testo, fai) => h('button', { type: 'button', classe: `porta ${classe}`, onClick: fai }, illustrazione(nome), h('strong', null, titoloPorta), h('span', null, testo));
-  const invito = h('section', { classe: 'invito', 'aria-labelledby': 'invito-titolo' },
-    h('h2', { id: 'invito-titolo' }, 'Questa lezione è ancora vuota'),
-    h('p', null, 'Una lezione si costruisce a blocchi: un titolo, un testo, un\'immagine, un quiz. Come vuoi cominciare?'),
-    h('div', { classe: 'porte' },
-      porta('', 'porta-modello', 'Parti da un modello', 'Una lezione già impostata, da adattare.', () => ctx.emetti('apri-galleria-modelli', {})),
-      porta('principale', 'porta-zero', 'Parti da zero', 'Aggiungi il primo blocco e vai avanti da lì.', (e) => ctx.emetti('apri-libreria', { indice: 0, origine: e.currentTarget }))),
-    h('div', { classe: 'rapidi' }, h('span', null, 'Oppure inizia subito con:'),
-      TIPI_RAPIDI.map((t) => h('button', { type: 'button', classe: 'chip', onClick: () => { const r = ctx.esito(bu.inserisciBlocco(t, { indice: 0 })); if (r.ok) ctx.focalizzaBlocco(r.id); } }, icona(TIPI[t].icona, 's'), TIPI[t].nome))));
+  // --- pagina vuota: il primo paragrafo si scrive subito; "Aggiungi blocco" e "Usa un modello" sono le altre due strade ---
+  const primo = campo({
+    etichetta: 'Primo paragrafo della lezione', segnaposto: 'Scrivi qui il testo...', classe: 'vuoto-testo', multiriga: true,
+    alInvio: () => true, // vuoto, Invio non fa nulla (niente blocco con un a capo dentro)
+    scrivi(v) {
+      if (testoSemplice(v).trim() === '') return;
+      v = v.replace(/^\s+/, ''); // Maiusc+Invio o spazi all'inizio: il blocco non nasce con un a capo davanti
+      const barra = v === '/'; // "/" come primo carattere: il blocco nasce vuoto e il "/" si scrive li dentro, cosi si apre il menu dei blocchi
+      const r = ctx.esito(bu.inserisciBlocco('paragrafo', { indice: 0, ...(!barra && { valori: { testo: v } }) }));
+      if (!r.ok) return;
+      primo.aggiorna('');
+      ctx.focalizzaBlocco(r.id, { inFondo: true });
+      if (barra) setTimeout(() => document.execCommand('insertText', false, '/')); // dopo l'evento di questo campo: il menu "/" chiude se vede un input altrove
+    },
+  });
+  primo.aggiorna(''); // mostra il segnaposto
+  const invito = h('section', { classe: 'invito', 'aria-label': 'Inizia la lezione' },
+    primo.el,
+    h('div', { classe: 'vuoto-azioni' },
+      h('button', { type: 'button', classe: 'btn primario vuoto-aggiungi', onClick: (e) => ctx.emetti('apri-libreria', { indice: 0, origine: e.currentTarget }) }, icona('plus', 's'), 'Aggiungi blocco'),
+      h('button', { type: 'button', classe: 'btn vuoto-modello', onClick: () => ctx.emetti('apri-galleria-modelli', {}) }, icona('file', 's'), 'Usa un modello')),
+    h('p', { classe: 'vuoto-aiuto' }, 'Scrivi il testo qui sopra, oppure aggiungi un blocco (immagine, schede, quiz...) o parti da una lezione già impostata.'));
 
   // --- elenco dei blocchi ---
   const elenco = h('div', { classe: 'elenco-blocchi' });
@@ -120,6 +130,6 @@ export function montaPagina(ctx, contenitore) {
     },
     bloccoEl: (id) => unita.get(id)?.blocco ?? null,
     focalizzaTitolo: () => titolo.el.focus(),
-    focalizzaInvito: () => invito.querySelector('button')?.focus(),
+    focalizzaInvito: () => primo.el.focus(),
   };
 }

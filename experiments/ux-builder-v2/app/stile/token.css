@@ -33,6 +33,7 @@
   --barra-alta: 56px;
   --indice-larghezza: 264px;
   --pannello-larghezza: 304px;
+  --indice-piede: 96px;      /* altezza dei comandi in fondo all'indice: i messaggi di stato stanno sopra */
   --durata: 120ms;
 
   /* riserva del tema del corso (sovrascritte da JS) */

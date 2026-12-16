@@ -17,7 +17,7 @@ await b.clicTesto('.barra-blocco button', 'Sposta il blocco su'); log('clic sul 
 const e = await b.js("(()=>{const x=__builder.stato().blocchi.find(x=>x.tipo==='elenco');__builder.bu.seleziona(x.id);return x.voci.map(v=>v.id).length})()"); await pausa(200);
 await b.js("__builder.bu.modificaVoce(__builder.stato().blocchi.find(x=>x.tipo==='elenco').id, __builder.stato().blocchi.find(x=>x.tipo==='elenco').voci[0].id,'testo','prima'); 1");
 const voci = () => b.js("__builder.stato().blocchi.find(x=>x.tipo==='elenco').voci.map(v=>v.testo||'-').join(',')");
-log('voci elenco: ' + await voci()); await b.js("document.querySelector('button[aria-label=\"Sposta giù: voce 1 di 3\"]').focus()"); await b.tasto('Enter'); log('Sposta giu: voce 1 -> ' + await voci());
+log('voci elenco: ' + await voci()); await b.js("document.querySelector('button.azioni[aria-label=\"Azioni della voce 1 di 3\"]').focus()"); await pausa(700); await b.tasto('Enter'); await pausa(150); await b.tasto('ArrowDown'); await b.tasto('ArrowDown'); await b.tasto('Enter'); /* menu "...": Duplica, Sposta su (non disponibile se prima), Sposta giu */ log('Sposta giu: voce 1 -> ' + await voci());
 // indice: menu riga + tastiera
 await b.vai(BASE + '?demo'); await pausa(500);
 const lez = () => b.js("[...document.querySelectorAll('.riga-lez')].map(x=>x.textContent.trim().slice(0,10)).slice(0,4).join(' | ')");

@@ -7,9 +7,9 @@ const attesi = {};
 for (const m of MODELLI) { const bu = creaBuilder(); const r = bu.applicaModello(bu.leggi().selezione.lezioneId, m.id, { modo: 'sostituisci' }); attesi[m.id] = bu.leggi().contenuti.capitoli[0].lezioni[0].blocchi.map((x) => x.tipo); }
 const nomi = MODELLI.map((m) => m.nome);
 verifica('B modelli: ci sono 5 modelli con i nomi richiesti', JSON.stringify(nomi) === JSON.stringify(['Introduzione', 'Lezione teorica', 'Lezione con video', 'Caso pratico', 'Verifica finale']), nomi.join(','));
-// lezione vuota: "Parti da un modello"
+// lezione vuota: "Usa un modello"
 for (const m of MODELLI) {
-  await b.clicSel('.porta:not(.principale)'); await attesa(300);
+  await b.clicSel('.vuoto-modello'); await attesa(300);
   if (m.id === 'introduzione') await b.shot('b6-galleria-1440.png');
   await b.clicSel(`.modello[data-modello="${m.id}"]`); await attesa(400);
   const t = await tipi(b);
@@ -26,7 +26,7 @@ for (const m of MODELLI) {
   verifica(`B modello "${m.nome}": un solo Ctrl+Z riporta la lezione vuota`, (await tipi(b)).length === 0, (await tipi(b)).length);
 }
 // lezione NON vuota: costruisco 2 blocchi (clic reali) e apro la galleria da "/" in un paragrafo vuoto
-await b.clicSel('.chip:nth-of-type(1)'); await attesa(300); await b.scrivi('Mio titolo');
+await b.clicSel('.vuoto-aggiungi'); await attesa(300); await b.clicSel('dialog[open] .tessera[data-tipo="titolo"]'); await attesa(300); await b.scrivi('Mio titolo');
 await inserisci(b, 'paragrafo', 0); // un paragrafo vuoto in fondo, per il comando /
 await b.digita('/modello'); await attesa(250); await b.tasto('Enter'); await attesa(400);
 const dentro = await b.js(`document.querySelector('dialog[open]')?.innerText.slice(0,150)`);

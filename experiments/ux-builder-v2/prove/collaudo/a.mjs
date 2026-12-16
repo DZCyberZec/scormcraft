@@ -7,7 +7,7 @@ const lez = () => b.js(`__builder.stato().lezione?.titolo`);
 const invitoVisibile = () => b.js(`!document.querySelector('.invito').hidden`);
 
 // --- A1 corso, capitolo, lezione, pagina vuota ---
-await b.clicSel('.porta.principale'); await attesa(250);
+await b.clicSel('.vuoto-aggiungi'); await attesa(250);
 await b.clicSel('.tessera[data-tipo="titolo"]'); await attesa(250); await b.scrivi('Provvisorio');
 await b.clicSel('button[aria-label="Azioni: Nuovo corso"]');
 await b.clicTesto('[role=menuitem]', 'Nuovo corso vuoto'); await attesa(300);
@@ -33,7 +33,7 @@ verifica('A1 rinomina lezione (doppio clic nell\'indice)', (await lez()) === 'Il
 await b.shot('a-01-vuota-lezione-nuova.png');
 
 // --- A2 primo blocco + tutti i 12 tipi ---
-await b.clicSel('.porta.principale'); await attesa(250);
+await b.clicSel('.vuoto-aggiungi'); await attesa(250);
 await b.clicSel('.tessera[data-tipo="titolo"]'); await attesa(250);
 await b.scrivi('Perche il casco salva la vita');
 const ORDINE = ['paragrafo','immagine','immagine-testo','video','avviso','elenco','schede','fisarmonica','flashcard','quiz','separatore'];
@@ -102,7 +102,7 @@ while ((await tipi(b)).length > 0 && giri++ < 30) {
 verifica('A5 eliminati tutti i blocchi uno a uno (clic su elimina)', (await tipi(b)).length === 0, `giri ${giri}`);
 verifica('A5 pagina vuota: invito di nuovo visibile', await invitoVisibile());
 await b.shot('a-05-tutto-eliminato.png');
-await b.clicSel('.chip:nth-of-type(2)'); await attesa(250); // chip rapido "Paragrafo"
+await b.clicSel('.vuoto-aggiungi'); await attesa(300); await b.clicSel('dialog[open] .tessera[data-tipo="paragrafo"]'); await attesa(250); // chip rapido "Paragrafo"
 verifica('A5 reinserimento dopo svuotamento (chip rapido)', JSON.stringify(await tipi(b)) === '["paragrafo"]', (await tipi(b)).join(','));
 await b.scrivi('Ripartiamo');
 await inserisci(b, 'quiz', 0);

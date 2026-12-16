@@ -4,7 +4,9 @@ Branch: `spike/ux-articulate-v2-20261215`. Commit di partenza: `ee9b47c` (fine d
 
 Ultimo commit: `6e6ec4f` ("correzioni della revisione finale, consegna e screenshot"). Contiene il codice con le correzioni della revisione finale e i documenti di consegna. Dopo quel commit sono state aggiornate nell'albero di lavoro (**non in un commit**: controllare con `git status`) le parti di documentazione che descrivevano ancora il codice di `afc1e25`, il percorso di prova del `README.md` (rifatto con eventi reali) e le schermate di `prove/screenshot-finali/`. Nessun commit, push o stash è stato fatto da chi ha scritto i documenti.
 
-`node --test prove/`: **182 test su 182** (nucleo 80, testo ricco e impostazioni 52, robustezza 18, salvataggio 22, libreria 10), circa 0,2 secondi.
+`node --test prove/`: **200 test su 200** (i 182 di prima + 11 del menu delle azioni + 7 dell'indice), circa 0,2 secondi.
+
+**Rifinitura dopo `4bd952c` (nell'albero di lavoro, non in un commit):** quiz con un solo "..." per risposta (`app/ui/menu-azioni.js`), pagina vuota con titolo e primo paragrafo scrivibili subito, titoli lunghi dell'indice su due righe, messaggio "Annulla" spostato fuori dal foglio. Prima/dopo, clic e schermate: `prove/prima-dopo/INDICE.md`; esito: `docs/COLLAUDO.md` (sezione "Rifinitura quiz e pagina vuota"). Il difetto D-10/riga 25 (messaggio sul "+") è chiuso; limiti nuovi in `CRITICITA.md` righe 26-34.
 
 | Fase | Contenuto | Esito reale |
 |---|---|---|
@@ -19,7 +21,7 @@ Ultimo commit: `6e6ec4f` ("correzioni della revisione finale, consegna e screens
 
 ## Cosa è ancora aperto
 Il codice di `6e6ec4f` chiude i difetti di perdita dati e di annulla della revisione finale. Resta aperto, e dichiarato in `CRITICITA.md`:
-- **Collaudo:** D-7 (a zoom 200% la pagina vuota non mostra "Parti da zero" senza scorrere), D-10 (la barra del blocco copre il "+" sopra il blocco), D-11 (i modelli su una pagina già piena si raggiungono solo con "/").
+- **Collaudo:** D-7 (a zoom 200% la pagina vuota non mostra "Aggiungi blocco" senza scorrere), D-10 (la barra del blocco copre il "+" sopra il blocco), D-11 (i modelli su una pagina già piena si raggiungono solo con "/").
 - **Accessibilità:** D14 (campo "/" con `role=textbox` e attributi da combobox), D12 (il titolo della lezione in modifica non è un h1) e D16 (carta e video con doppio segnale) corretti solo in parte.
 - **Revisione del codice:** punti 13 (passi di cronologia vuoti), 16 (`window.__builder` sempre esposto, moduli senza `smonta()`), 15 e 18 in parte.
 - **Salvataggio:** la copia di un salvataggio non ripristinabile si sovrascrive se ne arriva un secondo e non c'è un pulsante per eliminarla; un video con indirizzo senza `http`/`https` salvato prima non si importa più (finisce in quella copia); una sola copia per browser, la cronologia di annulla non si salva; "Apri copia" e "Ricomincia" azzerano i passi di annulla (lo dicono i messaggi).
@@ -32,7 +34,7 @@ Il codice di `6e6ec4f` chiude i difetti di perdita dati e di annulla della revis
 cd "/Users/danielezecca/Documents/Cyberzec Data/ScormCraftbyDz/_rami/spike-ux-v2/experiments/ux-builder-v2"
 git status                  # branch spike/ux-articulate-v2-20261215
 ./avvia-builder.sh          # apre http://127.0.0.1:4175/app/index.html  (PORTA=4180 per cambiare porta)
-node --test prove/          # 182 test, meno di un secondo
+node --test prove/          # 200 test, meno di un secondo
 ```
 Per rifare le schermate: vedi `prove/screenshot-finali/INDICE.md` (server `no-store`, Chrome installato).
 

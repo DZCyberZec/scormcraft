@@ -1,4 +1,4 @@
-// Galleria dei modelli di lezione ("Parti da un modello" e comando "/" > Modello). Evento ascoltato: 'apri-galleria-modelli'.
+// Galleria dei modelli di lezione ("Usa un modello" e comando "/" > Modello). Evento ascoltato: 'apri-galleria-modelli'.
 // Ogni modello mostra l'anteprima a miniature dei suoi blocchi, a cosa serve e quando usarlo. Si applica alla lezione aperta:
 // se e vuota (nessun blocco, o solo paragrafi vuoti) subito; altrimenti la finestra chiede "Aggiungi in fondo" o "Sostituisci".
 // Un solo passo di cronologia ("Applicazione del modello"): Ctrl+Z e il messaggio con "Annulla" lo tolgono.
@@ -28,7 +28,7 @@ export function apriGalleria(ctx) {
   let scelta = null; // { modello, modo } deciso prima della chiusura; si applica a finestra chiusa, cosi il fuoco finale e quello giusto
 
   const corpo = h('div', { classe: 'galleria-corpo' });
-  const { dialog, chiudi } = apriDialogo({ titolo: 'Parti da un modello', corpo, classe: 'dialogo-modelli' });
+  const { dialog, chiudi } = apriDialogo({ titolo: 'Usa un modello', corpo, classe: 'dialogo-modelli' });
   dialog.addEventListener('close', () => {
     if (!scelta) return;
     const r = bu.applicaModello(lezioneId, scelta.modello.id, { modo: scelta.modo });

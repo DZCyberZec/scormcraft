@@ -1,4 +1,4 @@
-// Miniature illustrate dei 12 tipi di blocco (stile Atelier, ricolorate con l'unico accento) e due illustrazioni per le "porte".
+// Miniature illustrate dei 12 tipi di blocco (stile Atelier, ricolorate con l'unico accento) 
 // Solo markup statico del codice. Le classi .a/.b/.w/.k/.st sono colorate in interfaccia.css.
 import { svgStatico } from './dom.js';
 
@@ -15,21 +15,12 @@ const ILL = {
   flashcard: '<rect class="b" x="24" y="10" width="68" height="42" rx="10" transform="rotate(-7 58 31)"/><rect class="w sel" x="16" y="18" width="76" height="46" rx="11"/><rect class="a" x="34" y="30" width="40" height="7" rx="3.5"/><rect class="b" x="34" y="43" width="28" height="5" rx="2.5"/><circle class="a" cx="82" cy="54" r="5"/>',
   quiz: '<rect class="a" x="14" y="8" width="62" height="8" rx="4"/>' + [22, 36, 50].map((y, i) => `<rect class="w" x="14" y="${y}" width="84" height="12" rx="6"/><circle class="${i === 1 ? 'a' : 'anello'}" cx="23" cy="${y + 6}" r="3.6"/><rect class="b" x="32" y="${y + 4}" width="${[46, 54, 40][i]}" height="4" rx="2"/>`).join(''),
   separatore: '<rect class="b" x="16" y="12" width="80" height="5" rx="2.5"/><rect class="b" x="16" y="22" width="56" height="5" rx="2.5"/><rect class="b" x="12" y="35" width="36" height="3" rx="1.5"/><rect class="b" x="64" y="35" width="36" height="3" rx="1.5"/><rect class="a" x="51" y="31" width="10" height="10" rx="2" transform="rotate(45 56 36)"/><rect class="b" x="16" y="48" width="80" height="5" rx="2.5"/><rect class="b" x="16" y="58" width="50" height="5" rx="2.5"/>',
-  // porte della pagina vuota
-  'porta-modello': '<g transform="rotate(-6 50 62)"><rect class="w sel" x="14" y="14" width="60" height="84" rx="9"/><rect class="a" x="22" y="22" width="30" height="6" rx="3"/><rect class="tinta" x="22" y="36" width="44" height="16" rx="4"/><rect class="b" x="22" y="58" width="42" height="4" rx="2"/><rect class="b" x="22" y="66" width="34" height="4" rx="2"/></g><g transform="rotate(5 130 56)"><rect class="w sel" x="98" y="10" width="60" height="84" rx="9"/><rect class="a" x="106" y="18" width="30" height="6" rx="3"/><rect class="b" x="106" y="32" width="44" height="4" rx="2"/><rect class="b" x="106" y="40" width="40" height="4" rx="2"/><rect class="tinta" x="106" y="52" width="44" height="26" rx="4"/></g>',
-  'porta-zero': '<rect class="w sel dash" x="40" y="10" width="90" height="92" rx="14"/><rect class="tinta" x="58" y="28" width="54" height="9" rx="4.5"/><rect class="b" x="58" y="44" width="40" height="6" rx="3"/><circle class="a" cx="85" cy="78" r="12"/><path class="piu" d="M85 72v12M79 78h12"/>',
 };
 
-// miniatura('quiz') -> <svg> 112x72; illustrazione('porta-zero') -> <svg> 170x112
+// miniatura('quiz') -> <svg> 112x72
 export function miniatura(tipo) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 112 72'); svg.setAttribute('class', 'ill'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('focusable', 'false');
   svg.append(...svgStatico(`<rect class="sfondo" width="112" height="72"/>${ILL[tipo] ?? ''}`));
-  return svg;
-}
-export function illustrazione(nome) {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('viewBox', '0 0 170 112'); svg.setAttribute('class', 'ill porta-ill'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('focusable', 'false');
-  svg.append(...svgStatico(ILL[nome]));
   return svg;
 }

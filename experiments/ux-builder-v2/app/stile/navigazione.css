@@ -18,6 +18,8 @@
 .riga:focus-visible { outline-offset: -3px; }
 .nav-voce { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: var(--s2); cursor: pointer; font-size: 14px; }
 .riga-testo { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* capitoli e lezioni: fino a due linee (l'altezza della riga, 40 o 56, la decide navigazione-modello.js); il testo prende lo spazio libero cosi si puo misurare */
+.riga-cap .riga-testo, .riga-lez .riga-testo { flex: 1 1 auto; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
 .riga .i { color: var(--inchiostro-3); }
 
 /* livelli: corso, capitolo, lezione */
@@ -67,6 +69,10 @@
 .menu-nav .menu-testo { flex: 1; font-size: 14px; }
 .menu-nav .menu-voce kbd { margin-left: var(--s3); }
 .menu-nav .menu-voce.pericolo .i, .menu-nav .menu-voce.pericolo .menu-testo { color: var(--terracotta); }
+/* voce non disponibile: resta visibile col suo motivo, ma non sembra attiva (niente rosso, niente evidenziazione al passaggio) */
+.menu-nav .menu-voce.disabilitata, .menu-nav .menu-voce.disabilitata .i, .menu-nav .menu-voce.disabilitata .menu-testo { color: var(--inchiostro-2); cursor: default; }
+.menu-nav .menu-voce.disabilitata:hover { background: transparent; }
+.menu-nav .menu-voce.disabilitata:focus-visible { background: var(--abete-tinta); }
 
 /* ---------- trascinamento: indicatori ---------- */
 .riga-bersaglio { position: absolute; left: 8px; right: 8px; top: 0; height: 3px; border-radius: 2px; background: var(--abete); pointer-events: none; z-index: 3; }

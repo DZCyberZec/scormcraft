@@ -2,7 +2,7 @@
 import { spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-export const PORT = 9344, URL_APP = 'http://127.0.0.1:4194/app/index.html';
+export const PORT = Number(process.env.CDP_PORT ?? 9344), URL_APP = process.env.BASE_URL ?? 'http://127.0.0.1:4194/app/index.html';
 const CARTELLA = fileURLToPath(new URL('.', import.meta.url));
 export const attesa = (ms) => new Promise((r) => setTimeout(r, ms));
 const VK = { Enter: 13, Tab: 9, Escape: 27, ArrowDown: 40, ArrowUp: 38, ArrowLeft: 37, ArrowRight: 39, Delete: 46, F2: 113, Home: 36, End: 35 };
@@ -12,7 +12,7 @@ export const riepilogo = () => { console.log(`\n${esiti.filter(Boolean).length} 
 
 export async function avvia({ w = 1440, h = 900 } = {}) {
   const proc = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', `--remote-debugging-port=${PORT}`,
-    '--user-data-dir=/private/tmp/claude-501/s/594878210744/scratchpad/f1/profilo', '--no-first-run', '--disable-gpu', `--window-size=${w},${h}`, 'about:blank'], { stdio: 'ignore' });
+    `--user-data-dir=${process.env.CDP_PROFILO ?? '/private/tmp/claude-501/s/594878210744/scratchpad/f1/profilo'}`, '--no-first-run', '--disable-gpu', `--window-size=${w},${h}`, 'about:blank'], { stdio: 'ignore' });
   let lista;
   for (let i = 0; i < 60; i++) { try { lista = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json(); break; } catch { await attesa(200); } }
   const ws = new WebSocket(lista.find((t) => t.type === 'page').webSocketDebuggerUrl);
@@ -30,7 +30,7 @@ export async function avvia({ w = 1440, h = 900 } = {}) {
     log, cmd,
     async dim(w2, h2) { await cmd('Emulation.setDeviceMetricsOverride', { width: w2, height: h2, deviceScaleFactor: 1, mobile: false }); },
     async vai(q = '', ms = 900) { // parte sempre da un browser vuoto: la pagina puo salvare in localStorage
-      await cmd('Page.navigate', { url: 'about:blank' }); await attesa(150); await cmd('Storage.clearDataForOrigin', { origin: 'http://127.0.0.1:4194', storageTypes: 'local_storage' }); await cmd('Page.navigate', { url: URL_APP + q }); await attesa(ms); },
+      await cmd('Page.navigate', { url: 'about:blank' }); await attesa(150); await cmd('Storage.clearDataForOrigin', { origin: new URL(URL_APP).origin, storageTypes: 'local_storage' }); await cmd('Page.navigate', { url: URL_APP + q }); await attesa(ms); },
     async js(expr) { const r = await cmd('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description ?? 'errore js'); return r.result.result.value; },
     async shot(nome) { const r = await cmd('Page.captureScreenshot', { format: 'png' }); writeFileSync(CARTELLA + nome, Buffer.from(r.result.data, 'base64')); },
     // mouse: tasto premuto = buttons 1, come fa un mouse vero

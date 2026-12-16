@@ -9,10 +9,12 @@
   /* lo stato "scelto" e un contorno spesso + testo in grassetto (un riempimento con testo in colore di sistema viene coperto dal sottofondo del testo) */
   .segmento.on, .scelta[aria-checked="true"], .chip-cat[aria-pressed="true"], .bf-bottone[aria-pressed="true"] { outline: 3px solid Highlight; outline-offset: -3px; font-weight: 700; }
   .btn-icona[aria-pressed="true"] { background: Highlight; color: HighlightText; }
+  .menu-voce[aria-disabled="true"], .menu-voce[aria-disabled="true"] * { color: GrayText; }
   .segmento, .scelta, .btn-icona[aria-pressed] { border: 1px solid ButtonText; }
   .preset[aria-pressed="true"] { border: 3px solid Highlight; }
-  .radio::before { border-color: CanvasText; }
-  .radio[aria-checked="true"]::before { background: Highlight; border-color: Highlight; }
+  .radio-cerchio { border-color: CanvasText; }
+  .radio[aria-checked="true"] .radio-cerchio { background: Highlight; border-color: Highlight; color: HighlightText; }
+  .azioni { border: 1px solid ButtonText; }
   .quiz-scelta.giusta, .quiz-scelta.sbagliata { border-width: 3px; }
   .blocco.selezionato { outline: 2px solid Highlight; }
 }

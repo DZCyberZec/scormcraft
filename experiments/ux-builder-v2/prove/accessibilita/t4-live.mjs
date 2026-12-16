@@ -28,13 +28,15 @@ await b.js("document.querySelector('.riga-lez').focus()"); await b.tasto('Delete
 // rinomina con titolo vuoto
 await b.js("document.querySelector('.riga-lez').focus()"); await b.tasto('F2'); await pausa(200); await b.tasto('a', { mod: 2 }); await b.tasto('Backspace'); await b.tasto('Enter'); await letto('Rinomina con titolo vuoto (errore atteso)');
 await b.tasto('Escape'); await pausa(200);
+// ogni voce ha UN solo "..." con menu (Duplica, Sposta su, Sposta giu, Elimina): "elimina l'ultima" = aprire il suo menu e scegliere Elimina da tastiera
+const eliminaVia = async (prefisso) => { const sel = `button.azioni[aria-label^="Azioni della ${prefisso}"]`; const n = await b.js(`document.querySelectorAll('${sel}').length`); if (!n) return false; await b.js(`[...document.querySelectorAll('${sel}')].at(-1).focus()`); await pausa(700); await b.tasto('Enter'); await pausa(150); for (let k = 0; k < 3; k++) await b.tasto('ArrowDown'); await b.tasto('Enter'); await pausa(150); return true; };
 // quiz: elimina fino a sotto il minimo
 await sel('quiz');
-for (let i = 0; i < 3; i++) { const bt = await b.js(`!!document.querySelector('button[aria-label^="Elimina: risposta"]')`); if (!bt) break; await b.js("document.querySelector('button[aria-label^=\"Elimina: risposta\"]').focus()"); await b.tasto('Enter'); await pausa(150); }
+for (let i = 0; i < 3; i++) { if (!(await eliminaVia('risposta'))) break; }
 await letto('Quiz: elimina risposte fino al minimo (errore atteso)');
 // elenco: elimina le voci fino all'ultima
 await sel('elenco');
-for (let i = 0; i < 4; i++) { const bt = await b.js(`!!document.querySelector('button[aria-label^="Elimina: voce"]')`); if (!bt) break; await b.js("document.querySelector('button[aria-label^=\"Elimina: voce\"]').focus()"); await b.tasto('Enter'); await pausa(150); }
+for (let i = 0; i < 4; i++) { if (!(await eliminaVia('voce'))) break; }
 await letto('Elenco: elimina voci fino all\'ultima');
 // libreria: ricerca
 await b.js("document.querySelectorAll('.piu')[1].focus()"); await b.tasto('Enter'); await pausa(300); await vuota(); await b.scrivi('qui'); await letto('Libreria: scrivo "qui"');

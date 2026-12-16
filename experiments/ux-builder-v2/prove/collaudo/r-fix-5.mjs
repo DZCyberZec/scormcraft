@@ -3,7 +3,7 @@ const b = await nuova({ w: 1440, h: 900 });
 await b.vai(URL_V2 + '?senzasalvataggio', 1000);
 const bu = (e) => b.js(`JSON.stringify(__builder.bu.${e})`).then((x) => (x ? JSON.parse(x) : x));
 // --- scorciatoia Tema
-await b.js(`document.querySelector('.porta.principale').focus()`);
+await b.js(`document.querySelector('.vuoto-aggiungi').focus()`);
 await b.tasto('t', 3, false); await attesa(500);   // Ctrl+Alt+T
 verifica('Ctrl+Alt+T apre la finestra del tema', (await b.js(`document.querySelector('dialog[open] h2')?.textContent`)) === 'Tema del corso');
 await b.foto('5-tema');

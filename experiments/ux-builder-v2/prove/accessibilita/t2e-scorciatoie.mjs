@@ -33,5 +33,6 @@ const id = await b.js("__builder.stato().blocchi[1].id"); await b.js(`__builder.
 const n0 = await b.js('__builder.stato().blocchi.length'); await b.tasto('Delete'); await pausa(200);
 log(`Con il fuoco SULLA cornice del blocco, Canc elimina (blocchi ${n0} -> ${await b.js('__builder.stato().blocchi.length')}): scorciatoia legata al fuoco, annullabile (Ctrl+Z / pulsante Annulla): conforme a 2.1.4 (attiva solo con il componente focalizzato).`);
 // lettere con il fuoco su un campo non fanno altro che scrivere
+await b.js('__builder.bu.annulla()'); await pausa(300); // Canc ha tolto il paragrafo (blocco 2): si annulla per riavere un campo dove scrivere
 await b.js("document.querySelector('.b-paragrafo-testo').focus()"); const f0 = await firma(); await b.scrivi('xyz'); log('Scrivere in un campo non attiva comandi: ' + ((await b.js("document.querySelector('.b-paragrafo-testo').textContent")) === 'xyz'));
 writeFileSync('risultati-scorciatoie.txt', out.join('\n')); b.chiudi();

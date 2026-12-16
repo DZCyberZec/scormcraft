@@ -2,7 +2,7 @@ import { nuova, attesa, verifica, riepilogo, URL_V2, stato, att } from './r-fix-
 const b = await nuova({ w: 1440, h: 900 });
 await b.vai(URL_V2 + '?senzasalvataggio', 1000);
 // 1. Ctrl+Z e finestra di raggruppamento
-await b.clicSel('.porta.principale'); await attesa(300);
+await b.clicSel('.vuoto-aggiungi'); await attesa(300);
 await b.clicSel('dialog[open] .tessera[data-tipo="paragrafo"]'); await attesa(400);
 await b.digita('uno due tre'); await attesa(1800); await b.digita(' quattro'); await attesa(200);
 let t = (await stato(b))[0].testo; verifica('testo scritto', JSON.stringify(t) === '"uno due tre quattro"', t);

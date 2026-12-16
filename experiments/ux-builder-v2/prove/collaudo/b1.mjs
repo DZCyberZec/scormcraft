@@ -2,7 +2,7 @@
 import { avvia, URL_V2, attesa, st, blocchi, tipi, inserisci, clicCampo, selezionaTutto, verifica, riepilogo, sonde, leggiSonde, misuraScorrimento } from './cdp.mjs';
 const b = await avvia({ url: URL_V2 });
 await sonde(b);
-await b.clicSel('.porta.principale'); await attesa(250);
+await b.clicSel('.vuoto-aggiungi'); await attesa(250);
 const ORD = ['titolo','paragrafo','avviso','elenco','immagine','immagine-testo','video','schede','fisarmonica','flashcard','quiz','separatore'];
 await b.clicSel(`.tessera[data-tipo="titolo"]`); await attesa(250);
 for (let i = 1; i < 30; i++) { const t = ORD[i % 12]; const n = (await tipi(b)).length; await inserisci(b, t, n - 1); }

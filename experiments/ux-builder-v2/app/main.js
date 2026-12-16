@@ -9,6 +9,7 @@ import { corsoDemo } from '../core/demo-dati.js';
 import { trovaLezione } from '../core/contenuti.js';
 import { h } from './ui/dom.js';
 import { creaAvvisi } from './ui/avvisi.js';
+import { creaMenuAzioni } from './ui/menu-azioni.js';
 import { montaIntestazione } from './ui/intestazione.js';
 import { montaSalvataggio } from './ui/salvataggio-locale.js';
 import { montaNavigazione } from './ui/navigazione.js';
@@ -42,7 +43,8 @@ indice.addEventListener('click', (e) => { if (e.target.closest('.lezione-voce'))
 
 // --- contesto condiviso dai moduli ---
 // Dopo "Annulla" o "Chiudi" il pulsante sparisce: il fuoco va al blocco scelto (o al titolo), non sul corpo della pagina.
-const avvisi = creaAvvisi(tavolo, { rifocalizza: () => { const id = bu.leggi().selezione.bloccoId; if (id && pagina.bloccoEl(id)) pagina.bloccoEl(id).focus(); else pagina.focalizzaTitolo(); } });
+// I messaggi stanno in basso a sinistra (sopra i comandi dell'indice), fuori dal foglio: non coprono mai il '+' ne i comandi dei blocchi.
+const avvisi = creaAvvisi(document.body, { rifocalizza: () => { const id = bu.leggi().selezione.bloccoId; if (id && pagina.bloccoEl(id)) pagina.bloccoEl(id).focus(); else pagina.focalizzaTitolo(); } });
 const cron = () => bu.leggi().cronologia.passoId;
 // Messaggio con "Annulla": vale solo per l'azione annunciata. Se nel frattempo e successo altro (si e scritto, spostato...)
 // il messaggio si chiude da solo e l'Annulla non tocca nulla: Ctrl+Z e i pulsanti della barra restano per tornare indietro.
@@ -51,6 +53,7 @@ bu.sottoscrivi(() => { if (marca !== null && cron() !== marca) { marca = null; a
 const eventi = new EventTarget();
 const ctx = {
   bu, eventi,
+  menu: creaMenuAzioni(), // menu delle azioni ("...") condiviso da indice e voci dei blocchi
   annuncia(testo, opz = {}) {
     const a = opz.azione;
     marca = a?.etichetta === 'Annulla' ? cron() : null;
@@ -65,8 +68,15 @@ const ctx = {
     else if (r.cambiato === false) ctx.annuncia('Nessun cambiamento: era già così.');
     return r;
   },
-  annulla() { const r = bu.annulla(); ctx.annuncia(r.ok ? `Annullato: ${r.etichetta}` : 'Niente da annullare.'); return r; },
-  ripristina() { const r = bu.ripristina(); ctx.annuncia(r.ok ? `Ripristinato: ${r.etichetta}` : 'Niente da ripristinare.'); return r; },
+  annulla() { const r = bu.annulla(); ctx.annuncia(r.ok ? `Annullato: ${r.etichetta}` : 'Niente da annullare.'); ctx.dopoCronologia(); return r; },
+  ripristina() { const r = bu.ripristina(); ctx.annuncia(r.ok ? `Ripristinato: ${r.etichetta}` : 'Niente da ripristinare.'); ctx.dopoCronologia(); return r; },
+  // Annulla/Ripristina possono togliere dalla pagina l'elemento col fuoco (o la riga di un menu aperto): menu chiuso e fuoco su un posto sensato, mai su <body>.
+  dopoCronologia() {
+    ctx.menu.chiudi();
+    if (document.activeElement !== document.body) return;
+    const l = trovaLezione(bu.leggi().contenuti, bu.leggi().selezione.lezioneId)?.lezione, sel = bu.leggi().selezione.bloccoId;
+    if (sel) ctx.focalizzaBlocco(sel); else if (l && !l.blocchi.length) ctx.focalizzaInvito();
+  },
   eliminaBlocco(id) {
     const prima = trovaLezione(bu.leggi().contenuti, bu.leggi().selezione.lezioneId).lezione.blocchi;
     const r = ctx.esito(bu.eliminaBlocco(id));
@@ -104,6 +114,8 @@ function aggiorna(vista) {
 }
 bu.sottoscrivi(aggiorna);
 aggiorna(bu.leggi());
+// Primo accesso a una pagina vuota: il fuoco parte dal titolo, con il nome provvisorio selezionato: scrivere lo sostituisce (0 clic, 0 Tab).
+if (document.activeElement === document.body && !trovaLezione(bu.leggi().contenuti, bu.leggi().selezione.lezioneId)?.lezione.blocchi.length) { pagina.focalizzaTitolo(); getSelection().selectAllChildren(document.activeElement); }
 tavolo.addEventListener('click', (e) => { if (e.target === tavolo || e.target === scorri || e.target === areaModifica) bu.deseleziona(); });
 
 window.__builder = {

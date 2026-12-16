@@ -158,3 +158,29 @@ Testo originale sopra, non modificato. Stesso metodo del collaudo: Chrome headle
 ### Nota dopo la revisione finale (riga B7)
 
 La riga B7 sopra dice che `pulsanti.stile` "si vede in anteprima e nel campione": e un'esagerazione. Lo stile pieno/contorno cambia solo `.btn-tema` (sfondo, testo e bordo), cioe il pulsante «Riprova» del quiz in anteprima (nascosto finche non si risponde) e i pulsanti del campione nel pannello Tema. Non cambia il foglio di modifica ne le schede, la fisarmonica o le carte, che seguono solo `pulsanti.raggio`. Il pannello Tema ora lo scrive cosi: "Si vede su: «Riprova» del quiz in anteprima e pulsanti del campione. Non cambia nient'altro". La riga resta com'e per non riscrivere la storia del collaudo; vale questa nota (verificata in `prove/collaudo/r-rf-2.mjs`, screenshot `r-rf-5-tema-stile-pulsanti.png`).
+
+## Rifinitura quiz e pagina vuota
+
+Codice: albero di lavoro dopo il commit `4bd952c` (non ancora in un commit). Chrome headless su Mac via CDP con eventi reali di mouse e tastiera, finestre 1366x768 e 1440x900 (e 800 px per il caso stretto). Prima e dopo con schermate e conteggio dei clic: `prove/prima-dopo/INDICE.md`.
+
+| Cosa | Esito | Prova |
+|---|---|---|
+| Quiz: per risposta il comando "Risposta corretta" e **un solo** "..." (due controlli, non cinque); menu con ruolo `menu`/`menuitem`, `aria-haspopup`, `aria-expanded`; apertura con clic, Invio, Spazio, Freccia giù; frecce, Inizio/Fine, lettera iniziale; Esc e Tab riportano il fuoco al "..."; regole del nucleo (minimo 2 risposte, la copia non è mai la corretta, estremi); annunci aria-live per sposta, duplica, elimina | **PASS** | `prove/collaudo/r-quiz-1.mjs` (82 controlli su 82 in modo completo, a 1366x768 e a 1440x900 con attese ridotte 80 su 80), `prove/menu-azioni.test.mjs` (11 test: le regole del menu coincidono con quelle del nucleo per quiz, schede, fisarmonica, flashcard, elenco in ogni posizione) |
+| Stesso menu per schede, fisarmonica, flashcard | **PASS** | `r-quiz-1.mjs` sezione D |
+| Pagina vuota: fuoco sul titolo con "Lezione 1" selezionato, "Scrivi qui il testo..." crea il paragrafo alla prima lettera (un solo passo di cronologia, Ctrl+Z lo toglie), "Aggiungi blocco" e "Usa un modello" distinti e visibili, "/" come primo carattere apre il menu dei blocchi, niente più porte né tipi rapidi | **PASS** | `r-quiz-1.mjs` sezione A (17 controlli) |
+| Messaggio "Annulla": non sovrappone il "+", "Aggiungi risposta" né la barra del blocco; fuori dal suo riquadro i clic passano; resta aria-live; X ed Esc lo chiudono; dura 7 s e si ferma con il mouse sopra | **PASS** | `r-quiz-1.mjs` sezione C (con l'ultimo quiz scorso in fondo, caso peggiore); sezione E per 800 px |
+| Indice: titoli lunghi su 2 righe, virtualizzazione intatta, 500 lezioni | **PASS** | `prove/collaudo/r-ind-1.mjs` (32 su 32), `prove/indice.test.mjs` (8 test); disegno 1,4-2,4 ms, 17-18 nodi (rendering software) |
+| Tastiera: nessuna scorciatoia a un tasto solo, ordine di Tab sensato, fuoco restituito | **PASS** | `r-quiz-1.mjs` B13-B30; `t2e-scorciatoie.mjs`: 259 pressioni di tasti singoli, 0 effetti inattesi |
+| Menu "...": bersaglio 40x40 px, icona su sfondo 7,45:1, bordo 3,91:1 (soglia 3:1) | **PASS** | `r-quiz-1.mjs` B7-B9; contrasto misurato dal browser, non su tema personalizzato |
+
+### Difetti trovati durante la rifinitura e corretti
+- Il segnaposto "Scrivi qui il testo..." non si vedeva alla prima apertura (l'attributo si impostava solo al primo cambio).
+- "/" come primo carattere del segnaposto non apriva il menu dei blocchi (l'evento del campo esterno lo chiudeva).
+- Freccia su dal pulsante "..." partiva dalla penultima voce invece che dall'ultima.
+- Dalla revisione indipendente del codice: Ctrl+Z con il menu aperto lasciava il menu visibile e il fuoco su `body`; lo scorrimento o il resize lasciavano il fuoco su `body`; le voci non disponibili sembravano attive (rosso, evidenziate); Maiusc+Invio nel segnaposto metteva un a capo davanti al testo; il messaggio poteva coprire la riga dell'indice col fuoco; il "..." dell'indice non dichiarava `aria-expanded` all'inizio. Provati da `r-quiz-1.mjs` F1-F3 (80 su 80) dove riproducibili.
+
+### Rilanciate, nessuna regressione dovuta alla rifinitura
+`a` `a1` `b1` `b2` `b3` `b4` `b5` `b6` `c` `d` `r-fix-1..6` `r-nav-a` `r-nav-b` `r-ind-1` `r-rf-1` `r-rf-2` `r-salva-1..3`: 0 controlli falliti (`a1` e `b4` stampano risultati senza PASS/FAIL; alcune con selettori aggiornati alla nuova interfaccia: `.vuoto-aggiungi` al posto di `.porta.principale`, menu "..." al posto dei quattro pulsanti). **Falliscono anche sul codice precedente** (provato su una copia del commit): `a` (controllo A3, "video campo 2"), `f` (nessuna dichiarazione di salvataggio: script scritto per il prototipo v1), `g` (pannello proprietà, "Proporzioni"). `b7` è passato alla seconda esecuzione (alla prima: `__builder` non ancora definito, corsa tra caricamento e script).
+
+### Cosa non è stato provato
+Persone vere; VoiceOver, NVDA, JAWS (gli annunci aria-live sono verificati come testo nel nodo, non ascoltati); Safari e Firefox; tocco; zoom reale; IME; contrasto con temi personalizzati; modo contrasto forzato (regole aggiunte in `adattamenti.css`, non guardate); 100 lezioni e cassetto sotto 900 px per i tempi dell'indice.

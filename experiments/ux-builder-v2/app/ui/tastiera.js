@@ -85,8 +85,6 @@ export function collega(ctx) {
   const lezione = () => trovaLezione(bu.leggi().contenuti, bu.leggi().selezione.lezioneId)?.lezione;
   const focalizzaCornice = (id) => ctx.focalizzaCornice(id);
   document.getElementById('contenuto')?.setAttribute('tabindex', '-1'); // il link "Vai al contenuto" porta davvero il fuoco nel tavolo
-  // Primo accesso a una pagina vuota: il fuoco parte da "Parti da zero" (da soli Tab ne servivano 13 per arrivarci).
-  if (document.activeElement === document.body && !lezione()?.blocchi.length) document.querySelector('.porta.principale')?.focus();
 
   const ascolta = (e) => {
     if (e.defaultPrevented || e.isComposing) return;

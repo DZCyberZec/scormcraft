@@ -18,10 +18,10 @@ const stato = async (nome, radice) => {
 const chiudiDlg = async () => { await b.tasto('Escape'); await pausa(250); };
 await b.vai(BASE);
 await stato('S1 pagina vuota');
-await b.clicTesto('button', 'Parti da un modello'); await pausa(400); await stato('S2 galleria modelli', 'dialog'); await chiudiDlg();
+await b.clicTesto('button', 'Usa un modello'); await pausa(400); await stato('S2 galleria modelli', 'dialog'); await chiudiDlg();
 await b.clicTesto('button', 'Scorciatoie da tastiera'); await pausa(400); await stato('S3 scorciatoie', 'dialog'); await chiudiDlg();
 await b.clicTesto('.barra button', 'Tema'); await pausa(500); await stato('S4 tema', 'dialog'); await chiudiDlg();
-await b.clicTesto('button', 'Parti da zero'); await pausa(400); await stato('S5 libreria (da pagina vuota)', 'dialog'); await chiudiDlg();
+await b.clicTesto('button', 'Aggiungi blocco'); await pausa(400); await stato('S5 libreria (da pagina vuota)', 'dialog'); await chiudiDlg();
 await tutti12(b); await pausa(300);
 await stato('S6 12 blocchi (ultimo selezionato, pannello chiuso)');
 await b.js("__builder.bu.impostaUi('pannelloProprieta', true)"); await pausa(200);

@@ -26,14 +26,14 @@ await ritorno('Scorciatoie (clic sul pulsante)', () => b.clicTesto('button', 'Sc
 await ritorno('Tema (clic)', () => b.clicTesto('.barra button', 'Tema'), 'Tema');
 // da tastiera: focus sul pulsante, Invio
 await ritorno('Tema (Invio da tastiera)', async () => { await b.js("[...document.querySelectorAll('.barra button')].find(x=>x.textContent.includes('Tema')).focus()"); await b.tasto('Enter'); }, 'Tema');
-await ritorno('Galleria modelli (porta)', () => b.clicTesto('button', 'Parti da un modello'), 'Parti da un modello');
-await ritorno('Libreria da "Parti da zero"', () => b.clicTesto('button', 'Parti da zero'), 'Parti da zero');
+await ritorno('Galleria modelli (porta)', () => b.clicTesto('button', 'Usa un modello'), 'Usa un modello');
+await ritorno('Libreria da "Aggiungi blocco"', () => b.clicTesto('button', 'Aggiungi blocco'), 'Aggiungi blocco');
 await ritorno('Vai a una lezione (Ctrl+K)', async () => { await b.tasto('k', { mod: 2 }); }, null);
 // scelta di un modello dalla pagina vuota: dove va il fuoco quando l'origine sparisce?
-await b.vai(BASE); await b.clicTesto('button', 'Parti da un modello'); await pausa(400); await b.tasto('Enter'); await pausa(500);
+await b.vai(BASE); await b.clicTesto('button', 'Usa un modello'); await pausa(400); await b.tasto('Enter'); await pausa(500);
 log(`Modello scelto da pagina vuota: finestra aperta=${await dlg()}; blocchi=${await b.js('__builder.stato().blocchi.length')}; fuoco = ${await b.att()}`);
-// libreria: scelta con Invio da "Parti da zero"
-await b.vai(BASE); await b.clicTesto('button', 'Parti da zero'); await pausa(400); await b.scrivi('quiz'); await pausa(200); await b.tasto('Enter'); await pausa(500);
+// libreria: scelta con Invio da "Aggiungi blocco"
+await b.vai(BASE); await b.clicTesto('button', 'Aggiungi blocco'); await pausa(400); await b.scrivi('quiz'); await pausa(200); await b.tasto('Enter'); await pausa(500);
 log(`Libreria: cerco "quiz" + Invio: blocchi=${await b.js("__builder.stato().blocchi.map(x=>x.tipo).join()")}; fuoco = ${await b.att()}`);
 // libreria dal "+" con la tastiera
 await b.js("document.querySelector('.piu').focus()"); await b.tasto('Enter'); await pausa(400);

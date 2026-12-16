@@ -1,6 +1,6 @@
 import { avvia, URL_V2, attesa, st, blocchi, tipi, inserisci, clicCampo, verifica, riepilogo } from './cdp.mjs';
 const b = await avvia({ url: URL_V2 });
-await b.clicSel('.porta.principale'); await attesa(250);
+await b.clicSel('.vuoto-aggiungi'); await attesa(250);
 await b.clicSel('.tessera[data-tipo="titolo"]'); await attesa(250);
 await b.scrivi('Benvenuti');
 for (const t of ['paragrafo','immagine','immagine-testo','video','avviso','elenco','schede','fisarmonica','flashcard','quiz','separatore']) {

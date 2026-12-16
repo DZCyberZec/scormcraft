@@ -1,7 +1,7 @@
 import { avvia, URL_V2, attesa, st, blocchi, tipi, inserisci, clicCampo, verifica, riepilogo } from './cdp.mjs';
 const b = await avvia({ url: URL_V2 });
 const corso = () => b.js(`JSON.stringify(__builder.bu.leggi().contenuti.capitoli.map(c=>({t:c.titolo,l:c.lezioni.map(l=>l.titolo+':'+l.blocchi.length)})))+' '+__builder.bu.leggi().contenuti.titolo`);
-await b.clicSel('.porta.principale'); await attesa(250);
+await b.clicSel('.vuoto-aggiungi'); await attesa(250);
 await b.clicSel('.tessera[data-tipo="titolo"]'); await attesa(250); await b.scrivi('Prima');
 console.log('1', await corso());
 await b.clicSel('button[aria-label="Azioni: Nuovo corso"]'); await attesa(200);

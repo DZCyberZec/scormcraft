@@ -101,13 +101,13 @@ export function creaBuilder({ corso, tema, limiteCronologia = 200, finestraMs, d
 
     // --- blocchi ---
     // Predefinito: subito dopo il blocco selezionato, altrimenti in fondo alla lezione aperta. Seleziona il nuovo blocco.
-    inserisciBlocco(tipo, { indice, lezioneId = selezione.lezioneId } = {}) {
+    inserisciBlocco(tipo, { indice, lezioneId = selezione.lezioneId, valori } = {}) { // valori: campi iniziali (es. { testo }): crea il blocco GIA scritto, in un solo passo
       let i = indice;
       if (i === undefined && selezione.bloccoId) {
         const p = C.trovaBlocco(contenuti, selezione.bloccoId);
         if (p && p.lezione.id === lezioneId) i = p.bi + 1;
       }
-      return esegui(C.inserisciBlocco(contenuti, lezioneId, i, tipo), 'Inserimento del blocco', { dopo: (r) => ({ lezioneId, bloccoId: r.id, voceId: null }) });
+      return esegui(C.inserisciBlocco(contenuti, lezioneId, i, tipo, valori), 'Inserimento del blocco', { dopo: (r) => ({ lezioneId, bloccoId: r.id, voceId: null }) });
     },
     duplicaBlocco: (id) => esegui(C.duplicaBlocco(contenuti, id), 'Duplicazione del blocco', { dopo: (r) => ({ lezioneId: r.lezioneId, bloccoId: r.id, voceId: null }) }),
     spostaBlocco: (id, dest) => esegui(C.spostaBlocco(contenuti, id, dest), 'Spostamento del blocco'),

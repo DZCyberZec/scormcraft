@@ -63,7 +63,7 @@ verifica('dopo Esc il rilascio non sposta niente', (await titoli()) === prima0);
 // capitolo: trascina il primo capitolo dopo il secondo
 const C = await b.js(`[...document.querySelectorAll('.riga-cap')].slice(0,3).map(e=>{const r=e.getBoundingClientRect();return [Math.round(r.x+r.width/2),Math.round(r.y+r.height/2)]})`);
 const cap0 = await b.js(`__builder.bu.leggi().contenuti.capitoli.map(c=>c.titolo).join('|')`);
-await b.trascina(C[0], [C[1][0], C[1][1] + 60]);
+await b.trascina(C[0], C[2]); // rilascio sul terzo capitolo (prima: 60 px sotto il secondo, che assumeva righe da 40 px)
 const cap1 = await b.js(`__builder.bu.leggi().contenuti.capitoli.map(c=>c.titolo).join('|')`);
 verifica('trascinamento di un capitolo lo sposta', cap1 !== cap0, cap1);
 await b.tasto('z', 2);

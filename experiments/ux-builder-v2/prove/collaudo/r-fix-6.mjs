@@ -12,7 +12,7 @@ for (const [w, h, nome] of [[683, 384, '200'], [341, 192, '400']]) {
   // scorro la finestra con la rotella e verifico che si vedono le sezioni
   await b.tasto('Escape', 0, false); await attesa(300);
   // libreria
-  await b.js(`document.querySelector('.porta.principale').focus()`); await b.tasto('Enter', 0, false); await attesa(500);
+  await b.js(`document.querySelector('.vuoto-aggiungi').focus()`); await b.tasto('Enter', 0, false); await attesa(500);
   const l = await b.js(`(()=>{const d=document.querySelector('dialog[open]');const c=d.querySelector('.lib-contenuto');const cr=c.getBoundingClientRect();return {dh:d.clientHeight,dsh:d.scrollHeight,contenutoH:Math.round(cr.height),over:getComputedStyle(d).overflowY,cOver:getComputedStyle(c).overflowY, vh:innerHeight}})()`);
   await b.foto(`6-libreria-${nome}`);
   verifica(`Libreria ${w}x${h}: scorre la finestra intera (il contenuto non e un riquadro da 16 px)`, l.over === 'auto' && l.cOver === 'visible' && l.contenutoH > 150, JSON.stringify(l));

@@ -64,7 +64,7 @@ await b.tasto('Escape', 0, false); await attesa(300);
 // 8) applicare un modello
 await b.js(`(()=>{const bu=__builder.bu; for(const x of __builder.stato().blocchi.slice().reverse()) bu.eliminaBlocco(x.id);})()`); await attesa(300);
 b.azzeraConteggio();
-await b.clicSel('.porta:not(.principale)'); await attesa(300); await b.clicSel('.modello[data-modello="teorica"]'); await attesa(400);
+await b.clicSel('.vuoto-modello'); await attesa(300); await b.clicSel('.modello[data-modello="teorica"]'); await attesa(400);
 const c8a = cnt(); const t8 = (await tipi(b)).length;
 // lezione non vuota: paragrafo vuoto + "/modello"
 b.azzeraConteggio();

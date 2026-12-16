@@ -1,6 +1,6 @@
 import { avvia, URL_V2, attesa } from './cdp.mjs';
 const b = await avvia({ url: URL_V2 });
-await b.clicSel('.porta.principale');
+await b.clicSel('.vuoto-aggiungi');
 await attesa(300);
 await b.shot('e1-libreria.png');
 console.log(await b.js(`JSON.stringify([...document.querySelectorAll('dialog[open] .tessera')].map(x=>x.dataset.tipo))`));

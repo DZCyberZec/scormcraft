@@ -1,8 +1,8 @@
 // Trascinamento di lezioni e capitoli nell'indice (mouse dalla riga, tocco e penna dalla maniglia). Il motore e in trascinamento-puntatore.js.
-// `s` = cio che serve dall'albero: albero, bersaglio (la linea), nodi, righe(), datiDi(chiave), filtroAttivo(), chiudiMenu(), disegna(), annunciaSposta(riga, esito).
+// `s` = cio che serve dall'albero: albero, bersaglio (la linea), nodi, righe(), offset(), datiDi(chiave), filtroAttivo(), chiudiMenu(), disegna(), annunciaSposta(riga, esito).
 import { h } from './dom.js';
 import { icona } from './icone.js';
-import { ALTEZZA, vuoto, titoloRiga } from './navigazione-modello.js';
+import { rigaDaY, vuoto, titoloRiga } from './navigazione-modello.js';
 import { creaTrascinamento } from './trascinamento-puntatore.js';
 
 export function montaTrascinamentoAlbero(ctx, s) {
@@ -12,13 +12,13 @@ export function montaTrascinamentoAlbero(ctx, s) {
 
   // Dove cadrebbe: { capId, indice, linea (y della linea), dentro (capitolo chiuso che accoglie), noop }.
   function destinazione(dr, y) {
-    const righe = s.righe();
+    const righe = s.righe(), o = s.offset();
     if (dr.t === 'lez') {
-      const k = Math.max(0, Math.min(righe.length - 1, Math.floor(y / ALTEZZA))), r = righe[k], sopra = (y - k * ALTEZZA) / ALTEZZA < 0.5;
+      const k = rigaDaY(o, y), r = righe[k], sopra = (y - o[k]) / (o[k + 1] - o[k]) < 0.5;
       let capId, gap, linea, dentro = null;
-      if (r.t === 'lez') { capId = r.c.id; gap = r.li + (sopra ? 0 : 1); linea = (k + (sopra ? 0 : 1)) * ALTEZZA; }
-      else if (r.t === 'nuova') { capId = r.c.id; gap = r.c.lezioni.length; linea = k * ALTEZZA; }
-      else if (r.t === 'cap' && r.aperto) { capId = r.c.id; gap = 0; linea = (k + 1) * ALTEZZA; }
+      if (r.t === 'lez') { capId = r.c.id; gap = r.li + (sopra ? 0 : 1); linea = o[k + (sopra ? 0 : 1)]; }
+      else if (r.t === 'nuova') { capId = r.c.id; gap = r.c.lezioni.length; linea = o[k]; }
+      else if (r.t === 'cap' && r.aperto) { capId = r.c.id; gap = 0; linea = o[k + 1]; }
       else if (r.t === 'cap') { capId = r.c.id; gap = r.c.lezioni.length; dentro = r.chiave; }
       else return null;
       const stesso = capId === dr.c.id, finale = stesso && gap > dr.li ? gap - 1 : gap;
@@ -26,9 +26,9 @@ export function montaTrascinamentoAlbero(ctx, s) {
     }
     const inizi = righe.flatMap((r, k) => (r.t === 'cap' ? [k] : []));
     let g = inizi.length;
-    for (let c = 0; c < inizi.length; c++) { const fine = inizi[c + 1] ?? righe.length; if (y < ((inizi[c] + fine) / 2) * ALTEZZA) { g = c; break; } }
+    for (let c = 0; c < inizi.length; c++) { const fine = inizi[c + 1] ?? righe.length; if (y < (o[inizi[c]] + o[fine]) / 2) { g = c; break; } }
     const finale = g > dr.ci ? g - 1 : g;
-    return { indice: finale, linea: (inizi[g] ?? righe.length) * ALTEZZA, noop: finale === dr.ci };
+    return { indice: finale, linea: o[inizi[g] ?? righe.length], noop: finale === dr.ci };
   }
   function mostraBersaglio(d) {
     s.nodi.forEach((el) => el.classList.remove('bersaglio-dentro'));

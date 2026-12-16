@@ -1,5 +1,6 @@
 // Quiz a risposta singola: domanda, risposte (una sola giusta, minimo 2) e spiegazione facoltativa.
-// Comandi per risposta: scegli come giusta, su, giu, duplica, elimina; in fondo "Aggiungi una risposta".
+// Per ogni risposta: il pulsante radio "Risposta corretta" (con la sua etichetta sempre visibile, non solo il colore) e UN solo "..." con il menu
+// Duplica / Sposta su / Sposta giu / Elimina (comune.js). Le azioni sull'intero quiz sono nella barra del blocco; "Aggiungi risposta" chiude l'elenco.
 import { h } from '../dom.js';
 import { icona } from '../icone.js';
 import { campoBlocco, campoVoce, elencoVoci, nota } from './comune.js';
@@ -10,19 +11,18 @@ export function monta(ctx, b) {
   const spiegazione = campoBlocco(ctx, b.id, 'spiegazione', { etichetta: 'Spiegazione dopo la risposta', segnaposto: 'Spiega perché la risposta è corretta (facoltativo)', classe: 'b-quiz-spiegazione', multiriga: true });
   const senza = nota('Scegli quale risposta è quella giusta.');
   const lista = elencoVoci(ctx, {
-    id: b.id, nome: 'risposta', aggiungi: 'Aggiungi una risposta', classe: 'b-quiz-voci',
+    id: b.id, nome: 'risposta', aggiungi: 'Aggiungi risposta', classe: 'b-quiz-voci',
     creaRiga(voce) {
-      const radio = h('button', { type: 'button', role: 'radio', classe: 'radio', onClick: () => ctx.esito(ctx.bu.impostaRispostaCorretta(b.id, voce.id)) }, icona('check', 's'));
-      const ok = h('span', { classe: 'etichetta-ok' }, 'Corretta');
+      const radio = h('button', { type: 'button', role: 'radio', classe: 'radio', onClick: () => ctx.esito(ctx.bu.impostaRispostaCorretta(b.id, voce.id)) },
+        h('span', { classe: 'radio-cerchio', 'aria-hidden': 'true' }, icona('check', 's')), h('span', { classe: 'radio-etichetta' }, 'Risposta corretta'));
       const t = campoVoce(ctx, b.id, voce.id, 'testo', { etichetta: 'Testo della risposta', segnaposto: 'Scrivi la risposta', classe: 'b-quiz-risposta', ricco: true, multiriga: true });
       return {
         prefisso: radio,
-        el: h('div', { classe: 'quiz-riga' }, t.el, ok),
-        aggiorna(v, i) {
+        el: h('div', { classe: 'quiz-riga' }, t.el),
+        aggiorna(v, i, blocco) {
           radio.setAttribute('aria-checked', String(v.corretta));
-          radio.setAttribute('aria-label', `Risposta ${i + 1}: ${v.corretta ? 'è la risposta corretta' : 'segna come corretta'}`);
-          radio.title = v.corretta ? 'Risposta corretta' : 'Segna come risposta corretta';
-          ok.hidden = !v.corretta;
+          radio.setAttribute('aria-label', `Risposta corretta: risposta ${i + 1} di ${blocco.voci.length}`); // il nome e sempre lo stesso: lo stato lo dice aria-checked (niente doppio segnale)
+          radio.title = v.corretta ? 'Questa è la risposta corretta' : 'Segna questa come risposta corretta';
           radio.closest('.riga-voce')?.classList.toggle('e-corretta', v.corretta);
           t.aggiorna(v);
         },

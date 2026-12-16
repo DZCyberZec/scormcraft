@@ -3,7 +3,7 @@ import { avvia, BASE, pausa } from './cdp.mjs';
 import { writeFileSync } from 'node:fs';
 const b = await avvia();
 const out = []; const log = (s) => { out.push(s); console.log(s); };
-await b.vai(BASE); await b.clicTesto('.chip', 'Paragrafo'); await pausa(400);
+await b.vai(BASE); await b.clicTesto('.vuoto-aggiungi', 'Aggiungi blocco'); await pausa(300); await b.clicSel('dialog[open] .tessera[data-tipo="paragrafo"]'); await pausa(400);
 await b.scrivi('Parola chiave importante e un sito'); await pausa(200);
 const selTesto = (sotto) => b.js(`(()=>{const el=document.querySelector('.b-paragrafo-testo');el.focus();const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);const nodi=[];let n;while(n=w.nextNode())nodi.push(n);const i=el.textContent.indexOf(${JSON.stringify(sotto)});const j=i+${sotto.length};let acc=0,s,e;for(const t of nodi){const l=t.data.length;if(!s&&i>=acc&&i<acc+l)s=[t,i-acc];if(!e&&j>acc&&j<=acc+l)e=[t,j-acc];acc+=l}const r=document.createRange();r.setStart(...s);r.setEnd(...e);const se=getSelection();se.removeAllRanges();se.addRange(r);document.dispatchEvent(new Event('selectionchange'))})()`);
 await selTesto('Parola'); await pausa(400);

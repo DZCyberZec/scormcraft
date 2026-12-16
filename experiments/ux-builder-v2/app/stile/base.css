@@ -37,7 +37,7 @@ kbd { font: 500 12px/1 var(--sans); padding: 3px 5px; border: 1px solid var(--li
 .segmento.on { background: var(--abete); color: var(--foglio); font-weight: 600; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .btn, .btn-icona, .segmento, .tessera, .porta, .chip, .lezione-voce { transition: background-color var(--durata), border-color var(--durata), color var(--durata); }
+  .btn, .btn-icona, .segmento, .tessera, .lezione-voce { transition: background-color var(--durata), border-color var(--durata), color var(--durata); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
