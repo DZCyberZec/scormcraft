@@ -71,6 +71,8 @@ pub fn let_go(doc: Doc, mut pull: Signal<Option<Pull>>, keep: bool) {
     if keep {
         let stage = doc.course.peek().stage_size;
         let now = doc.current_slide().and_then(|s| s.base.guides).unwrap_or_default();
+        // Its own undo step, not more of the arrow-key moves before it.
+        doc.seal();
         set(doc, dropped(&now, &p, length(stage, p.vertical)));
         doc.seal();
     }
@@ -92,7 +94,7 @@ fn label_step(scale: f64) -> u32 {
 }
 
 #[component]
-pub fn Rulers(scale: f64, stage: StageSize, pull: Signal<Option<Pull>>) -> Element {
+pub fn Rulers(scale: f64, stage: StageSize, pull: Signal<Option<Pull>>, on_grab: EventHandler<()>) -> Element {
     let step = label_step(scale);
     let tick = f64::from(step) / 5.0 * scale;
     rsx! {
@@ -121,6 +123,7 @@ pub fn Rulers(scale: f64, stage: StageSize, pull: Signal<Option<Pull>>) -> Eleme
                         onpointerdown: move |e: PointerEvent| {
                             e.prevent_default();
                             e.stop_propagation();
+                            on_grab.call(());
                             let (c, at) = (e.client_coordinates(), e.element_coordinates());
                             let (start, off) = if vertical { (c.x, at.x) } else { (c.y, at.y) };
                             let from = (off - THICK - GAP) / scale;
@@ -137,9 +140,9 @@ pub fn Rulers(scale: f64, stage: StageSize, pull: Signal<Option<Pull>>) -> Eleme
 }
 
 /// The slide's guides, and the one being dragged. Arrow keys move a focused
-/// guide and Delete removes it.
+/// guide and Delete removes it; `on_gone` then finds focus a new home.
 #[component]
-pub fn GuideLines(scale: f64, stage: StageSize, pull: Signal<Option<Pull>>) -> Element {
+pub fn GuideLines(scale: f64, stage: StageSize, pull: Signal<Option<Pull>>, on_gone: EventHandler<()>) -> Element {
     let doc = use_context::<Doc>();
     let ui = use_context::<Ui>();
     let locked = (ui.guides_locked)();
@@ -188,6 +191,9 @@ pub fn GuideLines(scale: f64, stage: StageSize, pull: Signal<Option<Pull>>) -> E
                                 return;
                             }
                             set(doc, dropped(&guides, &Pull { vertical, index: Some(i), from: at, start: 0.0, at: to }, length));
+                            if to < 0.0 {
+                                on_gone.call(());
+                            }
                         },
                         onblur: move |_| doc.seal(),
                     }

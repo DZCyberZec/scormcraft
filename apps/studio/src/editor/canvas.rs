@@ -127,6 +127,8 @@ pub fn Canvas() -> Element {
     let mut marquee = use_signal(|| None::<Rect>);
     // A guide being dragged out of a ruler, or along the slide.
     let pull = use_signal(|| None::<rulers::Pull>);
+    // The canvas itself, to give it the keyboard.
+    let mut root = use_signal(|| None::<Rc<MountedData>>);
     // The motion path bend point selected for deleting, as (path, index).
     let mut bend = use_signal(|| None::<(Id, usize)>);
     // The overlay's element, to turn client coordinates into stage ones.
@@ -208,6 +210,11 @@ pub fn Canvas() -> Element {
     let layer_name = active.as_ref().and_then(|id| slide.base.layers.iter().find(|l| &l.id == id)).map(|l| l.name.clone());
     let grid = (ui.grid_show)().then(|| (ui.grid_size)() as f64);
 
+    let focus_canvas = move || {
+        if let Some(el) = root.peek().clone() {
+            spawn(async move { let _ = el.set_focus(true).await; });
+        }
+    };
     let on_move = move |e: PointerEvent| {
         if pull.peek().is_some() {
             let p = e.client_coordinates();
@@ -238,7 +245,11 @@ pub fn Canvas() -> Element {
     // Ending a drag on the canvas drops a flow child where the bar is;
     // leaving the canvas cancels that.
     let mut end_drag = move |drop_it: bool| {
-        rulers::let_go(doc, pull, drop_it);
+        if pull.peek().is_some() {
+            rulers::let_go(doc, pull, drop_it);
+            // The guide may be gone, and the keyboard's place with it.
+            focus_canvas();
+        }
         if drag.peek().is_some() {
             drag.set(None);
             guides.set(Vec::new());
@@ -261,6 +272,7 @@ pub fn Canvas() -> Element {
             class: if (ui.zoom)() == Zoom::Fit { "canvas fit" } else { "canvas" },
             tabindex: "0",
             "aria-label": tr("Slide canvas"),
+            onmounted: move |e| root.set(Some(e.data())),
             onkeydown: move |e: KeyboardEvent| canvas_keys(ui, doc, bend, measured, e),
             onresize: move |e| {
                 if let Ok(size) = e.get_content_box_size() {
@@ -344,8 +356,8 @@ pub fn Canvas() -> Element {
                     super::review::CanvasPins { scale }
                 }
                 if (ui.rulers)() {
-                    rulers::Rulers { scale, stage, pull }
-                    rulers::GuideLines { scale, stage, pull }
+                    rulers::Rulers { scale, stage, pull, on_grab: move |_| focus_canvas() }
+                    rulers::GuideLines { scale, stage, pull, on_gone: move |_| focus_canvas() }
                 }
             }
             if let Some(name) = &layer_name {
