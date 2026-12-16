@@ -241,6 +241,60 @@ fn a_wrong_answer_can_go_to_its_remediation_slide_even_when_navigation_is_locked
     assert_eq!(entered(&p.handle(Input::Remediate { question_id: iid(111) })), [iid(10)]);
 }
 
+/// The review slide here is after the question and off to the side, and Back
+/// is not allowed: without the way back the learner would be stuck there.
+#[test]
+fn a_review_leads_back_to_the_question() {
+    let c = course(
+        vec![
+            slide(9, json!({})),
+            json!({ "id": id(11), "name": "Q", "type": "quiz", "question": {
+                "id": id(111), "type": "true-false", "prompt": { "en": "?" }, "correctAnswer": true, "maxAttempts": 0,
+                "remediation": { "slideId": id(20) } } }),
+            slide(20, json!({})),
+            slide(21, json!({})),
+        ],
+        json!({ "navigation": { "mode": "locked", "allowBack": false } }),
+    );
+    let mut p = Player::new(c.clone(), 1);
+    p.handle(Input::Start);
+    assert_eq!(refused(&p.handle(Input::ReturnFromReview)), Some(Refusal::UnknownTarget), "nothing is being reviewed");
+    p.handle(Input::Next);
+    p.handle(Input::Submit { id: iid(111), answer: Answer::TrueFalse(false) });
+    p.handle(Input::Remediate { question_id: iid(111) });
+    assert_eq!(p.state().review_return, Some(iid(11)));
+    // It holds over more than one slide, and over closing the course.
+    p.handle(Input::Next);
+    assert_eq!(p.current_slide().id(), &iid(21));
+    let mut p = Player::resume(c, p.state().clone());
+    assert_eq!(entered(&p.handle(Input::ReturnFromReview)), [iid(11)]);
+    assert_eq!(p.state().review_return, None);
+    assert_eq!(p.state().history, [0], "Back goes where it did before the review");
+    // And the question can be answered again.
+    p.handle(Input::Submit { id: iid(111), answer: Answer::TrueFalse(true) });
+    assert_eq!(p.score(), Some(100.0));
+}
+
+#[test]
+fn walking_back_to_the_question_ends_the_review() {
+    let c = course(
+        vec![
+            slide(10, json!({})),
+            json!({ "id": id(11), "name": "Q", "type": "quiz", "question": {
+                "id": id(111), "type": "true-false", "prompt": { "en": "?" }, "correctAnswer": true,
+                "remediation": { "slideId": id(10) } } }),
+        ],
+        json!({}),
+    );
+    let mut p = Player::new(c, 1);
+    p.handle(Input::Start);
+    p.handle(Input::Next);
+    p.handle(Input::Submit { id: iid(111), answer: Answer::TrueFalse(false) });
+    p.handle(Input::Remediate { question_id: iid(111) });
+    p.handle(Input::Next);
+    assert_eq!((p.current_slide().id(), &p.state().review_return), (&iid(11), &None));
+}
+
 #[test]
 fn retry_clears_answers_and_returns_to_the_first_question() {
     let c = course(

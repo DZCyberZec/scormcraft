@@ -118,6 +118,8 @@ pub enum Input {
     /// wrong. The author chose the route, so the course's navigation rules
     /// don't stop it, as with a trigger's jump.
     Remediate { question_id: Id },
+    /// Go back from that review to the slide the question is on.
+    ReturnFromReview,
     /// The learner turned subtitles on or off.
     SetCaptions { on: bool },
     /// The learner paused the slide's timeline.
@@ -279,6 +281,10 @@ pub struct PlayerState {
     /// 36 characters of a 4096-character SCORM 1.2 suspend data).
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub guard_cleared: BTreeSet<Id>,
+    /// The slide to go back to while the learner reviews a wrong answer;
+    /// cleared once they are on it again.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub review_return: Option<Id>,
     pub rng: u64,
 }
 
@@ -399,6 +405,9 @@ impl Player {
             p.state.position = 0;
         }
         p.state.history.retain(|&h| h < p.outline.len());
+        if p.state.review_return.as_ref().is_some_and(|id| p.outline.position(id).is_none()) {
+            p.state.review_return = None;
+        }
         // A lightbox saved over a slide the course no longer has has nowhere to go back to.
         if p.state
             .lightbox
@@ -621,10 +630,32 @@ impl Player {
             Input::Remediate { question_id } => match self.remediation(&question_id).cloned() {
                 Some(slide_id) => {
                     let pos = self.outline.position(&slide_id);
+                    let question = self.current_slide().id().clone();
                     self.go_or_refuse(pos, 0, &mut fx, &mut queue);
+                    // A slide chosen to review itself has nowhere to go back to.
+                    if self.current_slide().id() != &question {
+                        self.state.review_return = Some(question);
+                    }
                 }
                 None => fx.push(Effect::Refused { reason: Refusal::UnknownTarget }),
             },
+            Input::ReturnFromReview => {
+                let pos = self.state.review_return.as_ref().and_then(|id| self.outline.position(id));
+                match pos {
+                    Some(p) if self.guard_refuses(p) => fx.push(Effect::Refused { reason: Refusal::VideoGuard }),
+                    Some(p) => {
+                        self.close_lightbox(&mut fx);
+                        self.go(p, false, 0, &mut fx, &mut queue);
+                        // Back then goes where it went before the review.
+                        if self.state.position == p {
+                            if let Some(k) = self.state.history.iter().rposition(|&h| h == p) {
+                                self.state.history.truncate(k);
+                            }
+                        }
+                    }
+                    None => fx.push(Effect::Refused { reason: Refusal::UnknownTarget }),
+                }
+            }
             Input::GoToSlide { slide_id } => {
                 self.close_lightbox(&mut fx);
                 match self.learner_seek(&slide_id) {
@@ -870,6 +901,9 @@ impl Player {
         let revisit = self.state.visited.contains(slide.id());
 
         let s = &mut self.state;
+        if s.review_return.as_ref() == Some(slide.id()) {
+            s.review_return = None;
+        }
         s.layers.clear();
         s.layer_ms.clear();
         s.dwell_ms = 0.0;
@@ -1455,6 +1489,7 @@ impl Player {
         self.state.classes.clear();
         self.state.layer_memory.clear();
         self.state.history.clear();
+        self.state.review_return = None;
         let first = self.route().first().copied().unwrap_or(0);
         self.go(first, false, depth + 1, fx, queue);
     }
@@ -1774,6 +1809,7 @@ impl Player {
             return;
         }
         self.state.retries += 1;
+        self.state.review_return = None;
         let assessed: BTreeSet<Id> = self.assessable().into_iter().map(|(k, _)| k).collect();
         self.state.answers.retain(|k, _| !assessed.contains(k));
         self.draw_pools();
