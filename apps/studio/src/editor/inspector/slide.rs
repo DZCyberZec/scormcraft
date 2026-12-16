@@ -2,7 +2,7 @@
 //! question if it is a quiz slide, and the course settings.
 
 use dioxus::prelude::*;
-use scormcraft_core::schema::{AcceptedAnswer, AnswerChoice, Background, DragItem, DropZone, MatchPair, Localized, NavigationMode, VideoGuard, Question, QuestionKind, Remediation, ScoringMode, Slide, SlideKind};
+use scormcraft_core::schema::{AcceptedAnswer, AnswerChoice, Background, DragItem, DropZone, MatchPair, Localized, NavigationMode, VideoGuard, Question, QuestionKind, Remediation, ScoringConfig, ScoringMode, Slide, SlideKind};
 use scormcraft_core::{Color, Id};
 use scormcraft_edit::Op;
 
@@ -24,7 +24,7 @@ fn patch_slide(doc: Doc, slide: &Slide, field: &str, f: impl FnOnce(&mut Slide))
 }
 
 /// Patch the question of a quiz slide.
-fn patch_question(doc: Doc, slide: &Slide, field: &str, f: impl FnOnce(&mut Question)) {
+pub(super) fn patch_question(doc: Doc, slide: &Slide, field: &str, f: impl FnOnce(&mut Question)) {
     patch_slide(doc, slide, field, |x| {
         if let SlideKind::Quiz { question } = &mut x.kind {
             f(question)
@@ -33,7 +33,7 @@ fn patch_question(doc: Doc, slide: &Slide, field: &str, f: impl FnOnce(&mut Ques
 }
 
 /// An `on_change` handler that patches `slide`'s question with `set`.
-fn question_setter<T: 'static>(doc: Doc, slide: &Slide, field: &'static str, set: impl Fn(&mut Question, T) + 'static) -> impl FnMut(T) + 'static {
+pub(super) fn question_setter<T: 'static>(doc: Doc, slide: &Slide, field: &'static str, set: impl Fn(&mut Question, T) + 'static) -> impl FnMut(T) + 'static {
     let slide = slide.clone();
     move |v: T| patch_question(doc, &slide, field, |q| set(q, v))
 }
@@ -81,7 +81,7 @@ pub(super) fn SlidePanel(slide: Slide) -> Element {
 }
 
 /// Question points bound, as `scormcraft-core` validates it.
-const MAX_POINTS: f64 = 10_000.0;
+pub(super) const MAX_POINTS: f64 = 10_000.0;
 
 #[component]
 fn QuestionPanel(slide: Slide, question_kind: QuestionKind, prompt: String, points: f64, locale: String) -> Element {
@@ -125,7 +125,7 @@ fn QuestionPanel(slide: Slide, question_kind: QuestionKind, prompt: String, poin
             }
             match question_kind {
                 QuestionKind::MultipleChoice { choices, allow_multiple } => rsx! {
-                    ChoicesEditor { slide: slide.clone(), choices, allow_multiple, locale }
+                    ChoicesEditor { slide: slide.clone(), choices, allow_multiple, locale: locale.clone() }
                 },
                 QuestionKind::TrueFalse { correct_answer } => rsx! {
                     Check {
@@ -135,14 +135,17 @@ fn QuestionPanel(slide: Slide, question_kind: QuestionKind, prompt: String, poin
                     }
                 },
                 QuestionKind::Matching { pairs } => rsx! {
-                    PairsEditor { slide: slide.clone(), pairs, locale }
+                    PairsEditor { slide: slide.clone(), pairs, locale: locale.clone() }
                 },
                 QuestionKind::FillInBlank { accepted_answers, case_sensitive } => rsx! {
                     AnswersEditor { slide: slide.clone(), answers: accepted_answers, case_sensitive }
                 },
                 QuestionKind::DragDrop { items, zones } => rsx! {
-                    DragDropEditor { slide: slide.clone(), items, zones, locale }
+                    DragDropEditor { slide: slide.clone(), items, zones, locale: locale.clone() }
                 },
+            }
+            if let SlideKind::Quiz { question } = slide.kind.clone() {
+                super::question_settings::QuestionSettings { slide: slide.clone(), question, locale }
             }
         }
     }
@@ -469,6 +472,7 @@ pub(crate) fn CourseSettings() -> Element {
     let passing = scoring.passing_score;
     let graded = scoring.mode == ScoringMode::Graded;
     let scoring_mode = scoring.clone();
+    let scoring_tries = scoring.clone();
     rsx! {
         div { class: "studio-section",
             TextField {
@@ -524,6 +528,17 @@ pub(crate) fn CourseSettings() -> Element {
                     option { value: "graded", selected: graded, {tr("Graded (reported to the LMS)")} }
                     option { value: "check", selected: !graded, {tr("Knowledge check (practice)")} }
                 }
+            }
+            super::super::triggers::Select {
+                label: tr("Tries per question"),
+                wide: true,
+                value: scoring_tries.max_attempts.to_string(),
+                options: super::question_settings::tries_options(Some(scoring_tries.max_attempts)),
+                on_change: move |v: String| {
+                    let Ok(max_attempts) = v.parse() else { return };
+                    doc.edit(Op::SetScoring { scoring: ScoringConfig { max_attempts, ..scoring_tries.clone() } }, None);
+                    doc.seal();
+                },
             }
             NumberField {
                 label: tr("Passing score %"),

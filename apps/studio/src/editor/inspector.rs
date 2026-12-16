@@ -8,6 +8,7 @@ pub(crate) use asset_picker::UploadButton;
 mod block;
 mod completion;
 pub(crate) mod fields;
+mod question_settings;
 mod flow;
 mod slide;
 mod states;
