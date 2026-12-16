@@ -251,9 +251,16 @@ body { background: var(--scormcraft-bg); color: var(--scormcraft-text); font: 15
 .scormcraft-question { border: 0; margin: 0 0 12px; padding: 0; }
 .scormcraft-question legend { font-weight: 700; font-size: 17px; line-height: 1.35; margin-bottom: 10px; }
 .scormcraft-choice { display: flex; gap: 14px; align-items: center; min-height: 48px; padding: 8px 14px; margin-bottom: 8px; border: 2px solid var(--scormcraft-option-border, var(--scormcraft-border)); border-radius: var(--scormcraft-option-r, var(--scormcraft-rs)); background: var(--scormcraft-surface); cursor: pointer; font-weight: 600; }
-.scormcraft-choice:has(input:checked) { background: var(--scormcraft-option-selected, var(--scormcraft-soft)); border-color: var(--scormcraft-accent); }
+.scormcraft-choice:has(input:checked) { background: var(--scormcraft-option-selected, var(--scormcraft-soft)); color: var(--scormcraft-option-selected-text, inherit); border-color: var(--scormcraft-accent); }
 /* The theme's question header: a band across the top of the panel. */
-.scormcraft-quiz { border-top: var(--scormcraft-quiz-header-h, 1px) solid var(--scormcraft-quiz-header, var(--scormcraft-border)); }
+.scormcraft-quiz::before { content: ""; display: block; height: var(--scormcraft-quiz-header-h, 0px); margin: -16px -16px 16px; background: var(--scormcraft-quiz-header, transparent); }
+/* The theme's picture, behind the question. */
+.scormcraft-quiz-body { position: relative; }
+.scormcraft-quiz-body > .scormcraft-question { position: relative; z-index: 1; }
+.scormcraft-quiz-art { position: absolute; max-height: 100%; object-fit: contain; pointer-events: none; }
+.scormcraft-quiz-art[data-at="top-right"] { top: 0; right: 0; object-position: top right; }
+.scormcraft-quiz-art[data-at="bottom-left"] { bottom: 0; left: 0; object-position: bottom left; }
+.scormcraft-quiz-art[data-at="watermark"] { top: 50%; left: 50%; transform: translate(-50%, -50%); }
 .scormcraft-placed-question { position: absolute; inset: 0; border: 0; margin: 0; padding: 0; min-width: 0; pointer-events: none; }
 .scormcraft-placed-prompt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; padding: 0; }
 .scormcraft-placed-choice { position: absolute; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 0 8px; cursor: pointer; pointer-events: auto; border-radius: 4px; }
@@ -283,16 +290,16 @@ body { background: var(--scormcraft-bg); color: var(--scormcraft-text); font: 15
 .scormcraft-board.single .scormcraft-place { display: grid; grid-template-columns: 1fr 1fr; align-items: center; }
 .scormcraft-board.single .scormcraft-place-tiles { border: 2px dashed var(--scormcraft-border); border-radius: var(--scormcraft-rs); padding: 2px; }
 .scormcraft-place[data-over="true"], .scormcraft-board-list[data-over="true"] { border-color: var(--scormcraft-accent); background: color-mix(in srgb, var(--scormcraft-accent) 12%, var(--scormcraft-surface)); }
-.scormcraft-tile { position: relative; min-height: 40px; padding: 8px 12px; border: 2px solid var(--scormcraft-border); border-radius: var(--scormcraft-rs); background: var(--scormcraft-bg); color: var(--scormcraft-text); font: inherit; text-align: start; overflow-wrap: anywhere; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.scormcraft-tile { position: relative; min-height: 40px; padding: 8px 12px; border: 2px solid var(--scormcraft-option-border, var(--scormcraft-border)); border-radius: var(--scormcraft-option-r, var(--scormcraft-rs)); background: var(--scormcraft-bg); color: var(--scormcraft-text); font: inherit; text-align: start; overflow-wrap: anywhere; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .scormcraft-tile:hover:not(:disabled), .scormcraft-tile[aria-pressed="true"] { border-color: var(--scormcraft-accent); }
-.scormcraft-tile[aria-pressed="true"] { background: var(--scormcraft-accent); color: var(--scormcraft-accent-text); }
+.scormcraft-tile[aria-pressed="true"] { background: var(--scormcraft-option-selected, var(--scormcraft-accent)); color: var(--scormcraft-option-selected-text, var(--scormcraft-accent-text)); }
 .scormcraft-tile.dragging { cursor: grabbing; box-shadow: 0 6px 20px rgba(0,0,0,.28); }
 .scormcraft-tile:disabled { cursor: default; opacity: 1; }
 .scormcraft-put { min-height: 40px; padding: 8px 12px; border: 2px dashed var(--scormcraft-accent); border-radius: var(--scormcraft-rs); background: transparent; color: var(--scormcraft-text); font: inherit; cursor: pointer; }
 .scormcraft-tile:focus-visible, .scormcraft-put:focus-visible { outline: 3px solid var(--scormcraft-accent); outline-offset: 2px; }
 .scormcraft-right-answer { grid-column: 1 / -1; margin: 0; color: var(--scormcraft-good); font-weight: 600; font-size: 15px; }
 .scormcraft-board-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.scormcraft-text { width: 100%; min-height: 40px; padding: 8px; border: 2px solid var(--scormcraft-border); border-radius: var(--scormcraft-rs); background: var(--scormcraft-surface); color: var(--scormcraft-text); font: inherit; }
+.scormcraft-text { width: 100%; min-height: 40px; padding: 8px 12px; border: 2px solid var(--scormcraft-option-border, var(--scormcraft-border)); border-radius: var(--scormcraft-option-r, var(--scormcraft-rs)); background: var(--scormcraft-surface); color: var(--scormcraft-text); font: inherit; }
 .scormcraft-text:focus-visible { outline-offset: 0; border-color: var(--scormcraft-accent); }
 .scormcraft-question-footer { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
 .scormcraft-attempts { color: var(--scormcraft-muted); font-size: 14px; margin: 0; }
@@ -318,10 +325,10 @@ body { background: var(--scormcraft-bg); color: var(--scormcraft-text); font: 15
 .scormcraft-captions-below:empty { display: none; }
 
 /* Subtitle settings, and the subtitles a browser draws over a video. */
-.scormcraft-choices { display: flex; flex-wrap: wrap; gap: 8px; border: 0; margin: 0; padding: 0; min-width: 0; }
-.scormcraft-choices legend { padding: 0; margin-bottom: 6px; font-weight: 700; font-size: 15px; }
-.scormcraft-choice { appearance: none; font: inherit; font-size: 15px; min-height: 40px; padding: 0 14px; cursor: pointer; border: 1px solid var(--scormcraft-border); border-radius: var(--scormcraft-rs); background: var(--scormcraft-surface); color: var(--scormcraft-text); }
-.scormcraft-choice[aria-pressed="true"] { border-color: var(--scormcraft-accent); background: var(--scormcraft-accent); color: var(--scormcraft-accent-text); font-weight: 700; }
+.scormcraft-picks { display: flex; flex-wrap: wrap; gap: 8px; border: 0; margin: 0; padding: 0; min-width: 0; }
+.scormcraft-picks legend { padding: 0; margin-bottom: 6px; font-weight: 700; font-size: 15px; }
+.scormcraft-pick { appearance: none; font: inherit; font-size: 15px; min-height: 40px; padding: 0 14px; cursor: pointer; border: 1px solid var(--scormcraft-border); border-radius: var(--scormcraft-rs); background: var(--scormcraft-surface); color: var(--scormcraft-text); }
+.scormcraft-pick[aria-pressed="true"] { border-color: var(--scormcraft-accent); background: var(--scormcraft-accent); color: var(--scormcraft-accent-text); font-weight: 700; }
 .scormcraft-caption-sample { position: relative; flex: none; display: flex; align-items: center; justify-content: center; min-height: 96px; padding: 8px; border-radius: var(--scormcraft-rs); background: linear-gradient(135deg, #5b7fa6, #c9b48a); text-align: center; overflow: hidden; }
 [data-caption-size="small"] video::cue { font-size: 80%; }
 [data-caption-size="large"] video::cue { font-size: 140%; }

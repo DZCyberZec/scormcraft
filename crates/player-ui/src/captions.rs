@@ -36,20 +36,20 @@ pub fn CaptionSettings() -> Element {
             div { class: "scormcraft-caption-sample", "aria-hidden": "true",
                 span { style: "{sample}", {tr("Subtitles will look like this")} }
             }
-            fieldset { class: "scormcraft-choices",
+            fieldset { class: "scormcraft-picks",
                 legend { {tr("Size")} }
                 for (size , label) in CaptionSize::ALL {
                     Choice { key: "{label}", label: tr(label), on: now.size == size, pick: move |_| ctl.set_caption_look(CaptionPrefs { size, ..now }) }
                 }
             }
-            fieldset { class: "scormcraft-choices",
+            fieldset { class: "scormcraft-picks",
                 legend { {tr("Colours")} }
                 for (look , label) in CaptionLook::ALL {
                     Choice { key: "{label}", label: tr(label), on: now.look == look, pick: move |_| ctl.set_caption_look(CaptionPrefs { look, ..now }) }
                 }
             }
             if movable {
-                fieldset { class: "scormcraft-choices",
+                fieldset { class: "scormcraft-picks",
                     legend { {tr("Position")} }
                     for (position , label) in [(CaptionPosition::Bottom, tr("Bottom")), (CaptionPosition::Top, tr("Top"))] {
                         Choice { key: "{label}", label, on: style.position == position, pick: move |_| ctl.set_caption_look(CaptionPrefs { position: Some(position), ..now }) }
@@ -73,6 +73,6 @@ pub fn CaptionSettings() -> Element {
 #[component]
 fn Choice(label: &'static str, on: bool, pick: EventHandler<()>) -> Element {
     rsx! {
-        button { r#type: "button", class: "scormcraft-choice", "aria-pressed": "{on}", onclick: move |_| pick.call(()), "{label}" }
+        button { r#type: "button", class: "scormcraft-pick", "aria-pressed": "{on}", onclick: move |_| pick.call(()), "{label}" }
     }
 }

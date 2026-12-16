@@ -37,6 +37,7 @@ mod notes;
 mod playback;
 mod player_content;
 mod player_page;
+mod player_questions;
 mod pools;
 mod question_file;
 mod preview;

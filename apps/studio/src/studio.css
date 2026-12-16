@@ -377,6 +377,12 @@ details.studio-section[open] summary { margin-bottom: 6px; }
 .player-page .backstage-card { max-width: none; }
 .player-page .backstage-card h2 { margin: 0 0 12px; font-size: 16px; }
 .player-controls { display: flex; flex-direction: column; }
+.player-question-sample { display: grid; gap: 6px; justify-items: start; margin-bottom: 10px; padding: 0 12px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: #152033; overflow: hidden; }
+.player-question-sample::before { content: ""; justify-self: stretch; height: var(--scormcraft-quiz-header-h, 0px); margin: 0 -12px 6px; background: var(--scormcraft-quiz-header, transparent); }
+.player-question-option { justify-self: stretch; padding: 7px 12px; border: 2px solid var(--scormcraft-option-border, #cbd5e1); border-radius: var(--scormcraft-option-r, 6px); font-weight: 600; }
+.player-question-option.on { background: var(--scormcraft-option-selected, #dceaf8); color: var(--scormcraft-option-selected-text, inherit); }
+.player-question-submit { padding: 6px 14px; border-radius: 6px; background: #152033; color: #fff; font-weight: 600; }
+.player-question-heading { display: block; margin: 12px 0 6px; font-size: 13px; }
 .player-caption-sample { display: flex; align-items: center; justify-content: center; min-height: 84px; padding: 8px; margin-bottom: 10px; border-radius: 6px; background: linear-gradient(135deg, #5b7fa6, #c9b48a); text-align: center; overflow: hidden; }
 .player-entry { display: flex; gap: 8px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .player-entry-fields { flex: 1; min-width: 0; display: grid; gap: 4px; }

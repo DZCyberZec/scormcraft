@@ -93,7 +93,7 @@ pub(crate) fn color_view(value: Option<&Color>, colors: &scormcraft_core::schema
 /// A theme colour shows by its name ("Theme text") with the colour it
 /// currently resolves to, never as `var(...)`.
 #[component]
-pub(super) fn ColorField(label: String, value: Option<Color>, on_change: EventHandler<Option<Color>>, on_done: EventHandler<()>) -> Element {
+pub(crate) fn ColorField(label: String, value: Option<Color>, on_change: EventHandler<Option<Color>>, on_done: EventHandler<()>) -> Element {
     let doc = use_context::<crate::editor::Doc>();
     let theme = doc.course.read().theme.clone();
     let theme_name = value.as_ref().and_then(|c| theme_color_label(c.as_str()));

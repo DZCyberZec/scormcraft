@@ -5,9 +5,10 @@ use crate::i18n::{mark, tr};
 use std::collections::BTreeMap;
 
 use dioxus::prelude::*;
-use scormcraft_core::schema::{AnswerChoice, DragItem, DropZone, MatchPair, Question, QuestionKind, Widget};
+use scormcraft_core::schema::{AnswerChoice, DecorationPosition, DragItem, DropZone, MatchPair, Question, QuestionDecoration, QuestionKind, Widget};
 use scormcraft_core::Id;
 use scormcraft_player::{Answer, Input};
+use scormcraft_render::css::Assets as _;
 
 use crate::app::Ctl;
 use crate::dialog::Dialog;
@@ -23,15 +24,38 @@ pub fn QuizPanel(all: bool) -> Element {
     let questions: Vec<Question> =
         ctl.engine.read().slide_questions().into_iter().filter(|q| all || q.base.placement.is_none()).cloned().collect();
     let epoch = *ctl.retry_epoch.read();
+    let base = scormcraft_render::css::BaseUrl(ctl.base.read().clone());
+    let style = crate::look::question_look(ctl.engine.read().course(), &base);
+    let art = ctl.engine.read().course().theme.question_chrome.as_ref().and_then(|q| q.decoration.clone());
     rsx! {
         // Keys typed here belong to the question: arrows move between choices
         // and text is an answer, not a key press or a slide change.
-        section { class: "scormcraft-quiz", "aria-label": tr("Questions"), onkeydown: move |e| e.stop_propagation(),
-            for q in questions {
-                QuestionView { key: "{q.base.id}-{epoch}", question: q.clone() }
+        section { class: "scormcraft-quiz", style, "aria-label": tr("Questions"), onkeydown: move |e| e.stop_propagation(),
+            div { class: "scormcraft-quiz-body",
+                if let Some(d) = art {
+                    img { class: "scormcraft-quiz-art", "data-at": art_place(d.position), style: art_style(&d), src: base.url(&d.src), alt: "", draggable: "false" }
+                }
+                for q in questions {
+                    QuestionView { key: "{q.base.id}-{epoch}", question: q.clone() }
+                }
             }
         }
     }
+}
+
+/// Where the theme's picture sits in the question panel, for the stylesheet.
+fn art_place(p: DecorationPosition) -> &'static str {
+    match p {
+        DecorationPosition::TopRight => "top-right",
+        DecorationPosition::BottomLeft => "bottom-left",
+        DecorationPosition::Watermark => "watermark",
+    }
+}
+
+/// The picture is behind the words, so one with no opacity given is faint.
+fn art_style(d: &QuestionDecoration) -> String {
+    let (opacity, width) = if d.position == DecorationPosition::Watermark { (0.08, 60.0) } else { (0.35, 30.0) };
+    format!("opacity:{};width:{}%;", d.opacity.unwrap_or(opacity), d.width_pct.unwrap_or(width))
 }
 
 /// Questions asked on the slide itself, each choice in the box its
