@@ -18,6 +18,8 @@ pub fn NotesPane() -> Element {
                 class: "notes-text",
                 "aria-label": tr("Slide notes"),
                 placeholder: tr("Click to add notes"),
+                spellcheck: "true",
+                lang: "{doc.course.read().metadata.language}",
                 value: "{notes}",
                 oninput: move |e| {
                     let v = e.value();

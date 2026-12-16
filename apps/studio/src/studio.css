@@ -976,6 +976,20 @@ details.studio-section[open] summary { margin-bottom: 6px; }
 .find-fields { display: grid; gap: 8px; }
 .find-fields input { flex: 1; min-width: 0; }
 .find-options { display: flex; flex-wrap: wrap; gap: 6px 20px; }
+/* Spelling: underlines on the slide, the right-click fixes, and the check. */
+.misspelt { text-decoration: underline wavy #d92d20 1.5px; text-underline-offset: 3px; text-decoration-skip-ink: none; }
+.spelling-menu { display: contents; }
+.spelling-menu-word { display: block; padding: 4px 10px 2px; color: var(--muted); font-size: 12px; }
+.spelling-menu .spelling-menu-fix { font-weight: 700; }
+.spelling-now { padding: 12px; margin: 8px 0; border: 1px solid var(--line); border-radius: var(--r-sm); overflow-wrap: anywhere; }
+.spelling-now p { margin: 0 0 4px; font-size: 15px; }
+.spelling-now mark { background: #ffd9d6; color: #7a1410; border-radius: 2px; padding: 0 2px; }
+.spelling-now small { margin-right: 10px; }
+.spelling-options, .spelling-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.spelling-options [aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.spelling-mine { margin: 8px 0; font-size: 13px; }
+.spelling-mine ul { list-style: none; margin: 6px 0 0; padding: 0; max-height: 120px; overflow: auto; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.spelling-mine li { display: flex; gap: 6px; align-items: baseline; }
 .find-results { list-style: none; margin: 0; padding: 0; max-height: 46vh; overflow: auto; border: 1px solid var(--line); border-radius: var(--r); }
 .find-result { display: flex; align-items: center; gap: 12px; padding: 8px 12px; }
 .find-result + .find-result { border-top: 1px solid var(--line); }

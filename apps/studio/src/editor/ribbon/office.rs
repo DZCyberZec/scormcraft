@@ -48,6 +48,7 @@ fn state(doc: Doc, ui: Ui) -> State {
         snap_guides: (ui.snap_guides)(),
         rulers: (ui.rulers)(),
         grid: (ui.grid_show)(),
+        spelling: (ui.spelling.marks)(),
         grid_snap: (ui.grid_snap)(),
         fit: (ui.zoom)() == Zoom::Fit,
     }
@@ -129,6 +130,8 @@ pub fn run(cmd: Cmd, mut doc: Doc, mut ui: Ui) {
         // A link: the button is an anchor and the browser opens it.
         Cmd::Help(_) => {}
         Cmd::FindReplace => ui.find_dialog.set(true),
+        Cmd::CheckSpelling => ui.spelling_dialog.set(true),
+        Cmd::ToggleSpelling => ui.spelling.toggle_marks(),
         Cmd::About => ui.about_dialog.set(true),
     }
 }

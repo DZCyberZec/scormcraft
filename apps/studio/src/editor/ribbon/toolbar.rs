@@ -92,6 +92,7 @@ fn MoreMenu() -> Element {
             MenuItem { icon: "duplicate", label: tr("Duplicate"), hint: "⌘D", disabled: !selected, onclick: move |_| actions::duplicate(doc) }
             MenuItem { icon: "select", label: tr("Select all"), hint: "⌘A", onclick: move |_| actions::select_all(doc) }
             MenuItem { icon: "search", label: tr("Find and replace…"), hint: "⌘F", onclick: move |_| ui.find_dialog.set(true) }
+            MenuItem { icon: "spelling", label: tr("Check spelling…"), hint: "F7", onclick: move |_| ui.spelling_dialog.set(true) }
             hr {}
             MenuItem { icon: "duplicate", label: tr("Duplicate slide"), onclick: move |_| actions::duplicate_slide(doc) }
             MenuItem { icon: "delete", label: tr("Delete slide"), hint: tr("⌫ in slide list"), onclick: move |_| actions::delete_slide(doc) }

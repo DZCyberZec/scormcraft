@@ -792,6 +792,21 @@ pub struct Glossary {
     pub show: Callback<usize>,
 }
 
+/// Marks words in slide text while a course is edited, such as misspelt ones:
+/// sanitized HTML in, the same with the marks out. Provided by the studio's
+/// canvas; the player never has one.
+#[derive(Clone)]
+pub struct WordMarks(pub Memo<Option<Marker>>);
+
+#[derive(Clone)]
+pub struct Marker(pub std::rc::Rc<dyn Fn(&str) -> String>);
+
+impl PartialEq for Marker {
+    fn eq(&self, other: &Self) -> bool {
+        std::rc::Rc::ptr_eq(&self.0, &other.0)
+    }
+}
+
 /// The glossary term under a point on screen, or in focus.
 #[cfg(target_arch = "wasm32")]
 pub(crate) async fn term(at: Option<(f64, f64)>) -> Option<usize> {

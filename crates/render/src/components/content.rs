@@ -17,7 +17,7 @@ use scormcraft_core::schema::expand::Expansion;
 use scormcraft_core::{CaptionSrc, Id, LocaleKey, MediaSrc, SafeKey};
 
 use super::video::{AudioPlayer, VideoPlayer};
-use super::{BlockEvent, BlockView, Env, Glossary};
+use super::{BlockEvent, BlockView, Env, Glossary, WordMarks};
 use crate::css;
 use crate::flow::FlowParent;
 use crate::html;
@@ -99,6 +99,11 @@ fn text(env: &Env, content: &BlockLocalizedString, style: &TextStyle, typed: Opt
     let html = if env.editing { html } else { html::with_values(&html, &env.view.read().values) };
     let html = match &glossary {
         Some(g) => g.index.read().mark(&html),
+        None => html,
+    };
+    let marks = env.editing.then(try_consume_context::<WordMarks>).flatten().and_then(|m| m.0.read().clone());
+    let html = match marks {
+        Some(m) => (m.0)(&html),
         None => html,
     };
     let html = match typed {

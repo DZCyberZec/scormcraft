@@ -72,6 +72,9 @@ pub struct Ui {
     pub trigger_list: Signal<bool>,
     pub trigger_filter: Signal<super::triggers::Filter>,
     pub find_terms: Signal<super::find_replace::Terms>,
+    /// Check Spelling is open, and what it and the canvas check with.
+    pub spelling_dialog: Signal<bool>,
+    pub spelling: super::spelling::Spelling,
     pub notes: Signal<bool>,
     pub timeline: Signal<bool>,
     pub zoom: Signal<Zoom>,
@@ -158,6 +161,8 @@ impl Ui {
             trigger_list: Signal::new(false),
             trigger_filter: Signal::new(Default::default()),
             find_terms: Signal::new(Default::default()),
+            spelling_dialog: Signal::new(false),
+            spelling: super::spelling::Spelling::new(),
             notes: Signal::new(true),
             timeline: Signal::new(false),
             zoom: Signal::new(Zoom::Fit),
