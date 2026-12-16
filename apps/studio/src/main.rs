@@ -17,6 +17,7 @@ mod http;
 pub mod i18n;
 mod page;
 mod editor;
+mod import_review;
 mod library;
 mod review;
 mod skin;

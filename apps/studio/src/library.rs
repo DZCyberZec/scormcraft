@@ -6,6 +6,7 @@ use scormcraft_core::schema::Course;
 use scormcraft_core::Id;
 
 use crate::editor::{Dialog, Icon, MenuItem, PopoverMenu};
+use crate::import_review::{needs_review, ImportReview};
 use crate::i18n::tr;
 use crate::trf;
 use crate::{api, Route, Session};
@@ -154,14 +155,17 @@ async fn rename_course(tenant: &Id, id: &Id, title: &str) -> Result<(), String> 
 const SHOWN_NOTES: usize = 6;
 
 /// Import a course file; the message says what happened either way.
-async fn import_file(tenant: &Id, file: dioxus::html::FileData, language: Option<&str>) -> (bool, String) {
+async fn import_file(tenant: &Id, file: dioxus::html::FileData, language: Option<&str>) -> (Option<scormcraft_api::ImportResponse>, String) {
     let bytes = match file.read_bytes().await {
         Ok(b) => b.to_vec(),
-        Err(err) => return (false, trf!("Couldn't read {file}: {err}", file = file.name(), err = err)),
+        Err(err) => return (None, trf!("Couldn't read {file}: {err}", file = file.name(), err = err)),
     };
     match api::import_course(tenant, bytes, language).await {
-        Ok(r) => (true, import_summary(&file.name(), &r)),
-        Err(e) => (false, trf!("Couldn't import {file}: {reason}", file = file.name(), reason = e.describe())),
+        Ok(r) => {
+            let summary = import_summary(&file.name(), &r);
+            (Some(r), summary)
+        }
+        Err(e) => (None, trf!("Couldn't import {file}: {reason}", file = file.name(), reason = e.describe())),
     }
 }
 
@@ -244,6 +248,8 @@ pub fn LibraryPage() -> Element {
     let mut query = use_signal(String::new);
     let mut sort = use_signal(|| Sort::Recent);
     let mut more_open = use_signal(|| false);
+    // The import whose colours are waiting for a decision.
+    let mut review = use_signal(|| None::<(String, scormcraft_api::ImportResponse)>);
     // "" is automatic: the file's own language.
     let mut import_lang = use_signal(String::new);
 
@@ -278,10 +284,14 @@ pub fn LibraryPage() -> Element {
         let tid = tid.clone();
         async move {
             let Some(file) = e.files().into_iter().next() else { return };
+            let name = file.name();
             let (imported, note) = import_file(&tid, file, Some(import_lang()).filter(|l| !l.is_empty()).as_deref()).await;
             message.set(Some(note));
-            if imported {
+            if let Some(r) = imported {
                 courses.restart();
+                if needs_review(&r) {
+                    review.set(Some((name, r)));
+                }
             }
         }
     };
@@ -358,6 +368,18 @@ pub fn LibraryPage() -> Element {
             }
             if let Some(m) = message() {
                 p { class: "studio-notice", role: "status", "{m}" }
+            }
+            if let Some((file, import)) = review() {
+                ImportReview { key: "{import.course.id}", tenant: tenant.id.clone(), file, import,
+                    on_close: move |done: Option<String>| {
+                        review.set(None);
+                        if let Some(d) = done {
+                            let before = message.peek().clone().unwrap_or_default();
+                            message.set(Some(format!("{d}\n{before}")));
+                            courses.restart();
+                        }
+                    },
+                }
             }
             match &*courses.read_unchecked() {
                 None => rsx! { p { class: "studio-muted", {tr("Loading…")} } },

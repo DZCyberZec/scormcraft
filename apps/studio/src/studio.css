@@ -929,6 +929,17 @@ details.studio-section[open] summary { margin-bottom: 6px; }
 .pool-questions li { display: flex; flex-direction: column; gap: 2px; }
 
 /* File > Info: accessibility findings, each with a way to it. */
+.color-fix-all { display: flex; flex-wrap: wrap; gap: 8px; }
+.color-fixes { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.color-fix { display: grid; grid-template-columns: minmax(140px, 200px) 1fr; gap: 8px 14px; align-items: center; padding: 10px; border: 1px solid var(--line); border-radius: var(--r-lg); }
+.color-fix-sample { align-self: stretch; display: flex; align-items: center; justify-content: center; text-align: center; min-height: 56px; padding: 8px; border: 1px solid var(--line); border-radius: var(--r); font-weight: 600; overflow: hidden; overflow-wrap: anywhere; }
+.color-fix-about { min-width: 0; overflow-wrap: anywhere; }
+.color-fix-ratio { margin: 4px 0 0; }
+.color-fix-options { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.color-fix-option { display: inline-flex; align-items: center; gap: 6px; }
+.color-fix-option.on { font-weight: 700; }
+.color-fix-dot { width: 14px; height: 14px; border: 1px solid var(--line); border-radius: 50%; }
+.import-notes summary { cursor: pointer; }
 .a11y-findings { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; max-height: 420px; overflow: auto; }
 .a11y-findings li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; }
 .a11y-findings li > div { grid-column: 1; }

@@ -7,6 +7,8 @@ use scormcraft_core::schema::{A11yConfig, Block, BlockA11y, WcagLevel};
 use scormcraft_core::{Id, LocaleKey};
 use scormcraft_edit::Op;
 
+use super::color_fixes::{apply_choices, Choice, ColorFixes};
+use super::dialog::Dialog;
 use super::inspector::fields::{Check, NumberField, TextField};
 use super::ui::Ui;
 use super::Doc;
@@ -79,6 +81,8 @@ pub fn AccessibilityCard() -> Element {
     let course = doc.course.read().clone();
     let level = course.a11y.as_ref().map_or(WcagLevel::AA, |a| a.wcag_level);
     let findings = scormcraft_a11y::check(&course);
+    let has_colors = findings.iter().any(|f| f.colors.is_some());
+    let mut fixing = use_signal(|| false);
     rsx! {
         div { class: "backstage-card",
             h2 { {trf!("Accessibility · WCAG {level}", level = level_name(level))} }
@@ -86,6 +90,9 @@ pub fn AccessibilityCard() -> Element {
                 p { {tr("Nothing to fix: the check found no problems at this level.")} }
             } else {
                 p { {trf!("{count} thing(s) to fix to meet WCAG {level}:", count = findings.len(), level = level_name(level))} }
+                if has_colors {
+                    button { r#type: "button", class: "studio-button small", onclick: move |_| fixing.set(true), {tr("Fix the colours…")} }
+                }
                 ul { class: "a11y-findings",
                     for (i, f) in findings.into_iter().enumerate().take(100) {
                         li { key: "{i}",
@@ -108,6 +115,39 @@ pub fn AccessibilityCard() -> Element {
                         }
                     }
                 }
+            }
+            if fixing() {
+                FixColors { on_close: move |_| fixing.set(false) }
+            }
+        }
+    }
+}
+
+/// The course's hard-to-read colours, each with its choices. Applying them
+/// is one undo step.
+#[component]
+fn FixColors(on_close: EventHandler<()>) -> Element {
+    let doc = use_context::<Doc>();
+    let problems = use_hook(|| scormcraft_a11y::color_problems(&doc.course.peek()));
+    let choices = use_signal(|| vec![Choice::Keep; problems.len()]);
+    let chosen = choices.read().iter().filter(|c| **c != Choice::Keep).count();
+    let apply = {
+        let problems = problems.clone();
+        move |_| {
+            let (course, changed) = apply_choices(&doc.course.peek(), &problems, &choices.peek());
+            if changed == 0 || doc.edit(Op::ReplaceCourse { course: Box::new(course) }, None) {
+                doc.seal();
+                on_close.call(());
+            }
+        }
+    };
+    rsx! {
+        Dialog { title: tr("Colours that are hard to read"), wide: true, on_close: move |_| on_close.call(()),
+            ColorFixes { problems, choices }
+            p { class: "studio-muted", {tr("Text over pictures and gradients can't be checked.")} }
+            div { class: "dialog-actions",
+                button { r#type: "button", class: "studio-button ghost", onclick: move |_| on_close.call(()), {tr("Cancel")} }
+                button { r#type: "button", class: "studio-button", disabled: chosen == 0, onclick: apply, {trf!("Apply {count} fix(es)", count = chosen)} }
             }
         }
     }

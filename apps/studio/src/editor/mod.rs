@@ -22,6 +22,7 @@ mod actions;
 mod animation_pane;
 mod backstage;
 mod canvas;
+pub(crate) mod color_fixes;
 mod cues;
 mod designs;
 mod dialog;
