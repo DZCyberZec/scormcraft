@@ -931,7 +931,7 @@ impl Player {
     /// slide's duration, else when the last animation or timed block ends;
     /// never shorter than the slide's voiceover.
     pub fn timeline_length(slide: &Slide) -> f64 {
-        let voiceover = slide.base.audio.as_ref().and_then(|a| a.duration_ms).unwrap_or(0.0);
+        let voiceover = slide.base.audio.as_ref().map_or(0.0, |a| a.length_ms());
         Self::visual_length(slide).max(voiceover)
     }
 
@@ -1132,6 +1132,13 @@ impl Player {
     /// Whether the current slide has subtitles in some language.
     pub fn has_captions(&self) -> bool {
         self.current_slide().base.audio.as_ref().is_some_and(|a| a.captions.values().any(|c| !c.is_empty()))
+    }
+
+    /// Whether a video on the current slide has subtitles of its own.
+    pub fn has_video_captions(&self) -> bool {
+        self.current_slide().all_blocks().into_iter().any(
+            |b| matches!(&b.kind, BlockKind::Video { captions: Some(c), .. } if !c.is_empty()),
+        )
     }
 
     /// Whether subtitles show: the learner's choice, else the course's

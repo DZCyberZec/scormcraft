@@ -4,6 +4,7 @@
 #[macro_use]
 mod i18n;
 mod app;
+mod captions;
 mod chrome;
 mod dialog;
 mod focus;
@@ -15,6 +16,7 @@ mod narration;
 #[cfg(not(target_arch = "wasm32"))]
 mod native;
 mod panels;
+mod prefs;
 mod quiz;
 mod shell;
 mod transition;

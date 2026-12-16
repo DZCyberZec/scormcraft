@@ -21,7 +21,7 @@ pub fn activation_stays_here(e: KeyboardEvent) {
 }
 
 /// Speeds the speed button steps through.
-const SPEEDS: [f64; 5] = [1.0, 1.25, 1.5, 2.0, 0.75];
+pub const SPEEDS: [f64; 5] = [1.0, 1.25, 1.5, 2.0, 0.75];
 
 /// The speed after `current` in [`SPEEDS`].
 pub fn next_speed(current: f64) -> f64 {
@@ -389,20 +389,33 @@ fn SpeedButton() -> Element {
 #[component]
 fn CaptionsButton() -> Element {
     let ctl = use_context::<Ctl>();
+    let mut shell = use_context::<Shell>();
     let engine = ctl.engine.read();
     let (has, on) = (engine.has_captions(), engine.captions_on());
+    // A video's subtitles have their switch on the video; how they look is here.
+    let video = engine.has_video_captions();
     drop(engine);
-    if !has {
-        return rsx! {};
-    }
     rsx! {
-        button {
-            r#type: "button",
-            class: "scormcraft-pill-button scormcraft-cc",
-            "aria-label": tr("Subtitles"),
-            "aria-pressed": "{on}",
-            onclick: move |_| ctl.send(Input::SetCaptions { on: !on }),
-            "CC"
+        if has {
+            button {
+                r#type: "button",
+                class: "scormcraft-pill-button scormcraft-cc",
+                "aria-label": tr("Subtitles"),
+                "aria-pressed": "{on}",
+                onclick: move |_| ctl.set_captions(!on),
+                "CC"
+            }
+        }
+        if (has && on) || video {
+            button {
+                r#type: "button",
+                class: "scormcraft-pill-button scormcraft-cc-look",
+                "aria-label": tr("Subtitle size and colours"),
+                title: tr("Subtitle size and colours"),
+                "aria-haspopup": "dialog",
+                onclick: move |_| shell.captions.set(true),
+                "Aa"
+            }
         }
     }
 }
