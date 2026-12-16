@@ -86,6 +86,14 @@ widgets in a side region sit in a row above the tabs.
 Every control the player had before this format is a widget, so each can be
 placed or left out.
 
+## Glossary words on the slide
+
+The first whole-word appearance of each `player.glossary` term in a text block
+is marked, in any case. Pointing at it shows the definition; a click, tap,
+Enter or Space opens it in a card, which Escape closes. Links, and texts that
+are themselves clickable, are left alone. `player.glossaryInText: false` turns
+this off.
+
 ## What the learner's choices do
 
 The learner's subtitle size, colours and place go over the author's

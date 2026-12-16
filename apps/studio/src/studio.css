@@ -370,6 +370,12 @@ details.studio-section[open] summary { margin-bottom: 6px; }
 .player-page .backstage-card h2 { margin: 0 0 12px; font-size: 16px; }
 .player-controls { display: flex; flex-direction: column; }
 .player-caption-sample { display: flex; align-items: center; justify-content: center; min-height: 84px; padding: 8px; margin-bottom: 10px; border-radius: 6px; background: linear-gradient(135deg, #5b7fa6, #c9b48a); text-align: center; overflow: hidden; }
+.player-entry { display: flex; gap: 8px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.player-entry-fields { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.player-entry-fields small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.player-entry input, .player-entry textarea, .player-entry-new input[type="text"], .player-entry-new textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: inherit; resize: vertical; }
+.player-entry-new { display: grid; gap: 8px; margin-top: 12px; justify-items: start; }
+.player-entry-new > label:not(.studio-file) { width: 100%; }
 .player-fields { display: grid; gap: 10px; margin: 8px 0; }
 .player-field { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 .player-field input[type="color"] { width: 48px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: var(--r-sm); background: none; cursor: pointer; }

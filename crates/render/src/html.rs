@@ -76,7 +76,6 @@ fn clean_style(style: &str) -> String {
         .join(";")
 }
 
-/// Plain text with all markup removed, e.g. for alt text or labels.
 /// `html` with each `%Name%` replaced by `values[Name]`, escaped: a course
 /// shows a variable in its text this way, as Storyline does. A dotted name
 /// the course has no variable for falls back to `*.<last part>`, so
@@ -100,6 +99,7 @@ pub fn with_values(html: &str, values: &std::collections::BTreeMap<String, Strin
     .into_owned()
 }
 
+/// Plain text with all markup removed, e.g. for alt text or labels.
 pub fn plain(html: &str) -> String {
     let mut b = Builder::empty();
     b.tags(HashSet::new());
@@ -159,11 +159,52 @@ pub fn typed(html: &str, fraction: f64) -> String {
     out
 }
 
+/// Rich text as one flow. A text block lays its content out as a column (to
+/// place it at the top, middle or bottom), where each loose piece of a
+/// sentence would be a row of its own: "Wear <b>gloves</b> now" would take
+/// three lines. Such a sentence is put in a box; paragraphs stay as they are.
+pub fn in_one_flow(html: &str) -> Cow<'_, str> {
+    const BLOCKS: &[&str] = &["p", "div", "ul", "ol", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "pre", "hr"];
+    let (mut depth, mut pieces, mut loose) = (0usize, 0usize, false);
+    let mut rest = html;
+    while !rest.is_empty() {
+        let Some(tag) = rest.strip_prefix('<') else {
+            let end = rest.find('<').unwrap_or(rest.len());
+            if depth == 0 && !rest[..end].trim().is_empty() {
+                pieces += 1;
+                loose = true;
+            }
+            rest = &rest[end..];
+            continue;
+        };
+        let end = tag.find('>').unwrap_or(tag.len());
+        let inside = &tag[..end];
+        rest = tag.get(end + 1..).unwrap_or_default();
+        if inside.starts_with('/') {
+            depth = depth.saturating_sub(1);
+            continue;
+        }
+        let name = inside.split([' ', '/']).next().unwrap_or_default();
+        if depth == 0 {
+            pieces += 1;
+            loose |= !BLOCKS.contains(&name);
+        }
+        if !matches!(name, "br" | "hr") {
+            depth += 1;
+        }
+    }
+    if loose && pieces > 1 {
+        Cow::Owned(format!("<div>{html}</div>"))
+    } else {
+        Cow::Borrowed(html)
+    }
+}
+
 /// The span that holds text not typed yet.
 const HIDDEN_OPEN: &str = "<span style=\"opacity:0\">";
 
 /// The characters of a run of text, an entity (`&amp;`) as one.
-fn chars(run: &str) -> impl Iterator<Item = &str> + '_ {
+pub(crate) fn chars(run: &str) -> impl Iterator<Item = &str> + '_ {
     let mut rest = run;
     std::iter::from_fn(move || {
         let c = rest.chars().next()?;
@@ -248,5 +289,23 @@ mod tests {
         let out = with_values(&html, &evil);
         assert!(!out.contains("\" onmouseover"), "{out}");
         assert!(out.contains("&quot; onmouseover=&quot;"), "{out}");
+    }
+
+    #[test]
+    fn a_loose_sentence_stays_on_its_lines() {
+        for same in ["Plain &amp; simple", "<p>One</p> <p>Two <b>bold</b></p>", "<strong>All bold</strong>", "<h2>Title</h2><ul><li>a</li></ul>", ""] {
+            assert_eq!(in_one_flow(same), same);
+        }
+        for loose in ["Wear <b>gloves</b> now", "<b>Two</b><i>pieces</i>", "One<br>two", "Loose<p>Then a paragraph</p>"] {
+            assert_eq!(in_one_flow(loose), format!("<div>{loose}</div>"));
+        }
+    }
+
+    #[test]
+    fn an_address_never_holds_a_bare_bracket() {
+        // `typed` and the glossary's `mark` take the next `>` as a tag's end.
+        let html = sanitize(r#"<p><a href="https://x.example/><img src=x onerror=alert(1)>">hello</a></p>"#);
+        assert!(!html.contains("<img") && !html.contains("/>"), "{html}");
+        assert!(!typed(&html, 0.1).contains("<img"));
     }
 }
