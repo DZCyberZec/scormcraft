@@ -11,6 +11,7 @@ use scormcraft_core::schema::{
 use scormcraft_core::{Color, Validate};
 use scormcraft_edit::Op;
 
+use super::player_content::{GlossaryCard, ResourcesCard};
 use super::ribbon::home::FONTS;
 use super::Doc;
 use crate::i18n::{mark, tr};
@@ -240,6 +241,8 @@ pub fn PlayerPage() -> Element {
                     }
                 }
                 SubtitlesCard { message }
+                GlossaryCard { message }
+                ResourcesCard { message }
                 for (name , title) in REGIONS {
                     RegionEditor { key: "{title}", name, title, layout: layout.clone(), message }
                 }
@@ -299,16 +302,18 @@ fn hex_or(value: &str, fallback: &str) -> String {
     if value.len() == 7 && value.starts_with('#') { value.to_owned() } else { fallback.to_owned() }
 }
 
-/// Apply `change` to the course's player settings, if the result is valid.
-fn update_config(doc: Doc, mut message: Signal<Option<String>>, change: impl FnOnce(&mut PlayerConfig)) {
+/// Apply `change` to the course's player settings, if the result is valid;
+/// false when it isn't.
+pub(super) fn update_config(doc: Doc, mut message: Signal<Option<String>>, change: impl FnOnce(&mut PlayerConfig)) -> bool {
     let mut config = doc.course.peek().player.clone().unwrap_or_default();
     change(&mut config);
     if let Err(e) = config.check() {
         message.set(Some(e.0.first().map(|i| i.message.clone()).unwrap_or_default()));
-        return;
+        return false;
     }
     message.set(None);
     doc.edit(Op::SetPlayer { player: Some(config) }, Some("player"));
+    true
 }
 
 /// How the subtitles of a slide's voiceover look, and whether they start on.
@@ -334,7 +339,7 @@ fn SubtitlesCard(message: Signal<Option<String>>) -> Element {
                 input {
                     r#type: "checkbox",
                     checked: config.show_captions,
-                    onchange: move |e| update_config(doc, message, |c| c.show_captions = e.checked()),
+                    onchange: move |e| { update_config(doc, message, |c| c.show_captions = e.checked()); },
                 }
                 {tr("Show subtitles from the start")}
             }
@@ -405,7 +410,7 @@ fn SubtitlesCard(message: Signal<Option<String>>) -> Element {
                     r#type: "button",
                     class: "studio-button small ghost",
                     disabled: style == CaptionStyle::default(),
-                    onclick: move |_| update_config(doc, message, |c| c.caption_style = CaptionStyle::default()),
+                    onclick: move |_| { update_config(doc, message, |c| c.caption_style = CaptionStyle::default()); },
                     {tr("Reset subtitles")}
                 }
             }
@@ -414,7 +419,7 @@ fn SubtitlesCard(message: Signal<Option<String>>) -> Element {
 }
 
 /// The real player, playing the course as edited. It restarts when the
-/// layout changes, so each change is seen from the start.
+/// course's player settings change, so each change is seen from the start.
 #[component]
 fn Preview(phone: bool) -> Element {
     let doc = use_context::<Doc>();
@@ -434,7 +439,10 @@ fn Preview(phone: bool) -> Element {
     let class = if phone { "player-preview phone" } else { "player-preview" };
     rsx! {
         div { class: "{class}", "aria-label": tr("Player preview"),
-            scormcraft_player_ui::Player { key: "{key}-{phone}", course: Arc::new(shown), base, start_at: Some(start_at) }
+            // In a list of one: a key only replaces a component inside a list.
+            for key in [format!("{key}-{phone}")] {
+                scormcraft_player_ui::Player { key: "{key}", course: Arc::new(shown.clone()), base: base.clone(), start_at: Some(start_at.clone()) }
+            }
         }
     }
 }

@@ -3965,7 +3965,7 @@
       "type": "object"
     },
     "PlayerConfig": {
-      "description": "The chrome around every slide.\n\nAs of schema 1.0.0 the player reads none of them; they are stored and\nedited only, and each needs its behaviour defined when it is implemented.",
+      "description": "The chrome around every slide.\n\nThe player reads `showCaptions`, `captionStyle`, `resources`, `glossary`\nand `glossaryInText`. The rest are stored only, and each needs its\nbehaviour defined when it is implemented.",
       "properties": {
         "autoplay": {
           "default": false,
@@ -3997,6 +3997,11 @@
             "$ref": "#/$defs/GlossaryEntry"
           },
           "type": "array"
+        },
+        "glossaryInText": {
+          "default": true,
+          "description": "Glossary words are marked in slide text, for the learner to look up.",
+          "type": "boolean"
         },
         "mobileOrientation": {
           "$ref": "#/$defs/Orientation",

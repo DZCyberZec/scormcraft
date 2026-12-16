@@ -11,7 +11,9 @@ use scormcraft_core::schema::{
 };
 use scormcraft_core::{Id, LocaleKey};
 use scormcraft_player::{Answer, Effect, Input, Player as Engine, Refusal};
-use scormcraft_render::components::{BlockEvent, Captions, Env, MorphFrom, ReducedMotion, Reflow, Stage, View};
+use scormcraft_render::components::{BlockEvent, Captions, Env, Glossary, MorphFrom, ReducedMotion, Reflow, Stage, View};
+use scormcraft_core::schema::GlossaryEntry;
+use scormcraft_render::terms::TermIndex;
 use scormcraft_render::css::{Assets, BaseUrl};
 
 use crate::chrome::{activation_stays_here, Bar};
@@ -56,6 +58,8 @@ pub struct Ctl {
     pub engine: Signal<Engine>,
     pub view: Signal<View>,
     pub toast: Signal<Option<Toast>>,
+    /// The glossary entry the learner asked about, and what had focus then.
+    term: Signal<Option<(GlossaryEntry, Option<focus::Focusable>)>>,
     pub last_grade: Signal<Option<Graded>>,
     /// Whether the feedback dialog for `last_grade` is up.
     pub feedback_open: Signal<bool>,
@@ -297,6 +301,7 @@ impl Ctl {
                 self.feedback_open.set(false);
                 self.drafts.write().clear();
                 self.toast.set(None);
+                self.term.set(None);
                 // The new slide's media start at the learner's speed and volume.
                 let (volume, speed) = (if *self.muted.peek() { 0.0 } else { *self.volume.peek() }, *self.speed.peek());
                 spawn(async move {
@@ -348,6 +353,14 @@ impl Ctl {
                 self.info(tr("Something on this slide kept repeating, so it was stopped."));
             }
             _ => {}
+        }
+    }
+
+    /// Put the definition away, and focus back where it was.
+    fn close_term(mut self) {
+        let open = self.term.write().take();
+        if let Some((_, back)) = open {
+            focus::focus_later(back);
         }
     }
 
@@ -630,6 +643,7 @@ pub fn Player(
         engine,
         view,
         toast: use_signal(|| None),
+        term: use_signal(|| None),
         last_grade: use_signal(|| None),
         feedback_open: use_signal(|| false),
         retry_epoch: use_signal(|| 0),
@@ -666,6 +680,18 @@ pub fn Player(
         editing: false,
     });
     use_context_provider(|| ctl);
+    // The glossary's words are marked in slide text, unless the author said not to.
+    let words = use_memo(move || {
+        let course = course_signal.read();
+        let config = course.player.as_ref().filter(|p| p.glossary_in_text);
+        TermIndex::new(config.map(|p| p.glossary.as_slice()).unwrap_or_default())
+    });
+    let mut term = ctl.term;
+    let show = use_callback(move |i: usize| {
+        let entry = course_signal.peek().player.as_ref().and_then(|p| p.glossary.get(i).cloned());
+        term.set(entry.map(|e| (e, focus::active())));
+    });
+    use_context_provider(|| Glossary { index: words, show });
     // Reduced motion, from the course or the learner's system setting.
     let reduced = course.a11y.as_ref().is_some_and(|a| a.reduced_motion) || prefers_reduced_motion();
     use_context_provider(|| ReducedMotion(reduced));
@@ -745,7 +771,10 @@ pub fn Player(
                 // Escape closes the lightbox, else the layer on top if it is a dialog.
                 // Escape the player used goes no further: a page around it
                 // (the studio's slide show) would close on it too.
-                if e.key() == Key::Escape && ctl.engine.read().state().lightbox.is_some() {
+                if e.key() == Key::Escape && ctl.term.read().is_some() {
+                    e.stop_propagation();
+                    ctl.close_term();
+                } else if e.key() == Key::Escape && ctl.engine.read().state().lightbox.is_some() {
                     e.stop_propagation();
                     ctl.send(Input::CloseLightbox);
                 } else if e.key() == Key::Escape {
@@ -779,6 +808,7 @@ pub fn Player(
                                     {tr("Close")}
                                 }
                             }
+                            DefinitionCard {}
                             Viewport { stage: course.stage_size, slide_id: slide_id.clone(), transition, phone, has_quiz }
                         }
                         if phone {
@@ -1135,6 +1165,24 @@ fn SubtitleOverlay() -> Element {
     let style = ctl.caption.read().over(course_captions(&e));
     drop(e);
     rsx! { Captions { text, style } }
+}
+
+/// What a glossary word on the slide means, once the learner asks.
+#[component]
+fn DefinitionCard() -> Element {
+    let ctl = use_context::<Ctl>();
+    let Some((entry, _)) = ctl.term.read().clone() else { return rsx! {} };
+    rsx! {
+        div { class: "scormcraft-definition", role: "status", onkeydown: activation_stays_here,
+            div {
+                strong { "{entry.term}" }
+                p { "{entry.definition}" }
+            }
+            button { r#type: "button", class: "scormcraft-round plain", "aria-label": tr("Dismiss"), onclick: move |_| ctl.close_term(),
+                crate::icons::Icon { path: crate::icons::CLOSE }
+            }
+        }
+    }
 }
 
 #[component]

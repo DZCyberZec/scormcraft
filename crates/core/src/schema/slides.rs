@@ -136,8 +136,9 @@ impl Validate for GlossaryEntry {
 
 /// The chrome around every slide.
 ///
-/// As of schema 1.0.0 the player reads none of them; they are stored and
-/// edited only, and each needs its behaviour defined when it is implemented.
+/// The player reads `showCaptions`, `captionStyle`, `resources`, `glossary`
+/// and `glossaryInText`. The rest are stored only, and each needs its
+/// behaviour defined when it is implemented.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default, rename_all = "camelCase")]
@@ -167,6 +168,8 @@ pub struct PlayerConfig {
     pub autoplay: bool,
     pub resources: Vec<Resource>,
     pub glossary: Vec<GlossaryEntry>,
+    /// Glossary words are marked in slide text, for the learner to look up.
+    pub glossary_in_text: bool,
 }
 
 impl Default for PlayerConfig {
@@ -191,6 +194,7 @@ impl Default for PlayerConfig {
             autoplay: false,
             resources: Vec::new(),
             glossary: Vec::new(),
+            glossary_in_text: true,
         }
     }
 }

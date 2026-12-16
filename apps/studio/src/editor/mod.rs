@@ -35,6 +35,7 @@ pub(crate) mod interface;
 mod layers;
 mod notes;
 mod playback;
+mod player_content;
 mod player_page;
 mod pools;
 mod preview;

@@ -8,6 +8,8 @@ What changed in each SCORMCraft release, newest first. The format follows
 
 ### Added
 
+- **Glossary and Resources can be edited in the studio.** File > Player has a card for each: add, change, remove and sort glossary words, and list links or uploaded files. The player already showed them, but only a course file edited by hand could hold any.
+- **Glossary words in slide text** (#57). The first time a glossary word appears in a text it is underlined with dots; learners point at it, press it or reach it with Tab to see what it means. Turn it off with "Mark glossary words in slide text" (`player.glossaryInText`).
 - **Learners choose how subtitles look.** The Aa button next to CC sets their size (up to 2.4 times), colours (white on black, yellow on black, black on white) and whether they sit at the top or bottom, with a sample. The size and colours also apply to the subtitles on videos, in browsers that allow it.
 - **The player remembers the learner's choices** (#57): subtitles, volume and speed carry over to the next visit on the same device. Nothing is sent to the LMS.
 - **Design the subtitles** on File > Player: size, colours, background strength, place, and whether they start on.
@@ -29,6 +31,8 @@ What changed in each SCORMCraft release, newest first. The format follows
 
 ### Fixed
 
+- A sentence with bold, a link or other formatting in it no longer breaks onto a new line at each change, when its text isn't in a paragraph (as in hand-written and some generated courses). The Typewriter effect did the same while it typed.
+- The preview on File > Player starts again with each change, as it was meant to.
 - In the player, closing a dialog or panel gives keyboard focus back to the button that opened it. It was lost, so keyboard and screen-reader users started again from the top of the page.
 - Subtitles on a voiceover whose length isn't recorded play to the end instead of stopping at the first one.
 - The updater could leave the old copy of the app behind when two of its steps ran at the same moment.
