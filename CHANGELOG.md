@@ -8,6 +8,12 @@ What changed in each SCORMCraft release, newest first. The format follows
 
 ### Added
 
+- **Finer animation** (#60):
+  - **One paragraph or bullet at a time:** any effect but Typewriter can go through a text's paragraphs in turn.
+  - **Custom effect:** move, resize, turn, fade or blur an object from one value to another. Several in a row carry on from each other.
+  - **One after another** brings several objects (or what is inside a group, row, column or grid) in with a gap between them, and **Cross-fade** swaps two.
+  - **Timeline:** start the selected objects at the playhead or at 0s, with their animations, and choose whether they stay for a set time, until the slide ends or for the whole slide.
+  - **Reverse when going back** (Transitions): the slide leaves the way it came. The gallery also has Dissolve, Push Out, Cover, Uncover, Cube, Rotate and Morph, which until now only imported courses used.
 - **Spell check** (#149). Misspelt words are underlined on the slide; right-click a text for suggestions, Ignore everywhere, or Add to my dictionary. Check Spelling (F7, or Home > Spelling) walks every text in the course: slides, layers, questions, feedback, notes, alt text, subtitles and the glossary. It works offline, in American and British English (a course in plain English accepts either). Other languages have no word list yet.
 - Help > About thanks everyone who has written code for SCORMCraft, each name linking to them on GitHub. Thank you, Daniele Zecca (@DZCyberZec), for Rise 360 import, the Italian studio, the video guard, choosing an imported course's language and the Simple / Advanced interface.
 - The look of questions belongs to the theme, and can be changed under File > Player: the header band, the answers' border, corners and picked colour, the Submit button's words, and a picture in the panel. Gradients and pictures in a theme now show; only plain colours did (#63).
@@ -40,6 +46,10 @@ What changed in each SCORMCraft release, newest first. The format follows
 
 ### Fixed
 
+- An object that has not come in yet, or has faded out, can no longer be clicked, tabbed to or read by a screen reader.
+- New text on a dark slide is written in a light colour, not black.
+- Moving an object on the timeline takes its motion paths with it when they have a start time of their own.
+- The Animations pane says "Exit", not "Exit (animation)", and opens the effect just added.
 - The preview under File > Player opens on the slide being edited in a course with locked scenes, not on the first slide with "That part of the course isn't available yet".
 - Words on a picked answer stay readable when the theme gives it a dark colour.
 - The studio no longer scrolls sideways in a narrow window: below 1280px the status bar shows its buttons as icons.

@@ -49,6 +49,10 @@
 //!   made, which stay when another design is applied. (Added in 1.7.0.)
 //! - **Glossary words in slide text.** `player.glossaryInText` (absent means
 //!   true) marks the glossary's words on slides. (Added in 1.7.0.)
+//! - **Finer animation.** A timeline entry's `properties` are drawn (they
+//!   were stored but ignored), `byParagraph` plays an effect on each paragraph
+//!   in turn, and `transition.reverseOnBack` turns a slide's transition round
+//!   when the learner goes back. (Added in 1.7.0.)
 //! - **[`SCHEMA_VERSION`] is recorded but not yet acted on.** There is no
 //!   upgrade step; see `docs/decisions/0001-course-format-stability.md` for
 //!   how one should work before the first incompatible change.
