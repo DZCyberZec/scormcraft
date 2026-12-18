@@ -1948,3 +1948,41 @@ fn a_trigger_can_branch_on_the_score_reaching_the_pass_mark() {
     answer(&mut p, 111, true);
     assert_eq!(p.state().variables.get(&iid(60)), Some(&ScalarValue::Bool(true)));
 }
+
+/// Next is locked on entry; one button unlocks it and leaves in one go, another only leaves.
+fn leaving(n: u32, exit: Value) -> Value {
+    let go = json!({ "id": id(n + 60), "event": { "type": "click", "targetId": id(n + 1) }, "actions": [{ "type": "unlockNavigation", "direction": "next" }, exit] });
+    let skip = json!({ "id": id(n + 61), "event": { "type": "click", "targetId": id(n + 2) }, "actions": [exit] });
+    let lock = json!({ "id": id(n + 62), "event": { "type": "slideStart" }, "actions": [{ "type": "lockNavigation", "direction": "next" }] });
+    slide(n, json!({ "blocks": [button(n + 1), button(n + 2)], "triggers": [lock, go, skip] }))
+}
+
+#[test]
+fn a_page_unlocked_and_left_by_the_same_command_is_completed() {
+    let next = || json!({ "type": "nextSlide" });
+    let c = course(vec![leaving(100, next()), slide(200, json!({}))], json!({}));
+    let mut p = Player::new(c.clone(), 1);
+    p.handle(Input::Start);
+    assert!(!p.state().completed_slides.contains(&iid(100)), "still locked");
+    p.handle(Input::Click { block_id: iid(101) });
+    assert!(p.state().completed_slides.contains(&iid(100)) && p.state().completed);
+    // Leaving without unlocking does not complete it.
+    let mut p = Player::new(c, 1);
+    p.handle(Input::Start);
+    p.handle(Input::Click { block_id: iid(102) });
+    assert!(!p.state().completed_slides.contains(&iid(100)) && !p.state().completed);
+}
+
+#[test]
+fn a_lightbox_unlocked_and_left_by_the_same_command_is_completed() {
+    let open = json!({ "id": id(70), "event": { "type": "click", "targetId": id(20) }, "actions": [{ "type": "openLightbox", "slideId": id(100) }] });
+    let c = course(vec![slide(10, json!({ "blocks": [button(20)], "triggers": [open] })), leaving(100, json!({ "type": "nextSlide" })), slide(200, json!({}))], json!({}));
+    for (click, completed) in [(101, true), (102, false)] {
+        let mut p = Player::new(c.clone(), 1);
+        p.handle(Input::Start);
+        p.handle(Input::Click { block_id: iid(20) });
+        p.handle(Input::Click { block_id: iid(click) });
+        assert!(p.state().lightbox.is_none());
+        assert_eq!(p.state().completed_slides.contains(&iid(100)), completed);
+    }
+}

@@ -50,7 +50,12 @@ async function clic(espr) {
   await b.clic(x, y);
 }
 // Aspetta che le richieste al ponte partite da un'azione siano finite e la pagina ridisegnata.
-async function quieto(ms = 500) { await attesa(ms); }
+// La pausa da sola non basta a macchina carica (ogni operazione avvia il core): si aspetta che le richieste finiscano.
+await b.cmd('Page.addScriptToEvaluateOnNewDocument', { source: '{ const f = window.fetch; window.__inVolo = 0; window.fetch = (...a) => { window.__inVolo++; return f(...a).finally(() => setTimeout(() => window.__inVolo--, 150)); }; }' });
+async function quieto(ms = 500) {
+  await attesa(ms);
+  for (const fine = Date.now() + 60000; Date.now() < fine && await b.js('window.__inVolo > 0'); ) await attesa(150);
+}
 const pp = (sez, p, el = 'input') => q(`.imp-pannello [data-sezione="${sez}"] [data-p="${p}"] ${el}`);
 async function scriviIn(espr, testo) {
   await clic(espr);
@@ -69,6 +74,7 @@ async function scegli(espr, valore) {
   await quieto();
   if (await b.js(`(${espr})?.value === ${J(valore)}`)) return;
   sintetici++;
+  console.log(`menu non cambiato scrivendo: ${espr} -> ${valore}`);
   await b.js(`(()=>{const e=${espr};e.value=${J(valore)};e.dispatchEvent(new Event('change',{bubbles:true}))})()`);
   await quieto();
 }

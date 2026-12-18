@@ -20,23 +20,29 @@ Variabili: `PORTA` (4600), `SENZA_BROWSER=1`, `CARGO_TARGET_DIR`, `SCORMCRAFT_PL
 
 - **Scrivere in ogni testo**: i campi hanno bordo tratteggiato e matita. Titoli, paragrafi, voci di elenco (Invio ne aggiunge una), celle di tabella, titoli e testi delle voci di interazione, domanda, risposte, commenti, etichette dei pulsanti. Selezionando del testo compare la barra grassetto/corsivo/collegamento. Se un testo ha una formattazione che il builder non conserva (stile inline, per esempio), c'è «Modifica» con un avviso. I campi non toccati restano identici byte per byte.
 - **Aggiungere blocchi** con «+» o con «/» in un paragrafo vuoto: titolo, testo, immagine, immagine e testo, video (file), avviso, elenco, fisarmonica, schede, flashcard, domanda a scelta singola (valutata), separatore; «Nuova pagina»; «Usa un modello» (in pagine nuove).
-- **Gestire**: sposta su/giù (anche Alt+frecce o trascinando), duplica, elimina, «Trasforma», annulla (Ctrl/Cmd+Z); aggiungere, eliminare e riordinare voci e risposte; lezioni nuove, rinominate, duplicate, spostate, eliminate (menu «...» nell'indice). Le scorciatoie sono nella finestra «Scorciatoie».
+- **Gestire**: sposta su/giù (anche Alt+frecce o trascinando), duplica, elimina, «Trasforma», annulla (Ctrl/Cmd+Z), anche oltre un salvataggio finché la scheda è aperta; «Salvataggi precedenti» (gli ultimi 20, restano anche dopo aver chiuso); aggiungere, eliminare e riordinare voci e risposte; lezioni nuove, rinominate, duplicate, spostate, eliminate (menu «...» nell'indice). Le scorciatoie sono nella finestra «Scorciatoie».
 - **Anteprima**: il player dell'esportazione dentro il builder, computer o smartphone, dall'inizio o dalla pagina corrente, con le modifiche non salvate. «Navigazione libera» vale solo lì. Il corso su disco non si tocca.
 - **Proprietà** (pannello a destra): corso (titolo, lingua, navigazione, punteggio, tentativi, protezione video, completamento), pagina (nome, menu, sfondo), blocco (testo alternativo, dimensione, allineamento, stile e icona del pulsante, sottotitoli...), domanda (punti, tentativi, commenti). **Tema**: colori, caratteri, immagini, pulsanti.
 - **Pagina di presentazione**: in cima all'indice, staccata dalle lezioni. Titolo, pulsante di avvio, copertina, logo e descrizione; non si sposta né si elimina, e l'elenco lezioni segue i titoli.
 - **Pagine piene**: un blocco aggiunto resta nella pagina, che scorre; il builder lo dice. Solo nelle pagine a disposizione libera finisce in una pagina nuova con ciò che lo seguiva.
 - **Navigazione e protezione video**: «Libera» e «Nessuna» (o «Solo su telefono», sul computer) spengono anche i blocchi di «Avanti» scritti dall'importatore; tornando indietro si riaccendono.
 - **Pagine vuote**: una lezione nuova si riempie con il primo blocco; prima di esportare il builder avvisa se restano pagine vuote e offre di toglierle.
-- **Non si fa qui**: posizione dei punti sulle immagini, disposizione libera, numero delle carte (si usa Studio). L'elenco completo di ciò che manca rispetto al builder da zero è in [PARITA.md](PARITA.md). Un blocco a cui puntano altri oggetti non si elimina.
+- **Non si fa qui**: posizione dei punti sulle immagini, disposizione libera, numero delle carte (si usa Studio). L'elenco completo di ciò che manca rispetto al builder da zero è in [PARITA.md](PARITA.md). Eliminando o spostando qualcosa a cui altri portano o che comandano, il ponte non cambia niente e chiede: un'altra destinazione, togliere il comando, o lasciare tutto.
 - **Riepilogo importazione** (icona o pulsante in alto) dice, blocco per blocco, che cosa è successo.
 
 Dopo un aggiornamento del codice il ponte va riavviato (Ctrl+C e di nuovo `avvia.sh`).
 
 ## Dove stanno i dati
 
-`experiments/builder-import/locale/corsi/<id>/` (ignorato da git): `zip` originale, `corso/course.json`, `corso/media/`, `corso/origine.json` (tipo Rise, id e ordine di ogni blocco; lo schema del corso non cambia), `esporta/`.
+`experiments/builder-import/locale/corsi/<id>/` (ignorato da git): `zip` originale, `corso/course.json`, `corso/media/`, `corso/origine.json` (tipo Rise, id e ordine di ogni blocco, regole importate e scelta sui «Continua» non applicati; lo schema del corso non cambia), `versioni/` (gli ultimi 20 contenuti di `course.json` prima di ogni salvataggio), `esporta/`.
 
 Il ponte ascolta solo su 127.0.0.1, controlla Host e Origin e non accetta percorsi dal client. Non ha login: chi usa questo computer può usarlo.
+
+## Tornare indietro e scelte sui «Continua»
+
+- `GET /api/corsi/<id>` e la risposta di `/modifiche` hanno `versioni: [{revisione, sostituita}]`, dalla più recente (`sostituita` in secondi Unix).
+- `POST /api/corsi/<id>/recupera` con `{revisione, versione}`: `revisione` è quella che si vede ora, `versione` una di `versioni`. 200 con la forma del GET (già salvato); 409 se il corso è cambiato; 404 se la versione non c'è più; 422 se è rovinata o il core la rifiuta. In errore il corso non cambia. Due volte `versioni[0]` torna al punto di partenza, non fa due passi.
+- `POST /api/corsi/<id>/decisioni` con `{revisione, lesson, block, riseId, prima, decisione}`: la scelta su un «Continua» di Rise non applicato (`decisione`: `""` da decidere, `libera`, `studio`; `prima`: quella che si vede ora; gli altri tre campi sono quelli della voce `rule: "continue"` di `origine`). 200 `{revisione, origine}`; 409 se il corso o la scelta sono cambiati; 404 se il punto non c'è. La scelta sta in `origine.json` (chiave `decisione` della voce): non entra nel corso né nell'export e «recupera» non la tocca.
 
 ## Pezzi
 

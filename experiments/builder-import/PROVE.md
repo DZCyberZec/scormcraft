@@ -62,7 +62,7 @@ Limiti:
 - Il nome nel menu segue il titolo o la domanda solo se coincidevano (o se la pagina è nuova).
 - Nell'editor le liste numerate si vedono con i pallini.
 - Punti, tentativi e posizioni libere restano a Studio. Un blocco usato da altri oggetti non si elimina.
-- Annulla si azzera dopo Salva.
+- «Annulla» torna anche a prima di un salvataggio, finché la scheda resta aperta (il «Salva» successivo rimette sul disco quella versione col recupero del ponte); dopo averla chiusa restano i «Salvataggi precedenti».
 
 ## Importatore aggiornato e pagina di presentazione (16/12/2026)
 
@@ -208,7 +208,7 @@ Il resto è in `IMPORTAZIONE.md`, sezione "Si perde".
 ## Limiti
 
 - La lingua si sceglie all'importazione (predefinita Italiano; si cambia poi nelle proprietà del corso): i metadati Rise dichiarano `en` in tutte le 8 fixture anche quando le etichette sono in francese.
-- Annulla e Ripristina si azzerano dopo Salva.
+- «Annulla» torna anche a prima di un salvataggio, finché la scheda resta aperta (il «Salva» successivo rimette sul disco quella versione col recupero del ponte); dopo averla chiusa restano i «Salvataggi precedenti».
 - Il feedback si modifica solo dove c'era.
 - Il builder non riusa i comandi di `creaBuilder` come proponeva `DISEGNO.md` §4: i tipi del builder non rappresentano più blocchi per voce, feedback per risposta, risposta multipla, video locali e allegati. Riusa guscio, editor dei campi, cronologia e stili.
 - Non provati: LMS vero, telefono vero, Safari e Firefox, F1-F3 e F5-F8 nell'interfaccia e nel player.

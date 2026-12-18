@@ -1,7 +1,7 @@
 """Ponte locale fra il builder (experiments/ux-builder-v2) e la CLI `scormcraft mcp`.
 
 Serve il builder e offre: importa, elenco, leggi, modifiche puntuali, anteprima, prova col player, file nuovi,
-esporta SCORM 1.2, scarica.
+recupero di un salvataggio precedente, esporta SCORM 1.2, scarica.
 Solo 127.0.0.1. Importazione, validazione ed esportazione sono quelle del core Rust: qui solo quali campi si possono
 cambiare (controlla) e le operazioni sulla struttura (operazioni.py).
 
@@ -17,10 +17,12 @@ QUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(QUI))  # con -I la cartella dello script non è nel percorso
 import operazioni  # noqa: E402
 import estensioni  # noqa: E402  (registra le altre operazioni)
+import rise_fedele  # noqa: E402
 RADICE = QUI.parents[2]
 BUILDER = QUI.parents[1] / "ux-builder-v2"
 MAX_CARICATO = 200 * 1024 * 1024  # come il limite di importazione della CLI (apps/cli/src/folder.rs)
 MAX_JSON = 2 * 1024 * 1024
+VERSIONI = 20  # contenuti precedenti tenuti per corso, fuori da corso/ così non finiscono nell'export
 ESTENSIONI = {  # come l'importatore (crates/scorm/src/build.rs, rise.rs)
     "image": {"png", "jpg", "jpeg", "gif", "webp", "svg"},
     "video": {"mp4", "m4v", "webm", "ogv", "mov"},
@@ -104,8 +106,11 @@ def strumento(nome, argomenti):
 
 def scrivi_atomico(percorso, dati):
     tmp = percorso.with_name(f"{percorso.name}.tmp-{secrets.token_hex(4)}")
-    tmp.write_bytes(dati)
-    os.replace(tmp, percorso)
+    try:
+        tmp.write_bytes(dati)
+        os.replace(tmp, percorso)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def leggi_json(percorso, predefinito=None):
@@ -133,6 +138,78 @@ def elenco():
     return sorted((m for m in out if m), key=lambda m: m["creato"], reverse=True)
 
 
+def versioni(d, attuale):
+    """I contenuti precedenti del corso che «recupera» sa rimettere, dal più recente."""
+    nomi = sorted((p.name for p in (d / "versioni").glob("*.json")), reverse=True)
+    return [{"revisione": m[2], "sostituita": int(m[1]) / 1e9} for n in nomi
+            if (m := re.fullmatch(r"(\d+)-([0-9a-f]{16})\.json", n)) and m[2] != attuale]
+
+
+def scrivi_corso(d, vecchi, nuovi):
+    """Valida `nuovi` col core e li mette al posto di `vecchi`, che resta fra le versioni recuperabili."""
+    candidato = d / "corso" / "candidato.json"
+    try:
+        candidato.write_bytes(nuovi)
+        strumento("course_validate", {"path": str(candidato)})  # validazione del core: un corso non valido non si scrive
+        if json.loads(nuovi) != json.loads(vecchi):
+            archivio, rev = d / "versioni", revisione(vecchi)
+            archivio.mkdir(exist_ok=True)
+            copia = archivio / f"{time.time_ns()}-{rev}.json"
+            scrivi_atomico(copia, vecchi)  # prima di sostituire: se non si riesce, non si salva
+            for p in archivio.glob(f"*-{rev}.json"):
+                if p != copia:
+                    p.unlink()
+            for p in sorted(archivio.glob("*.json"), reverse=True)[VERSIONI:]:
+                p.unlink()
+        os.replace(candidato, d / "corso" / "course.json")
+    finally:
+        candidato.unlink(missing_ok=True)
+
+
+def recupera(cid, richiesta):
+    """Rimette il contenuto di un salvataggio precedente; solo se chi lo chiede ha visto quello attuale."""
+    d = cartella(cid)
+    dati = (d / "corso" / "course.json").read_bytes()
+    if not isinstance(richiesta, dict):
+        raise Errore(400, "Richiesta non valida.")
+    if richiesta.get("revisione") != revisione(dati):
+        raise Errore(409, "Il corso è cambiato da quando lo hai aperto.", revisione=revisione(dati))
+    voluta = richiesta.get("versione")
+    file = next((p for p in (d / "versioni").glob("*.json") if p.name.partition("-")[2] == f"{voluta}.json"), None)
+    if file is None:
+        raise Errore(404, "Quella versione non c'è più.")
+    nuovi = file.read_bytes()
+    if revisione(nuovi) != voluta:
+        raise Errore(422, "Quella versione è rovinata: non è stato cambiato niente.")
+    scrivi_corso(d, dati, nuovi)
+    return leggi(cid)
+
+
+DECISIONI = ("", "libera", "studio")  # "" = da decidere
+
+
+def decidi(cid, richiesta):
+    """La scelta di chi forma su un «Continua» di Rise non applicato: resta in origine.json, accanto al corso e mai dentro
+    (non si esporta, «recupera» non la tocca). `prima` è la scelta che chi chiede vede ora."""
+    d = cartella(cid)
+    rev = revisione((d / "corso" / "course.json").read_bytes())
+    if not isinstance(richiesta, dict) or richiesta.get("decisione") not in DECISIONI:
+        raise Errore(400, "Richiesta non valida.")
+    if richiesta.get("revisione") != rev:
+        raise Errore(409, "Il corso è cambiato da quando lo hai aperto.", revisione=rev)
+    origine = leggi_json(d / "corso" / "origine.json", [])
+    voce = next((o for o in origine if o.get("rule") == "continue" and all(o.get(k) == richiesta.get(k) for k in ("lesson", "block", "riseId"))), None)
+    if voce is None:
+        raise Errore(404, "Quel punto non c'è in questo corso.")
+    if richiesta.get("prima") != voce.get("decisione", ""):
+        raise Errore(409, "La scelta su questo punto è cambiata altrove.", decisione=voce.get("decisione", ""))
+    voce["decisione"] = richiesta["decisione"]
+    if not voce["decisione"]:
+        del voce["decisione"]
+    scrivi_atomico(d / "corso" / "origine.json", json.dumps(origine, ensure_ascii=False).encode())
+    return {"revisione": rev, "origine": origine}
+
+
 def leggi(cid):
     d = cartella(cid)
     dati = (d / "corso" / "course.json").read_bytes()
@@ -140,7 +217,7 @@ def leggi(cid):
     corso = json.loads(dati)
     lingua = corso["metadata"]["language"]
     return {"id": cid, "nome": meta.get("nome", cid), "revisione": revisione(dati), "corso": corso, "lingua": LINGUE.get(lingua, lingua),
-            "origine": leggi_json(d / "corso" / "origine.json", []), "note": meta.get("note", [])}
+            "origine": leggi_json(d / "corso" / "origine.json", []), "note": meta.get("note", []), "versioni": versioni(d, revisione(dati))}
 
 
 def importa(sorgente_tmp, nome, lingua="it"):
@@ -249,30 +326,58 @@ def campo_attuale(oggetti, m):
     return genere, ogg, dove, ultimo, attuale
 
 
-def applica(corso, modifiche, media, bozza=False):
+def posizioni(corso):
+    """id -> {"pagina", "lezione"}: per tornare al punto da correggere."""
+    out = {}
+    for sc in corso["scenes"]:
+        out[sc["id"]] = {"lezione": sc["id"]}
+        for s in sc["slides"]:
+            for d in operazioni.giro(s):
+                if isinstance(d.get("id"), str):
+                    out[d["id"]] = {"pagina": s["id"], "lezione": sc["id"]}
+    return out
+
+
+def riferimento(m, *mappe):
+    """Che cosa tocca una modifica e dove: la prima mappa che conosce l'oggetto vince."""
+    out = {k: m[k] for k in ("campo", "op", "nome") if k in m}
+    oid = m.get("voce") or m.get("scelta") or m.get("id") or m.get("pagina")
+    if oid:
+        out["id"] = oid
+    for cercato in (oid, m.get("pagina")):
+        for mappa in mappe:
+            if cercato in mappa:
+                return {**out, **mappa[cercato]}
+    return out
+
+
+def applica(corso, modifiche, media, bozza=False, origine=()):
     """Applica in ordine le modifiche (campi e operazioni) a `corso`. In `bozza` ciò che non si può fare si salta
-    e si riferisce; per salvare un solo problema annulla tutto."""
+    e si riferisce; per salvare un solo problema annulla tutto. C'è un esito per ogni modifica."""
     esiti, conflitti, quiz, testi = [], [], set(), {}
-    oggetti = None
+    oggetti = mappa = None
+    iniziale = posizioni(corso)  # per ciò che un'operazione precedente ha tolto
     for i, m in enumerate(modifiche):
+        mappa = mappa or posizioni(corso)
+        dove_sta = {"i": i, **riferimento(m, mappa, iniziale)}
         try:
             if "op" in m:
                 copia = json.loads(json.dumps(corso))  # un'operazione rifiutata a metà non lascia tracce
                 try:
-                    esito = operazioni.applica(copia, m, media)
+                    esito = operazioni.applica(copia, m, media, origine)
                 except (KeyError, TypeError, IndexError, AttributeError, ValueError):
                     raise operazioni.Rifiuto("Il corso ha una forma che il builder non sa cambiare: modificalo in Studio.")
                 corso.clear()
                 corso.update(copia)
-                oggetti = None
-                esiti.append({"i": i, **esito})
+                oggetti = mappa = None
+                esiti.append({**dove_sta, "stato": "applicata", **esito})
                 continue
             oggetti = oggetti or indice_oggetti(corso)
             genere, ogg, dove, ultimo, attuale = campo_attuale(oggetti, m)
             if attuale is None or type(attuale) is not type(m["prima"]) or attuale != m["prima"]:
-                conflitti.append({"id": m["id"], "campo": m["campo"]})
+                conflitti.append({k: v for k, v in dove_sta.items() if k in ("id", "campo", "pagina", "lezione")})
                 if bozza:
-                    esiti.append({"i": i, "errore": "Il testo lì è cambiato altrove."})
+                    esiti.append({**dove_sta, "stato": "saltata", "errore": "Il testo lì è cambiato altrove."})
                 continue
             controlla(genere, ogg, m["campo"], m["prima"], m["dopo"], media, bozza)
             if not (genere == "choice" and m["campo"].startswith("feedback/")):
@@ -290,32 +395,40 @@ def applica(corso, modifiche, media, bozza=False):
                 quiz.add(m["id"])
             elif genere == "text" and m["campo"].startswith("content/"):
                 testi.setdefault((m["id"], m["campo"]), [m["prima"], m["dopo"]])[1] = m["dopo"]
+            esiti.append({**dove_sta, "stato": "applicata"})
         except (operazioni.Rifiuto, Errore) as e:
+            dettagli = getattr(e, "dettagli", {})  # rifiuto strutturato di operazioni.py: passa com'è
+            saltata = {**dettagli, **dove_sta, "stato": "saltata", "errore": str(e)}
             if not bozza:
-                raise e if isinstance(e, Errore) else Errore(400, str(e))
-            esiti.append({"i": i, "errore": str(e)})
+                rifiuto = Errore(getattr(e, "stato", 400), str(e))
+                rifiuto.corpo = {**dettagli, **rifiuto.corpo, "esiti": [saltata]}
+                raise rifiuto
+            esiti.append(saltata)
     if not bozza and conflitti:
         return esiti, conflitti
     for sc in corso["scenes"]:
         for s in sc["slides"]:
             q = s.get("question") if s.get("type") == "quiz" else None
-            if q and not bozza and quiz & {c["id"] for c in q.get("choices", [])}:
+            if q and quiz & {c["id"] for c in q.get("choices", [])}:
                 giuste = sum(bool(c.get("correct")) for c in q["choices"])
                 if giuste < 1 or (giuste > 1 and not q.get("allowMultiple")):
-                    raise Errore(400, "Il quiz deve avere una risposta corretta (una sola, se è a scelta singola).")
+                    perche = "Il quiz deve avere una risposta corretta (una sola, se è a scelta singola)."
+                    da_correggere = {"stato": "da-correggere", "id": s["id"], "pagina": s["id"], "lezione": sc["id"], "motivo": perche}
+                    if not bozza:
+                        raise Errore(400, perche, esiti=[da_correggere])
+                    esiti.append(da_correggere)
     for (oid, _), (prima, dopo) in testi.items():
         if operazioni.assesta(corso, oid, prima, dopo):
-            esiti.append({"avviso": "Un testo allungato potrebbe non stare tutto nella sua pagina: controllalo, o spostalo in una pagina nuova."})
+            esiti.append({"id": oid, **posizioni(corso).get(oid, {}), "avviso": "Un testo allungato potrebbe non stare tutto nella sua pagina: controllalo, o spostalo in una pagina nuova."})
     return esiti, conflitti
 
 
 def domande_vuote(prima, dopo):
-    """Il core accetta una domanda senza testo: qui non si salva quella nata vuota in questo salvataggio."""
+    """Il core accetta una domanda senza testo: qui non si salva quella nata vuota in questo salvataggio. Restituisce gli id."""
     testi = lambda corso: {x["id"]: (x.get("prompt") or x.get("text") or {}) for sc in corso["scenes"] for s in sc["slides"] if s.get("type") == "quiz"
                            for x in [s["question"], *s["question"].get("choices", [])]}
     vecchi = testi(prima)
-    if any(k not in vecchi and not any(v.strip() for v in t.values()) for k, t in testi(dopo).items()):
-        raise Errore(422, "Scrivi la domanda e tutte le risposte nuove prima di salvare.")
+    return [k for k, t in testi(dopo).items() if k not in vecchi and not any(v.strip() for v in t.values())]
 
 
 def valida_richiesta(richiesta):
@@ -337,21 +450,20 @@ def modifica(cid, richiesta, anteprima=False):
         raise Errore(409, "Il corso è cambiato da quando lo hai aperto.", revisione=revisione(dati))
     corso = json.loads(dati)
     media = {f"media/{p.name}" for p in (d / "corso" / "media").glob("*") if p.is_file()}
-    esiti, conflitti = applica(corso, modifiche, media, anteprima)
+    esiti, conflitti = applica(corso, modifiche, media, anteprima, leggi_json(d / "corso" / "origine.json", []))
+    vuote, pos = domande_vuote(json.loads(dati), corso), posizioni(corso)
+    perche = "Scrivi la domanda e tutte le risposte nuove prima di salvare."
+    da_scrivere = [{"stato": "da-correggere", "id": k, **pos.get(k, {}), "motivo": perche} for k in vuote]
     if anteprima:
-        return {"corso": corso, "esiti": esiti}
+        esiti += da_scrivere
+        return {"corso": corso, "esiti": esiti, "saltate": sum(e.get("stato") == "saltata" for e in esiti)}
     if conflitti:
         raise Errore(409, "Alcuni campi sono cambiati altrove: niente è stato salvato.", revisione=revisione(dati), conflitti=conflitti)
-    domande_vuote(json.loads(dati), corso)
+    if vuote:
+        raise Errore(422, perche, esiti=da_scrivere)
     nuovo = json.dumps(corso, ensure_ascii=False, indent=2).encode()
-    candidato = d / "corso" / "candidato.json"
-    candidato.write_bytes(nuovo)
-    try:
-        strumento("course_validate", {"path": str(candidato)})  # validazione del core: un corso non valido non si scrive
-        os.replace(candidato, file)
-    finally:
-        candidato.unlink(missing_ok=True)
-    return {"revisione": revisione(nuovo), "corso": corso, "esiti": esiti}
+    scrivi_corso(d, dati, nuovo)
+    return {"revisione": revisione(nuovo), "corso": corso, "esiti": esiti, "versioni": versioni(d, revisione(nuovo))}
 
 
 def nuovo_file(cid, genere, estensione, sorgente_tmp):
@@ -374,6 +486,104 @@ def esporta(cid):
     n = 1 + max((int(m.group(1)) for p in (d / "esporta").iterdir() if (m := re.fullmatch(r"corso-scorm12-(\d+)\.zip", p.name))), default=0)
     nome = f"corso-scorm12-{n}.zip"  # sempre un nome nuovo: la CLI non sostituisce zip oltre 16 MiB
     strumento("course_export", {"path": str(d / "corso"), "format": "scorm12", "output": str(d / "esporta" / nome)})
+    return {"file": nome}
+
+
+# --- aggiornamento fedele di un corso Rise (rise_fedele.py): originale + elenco delle modifiche, mai il Course JSON ---
+
+def rise_cartella(cid):
+    d = corsi_dir() / "rise" / cid
+    if not ID_CORSO.fullmatch(cid) or not (d / "originale.zip").is_file():
+        raise Errore(404, "Corso non trovato.")
+    return d
+
+
+def rise_stato(d):
+    """(modifiche salvate, revisione)."""
+    f = d / "modifiche.json"
+    grezzo = f.read_bytes() if f.is_file() else b"[]"
+    return json.loads(grezzo), revisione(grezzo)
+
+
+def rise_dati(d, modifiche):
+    with rise_fedele.apri(d / "originale.zip") as z:
+        dati = rise_fedele.leggi_dati(z)[2]
+    rise_fedele.modifica_dati(dati, modifiche, d / "media")
+    return dati
+
+
+def rise_leggi(cid):
+    d = rise_cartella(cid)
+    salvate, rev = rise_stato(d)
+    out = rise_fedele.indice(rise_dati(d, salvate))
+    toccati = {tuple(m["campo"]) for m in salvate}
+    for lez in out["lezioni"]:
+        for c in [*lez["titolo"], *(c for b in lez["blocchi"] for c in b["campi"])]:
+            c["modificato"] = tuple(c["campo"] or ()) in toccati
+    return {"id": cid, "nome": leggi_json(d / "meta.json", {}).get("nome", cid), "revisione": rev, "modificati": len(salvate), **out}
+
+
+def rise_importa(sorgente_tmp, nome):
+    with rise_fedele.apri(sorgente_tmp) as z:
+        dati = rise_fedele.leggi_dati(z)[2]
+        rise_fedele.avvio(z)
+    cid = secrets.token_hex(8)
+    d = corsi_dir() / "rise" / cid
+    (d / "media").mkdir(parents=True)
+    meta = {"id": cid, "nome": str(dati["course"].get("title") or nome)[:120], "creato": time.time()}
+    scrivi_atomico(d / "meta.json", json.dumps(meta, ensure_ascii=False).encode())
+    os.replace(sorgente_tmp, d / "originale.zip")
+    return meta
+
+
+def rise_unisci(d, richiesta):
+    """Le modifiche salvate più quelle della richiesta, controllate. Ogni voce tiene il valore dell'originale."""
+    if not isinstance(richiesta, dict) or not isinstance(richiesta.get("modifiche"), list) or not isinstance(richiesta.get("ripristina", []), list):
+        raise Errore(400, "Richiesta non valida.")
+    salvate, rev = rise_stato(d)
+    if richiesta.get("revisione") != rev:
+        raise Errore(409, "Il corso è cambiato da quando lo hai aperto: ricarica la pagina.", revisione=rev)
+    rise_fedele.modifica_dati(rise_dati(d, salvate), richiesta["modifiche"], d / "media")  # contro il valore di adesso
+    if {tuple(m["campo"]) for m in richiesta["modifiche"]} & {tuple(c) for c in richiesta.get("ripristina", [])}:
+        raise Errore(400, "Un campo è sia modificato sia da rimettere come in origine: ricarica la pagina.")
+    tutte = {tuple(m["campo"]): m for m in salvate}
+    for m in richiesta["modifiche"]:
+        k = tuple(m["campo"])
+        tutte[k] = {"campo": m["campo"], "prima": tutte.get(k, m)["prima"], "dopo": m["dopo"]}
+    for campo in richiesta.get("ripristina", []):
+        tutte.pop(tuple(campo), None)
+    unite = [m for m in tutte.values() if m["dopo"] != m["prima"]]
+    rise_dati(d, unite)  # l'insieme deve reggere anche applicato all'originale
+    return unite
+
+
+def rise_salva(cid, richiesta):
+    d = rise_cartella(cid)
+    scrivi_atomico(d / "modifiche.json", json.dumps(rise_unisci(d, richiesta), ensure_ascii=False).encode())
+    return rise_leggi(cid)
+
+
+def rise_esporta(cid):
+    d = rise_cartella(cid)
+    (d / "esporta").mkdir(exist_ok=True)
+    n = 1 + max((int(m[1]) for p in (d / "esporta").iterdir() if (m := re.fullmatch(r"corso-scorm12-(\d+)\.zip", p.name))), default=0)
+    nome = f"corso-scorm12-{n}.zip"
+    rise_fedele.applica(d / "originale.zip", rise_stato(d)[0], d / "esporta" / nome, d / "media")
+    return {"file": nome}
+
+
+def rise_immagine(cid, estensione, sorgente_tmp):
+    d = rise_cartella(cid)
+    if estensione not in rise_fedele.IMMAGINI:
+        raise Errore(400, "Scegli un'immagine PNG, JPG, GIF o WEBP.")
+    nome = f"sostituito-{hashlib.sha256(sorgente_tmp.read_bytes()).hexdigest()[:12]}.{estensione}"
+    temporanea = d / "media" / f"controllo-{secrets.token_hex(4)}.{estensione}"
+    os.replace(sorgente_tmp, temporanea)
+    try:
+        rise_fedele.controlla_immagine(temporanea)
+        os.replace(temporanea, d / "media" / nome)
+    finally:
+        temporanea.unlink(missing_ok=True)
     return {"file": nome}
 
 
@@ -424,13 +634,17 @@ def prova(cid, richiesta):
     """Prepara un'anteprima: il corso con le modifiche non salvate, validato dal core e tenuto in memoria."""
     d = cartella(cid)
     cartella_player()
-    corso = modifica(cid, richiesta, anteprima=True)["corso"]
-    if richiesta.get("libera") is True:
+    bozza = modifica(cid, richiesta, anteprima=True)
+    corso, resoconto = bozza["corso"], {k: bozza[k] for k in ("esiti", "saltate")}
+    libera = richiesta.get("libera") is True
+    if libera:
         naviga_libero(corso)
     candidato = d / "corso" / "candidato.json"
-    candidato.write_text(json.dumps(corso, ensure_ascii=False))
     try:
+        candidato.write_text(json.dumps(corso, ensure_ascii=False))
         strumento("course_validate", {"path": str(candidato)})
+    except Errore as e:  # anche qui: quali modifiche sono state saltate spiega perché il resto non sta in piedi
+        raise Errore(e.stato, str(e), **resoconto)
     finally:
         candidato.unlink(missing_ok=True)
     media = {f"media/{p.name}" for p in (d / "corso" / "media").glob("*") if p.is_file() and not p.is_symlink()}
@@ -438,7 +652,7 @@ def prova(cid, richiesta):
     PROVE[token] = (d, json.dumps(nel_pacchetto(corso, media), ensure_ascii=False).encode(), stato_d_avvio(corso, richiesta.get("pagina")))
     while len(PROVE) > 8:
         del PROVE[next(iter(PROVE))]
-    return {"url": f"/prova/{token}/index.html"}
+    return {"url": f"/prova/{token}/index.html", "libera": libera, **resoconto}
 
 
 def pagina_player(avvio):
@@ -507,18 +721,31 @@ class Gestore(BaseHTTPRequestHandler):
             raise Errore(413, f"Troppo grande: il limite è {massimo // (1024 * 1024)} MB.")
         return int(n)
 
+    def leggi_richiesta(self):
+        n = self.lunghezza(MAX_JSON)
+        dati = self.rfile.read(n)
+        if len(dati) != n:  # anche se ciò che è arrivato fosse JSON valido
+            raise Errore(400, "Richiesta interrotta.")
+        try:
+            return json.loads(dati)
+        except ValueError:
+            raise Errore(400, "JSON non valido.")
+
     def carica(self):
         """Il corpo della richiesta in un file temporaneo dentro la cartella dei corsi."""
         resta = self.lunghezza(MAX_CARICATO)
         corsi_dir().mkdir(parents=True, exist_ok=True)
         tmp = corsi_dir() / f"caricato-{secrets.token_hex(8)}.tmp"
-        with tmp.open("wb") as f:
-            while resta and (pezzo := self.rfile.read(min(65536, resta))):
-                f.write(pezzo)
-                resta -= len(pezzo)
-        if resta:
-            tmp.unlink()
-            raise Errore(400, "Caricamento interrotto.")
+        try:  # disconnessione o disco pieno a metà: il temporaneo non resta
+            with tmp.open("wb") as f:
+                while resta and (pezzo := self.rfile.read(min(65536, resta))):
+                    f.write(pezzo)
+                    resta -= len(pezzo)
+            if resta:
+                raise Errore(400, "Caricamento interrotto.")
+        except BaseException:
+            tmp.unlink(missing_ok=True)
+            raise
         return tmp
 
     def gestisci(self):
@@ -553,9 +780,12 @@ class Gestore(BaseHTTPRequestHandler):
             try:
                 nome = re.sub(r"[\x00-\x1f]", "", q.get("nome", ""))[:120] or "Corso importato"  # solo un'etichetta
                 with BLOCCO:
-                    return self.rispondi(201, importa(tmp, nome, lingua))
+                    meta = importa(tmp, nome, lingua)
+                return self.rispondi(201, meta)
             finally:
                 tmp.unlink(missing_ok=True)
+        if parti[1:2] == ["rise"]:
+            return self.rise(parti[2:], q, leggendo)
         if len(parti) < 3 or parti[1] != "corsi":
             raise Errore(404, "Non trovato.")
         cid, resto = parti[2], parti[3:]
@@ -570,26 +800,90 @@ class Gestore(BaseHTTPRequestHandler):
                     extra = (("Content-Security-Policy", "sandbox"),) if resto[0] == "media" else (("Content-Disposition", f'attachment; filename="{f.name}"'),)
                     return self.file(f, extra)
             raise Errore(404, "Non trovato.")
-        if resto in (["modifiche"], ["anteprima"], ["prova"]):
-            n = self.lunghezza(MAX_JSON)
-            try:
-                richiesta = json.loads(self.rfile.read(n))
-            except ValueError:
-                raise Errore(400, "JSON non valido.")
+        if resto in (["modifiche"], ["anteprima"], ["prova"], ["recupera"], ["decisioni"]):
+            richiesta = self.leggi_richiesta()
             with BLOCCO:
                 if resto == ["prova"]:
-                    return self.rispondi(201, prova(cid, richiesta))
-                return self.rispondi(200, modifica(cid, richiesta, resto == ["anteprima"]))
+                    stato, esito = 201, prova(cid, richiesta)
+                elif resto == ["recupera"]:
+                    stato, esito = 200, recupera(cid, richiesta)
+                elif resto == ["decisioni"]:
+                    stato, esito = 200, decidi(cid, richiesta)
+                else:
+                    stato, esito = 200, modifica(cid, richiesta, resto == ["anteprima"])
+            return self.rispondi(stato, esito)
         if resto == ["file"]:
             tmp = self.carica()
             try:
                 with BLOCCO:
-                    return self.rispondi(201, nuovo_file(cid, q.get("genere", ""), q.get("est", "").lower(), tmp))
+                    esito = nuovo_file(cid, q.get("genere", ""), q.get("est", "").lower(), tmp)
+                return self.rispondi(201, esito)
             finally:
                 tmp.unlink(missing_ok=True)
         if resto == ["esporta"]:
             with BLOCCO:
-                return self.rispondi(201, esporta(cid))
+                esito = esporta(cid)
+            return self.rispondi(201, esito)
+        raise Errore(404, "Non trovato.")
+
+    def rise(self, parti, q, leggendo):
+        if not parti and leggendo:
+            voci = [leggi_json(d / "meta.json", {}) for d in (corsi_dir() / "rise").glob("*") if (d / "originale.zip").is_file()]
+            return self.rispondi(200, sorted((m for m in voci if m), key=lambda m: m["creato"], reverse=True))
+        if parti == ["importa"] and not leggendo:
+            tmp = self.carica()
+            try:
+                nome = re.sub(r"[\x00-\x1f]", "", q.get("nome", ""))[:120] or "Corso Rise"
+                with BLOCCO:
+                    meta = rise_importa(tmp, nome)
+                return self.rispondi(201, meta)
+            finally:
+                tmp.unlink(missing_ok=True)
+        if not parti:
+            raise Errore(404, "Non trovato.")
+        cid, resto = parti[0], parti[1:]
+        if leggendo:
+            if not resto:
+                with BLOCCO:
+                    esito = rise_leggi(cid)
+                return self.rispondi(200, esito)
+            d = rise_cartella(cid)
+            if len(resto) == 2 and resto[0] == "esporta" and NOME_FILE.fullmatch(resto[1]) and (d / "esporta" / resto[1]).is_file():
+                return self.file(d / "esporta" / resto[1], (("Content-Disposition", f'attachment; filename="{resto[1]}"'),))
+            if resto == ["immagine"]:  # la miniatura: un file nuovo o quello del pacchetto
+                nome = rise_fedele.nel_pacchetto(q.get("nome", ""))
+                nuovo = d / "media" / Path(nome).name
+                if Path(nome).suffix.lower().lstrip(".") in rise_fedele.IMMAGINI:
+                    if nuovo.is_file():
+                        return self.file(nuovo)
+                    with rise_fedele.apri(d / "originale.zip") as z:
+                        if nome in z.namelist():
+                            return self.rispondi(200, z.read(nome), mimetypes.guess_type(nome)[0] or "application/octet-stream")
+            raise Errore(404, "Non trovato.")
+        if resto in (["modifiche"], ["anteprima"]):
+            richiesta = self.leggi_richiesta()
+            with BLOCCO:
+                if resto == ["modifiche"]:
+                    return self.rispondi(200, rise_salva(cid, richiesta))
+                d = rise_cartella(cid)
+                token = rise_fedele.nuova_anteprima(d / "originale.zip", rise_unisci(d, richiesta), d / "media")
+                if not getattr(self.server, "anteprima", None):
+                    porta = self.server.server_address[1]
+                    self.server.anteprima = rise_fedele.server_anteprima(porta + 1 if porta else 0)
+                porta = self.server.anteprima.server_address[1]
+            return self.rispondi(201, {"url": f"http://127.0.0.1:{porta}/{token}/{rise_fedele.CONTENITORE}"})
+        if resto == ["immagine"]:
+            tmp = self.carica()
+            try:
+                with BLOCCO:
+                    esito = rise_immagine(cid, q.get("est", "").lower(), tmp)
+                return self.rispondi(201, esito)
+            finally:
+                tmp.unlink(missing_ok=True)
+        if resto == ["esporta"]:
+            with BLOCCO:
+                esito = rise_esporta(cid)
+            return self.rispondi(201, esito)
         raise Errore(404, "Non trovato.")
 
     def servi_prova(self, parti):
@@ -626,6 +920,8 @@ class Gestore(BaseHTTPRequestHandler):
         if f == BUILDER / "app" / "index.html":  # così il builder sa che può offrire «Importa corso»
             pagina = f.read_text().replace("</head>", '<meta name="scormcraft-ponte" content="1">\n</head>', 1)
             return self.rispondi(200, pagina.encode(), "text/html; charset=utf-8")
+        if f == BUILDER / "app" / "fedele.html":  # mostra testi di un pacchetto altrui: nessuno script oltre i nostri
+            return self.file(f, (("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-src http://127.0.0.1:* http://localhost:*; object-src 'none'; base-uri 'none'"),))
         return self.file(f)
 
     def servi(self):
@@ -634,6 +930,9 @@ class Gestore(BaseHTTPRequestHandler):
         except Errore as e:
             self.close_connection = True  # il corpo può essere rimasto non letto
             self.rispondi(e.stato, e.corpo)
+        except rise_fedele.Rifiuto as e:
+            self.close_connection = True
+            self.rispondi(e.stato, {"errore": str(e), **e.altro})
         except (BrokenPipeError, ConnectionResetError):
             pass
         except Exception as e:  # nessun dettaglio interno al browser
@@ -645,6 +944,10 @@ class Gestore(BaseHTTPRequestHandler):
 
 
 def server(porta):
+    # Un ponte ucciso a metà caricamento lascia il temporaneo. Solo i vecchi: un altro ponte può star caricando ora.
+    for tmp in corsi_dir().glob("caricato-*.tmp"):
+        if time.time() - tmp.stat().st_mtime > 3600:
+            tmp.unlink(missing_ok=True)
     return ThreadingHTTPServer(("127.0.0.1", porta), Gestore)
 
 

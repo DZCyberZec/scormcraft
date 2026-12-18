@@ -6,17 +6,23 @@
 //!
 //! # Resume data
 //!
-//! A [`PlayerState`] is stored in `suspend_data` as `p1.` followed by the
-//! state's JSON, deflated and written as unpadded URL-safe base64. The text
-//! is plain ASCII with no quotes, so no LMS has to escape it. SCORM 1.2
-//! allows only 4096 characters, so when the full state doesn't fit it is
-//! trimmed in stages (see [`encode_state`]) rather than cut off, because a
-//! cut-off string can't be decoded at all. SCORM 2004 allows 64000.
+//! A [`PlayerState`] is stored in `suspend_data` as a format prefix followed
+//! by the state's JSON, deflated and written as unpadded URL-safe base64. The
+//! text is plain ASCII with no quotes, so no LMS has to escape it. SCORM 1.2
+//! allows only 4096 characters and SCORM 2004 64000.
 //!
-//! `p1` is the format's version. A later format gets a new prefix, and
-//! [`decode_state`] refuses what it doesn't know, so a learner starts over
-//! rather than resuming from a misread state.
+//! - `p1.`: the state as it is. Used whenever it fits.
+//! - `p2.`: for a state that doesn't. Each id of the course is written as `~`
+//!   and its last 8 characters, and variables still at their default are left
+//!   out; the course gives both back. If that isn't enough it is trimmed in
+//!   stages (see [`encode_state`]) rather than cut off, because a cut-off
+//!   string can't be decoded at all.
+//!
+//! A later format gets a new prefix, and [`decode_state`] refuses what it
+//! doesn't know, so a learner starts over rather than resuming from a misread
+//! state.
 
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::io::{Read, Write};
 
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -24,8 +30,12 @@ use base64::Engine as _;
 use flate2::read::DeflateDecoder;
 use flate2::write::DeflateEncoder;
 use flate2::Compression;
+use scormcraft_core::schema::{BlockKind, Course, ScalarValue, SetOperator, SlideKind, TriggerAction};
+use scormcraft_core::Id;
+use serde::Serialize;
+use serde_json::Value;
 
-use crate::engine::PlayerState;
+use crate::engine::{AnswerRecord, PlayerState};
 
 /// Which SCORM data model the LMS speaks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -47,24 +57,41 @@ impl Api {
 }
 
 const PREFIX: &str = "p1.";
+const COMPACT: &str = "p2.";
 
 /// Most a stored state may inflate to. Resume data comes from the LMS, so
 /// it is not trusted to be small.
 const MAX_INFLATED: u64 = 4 * 1024 * 1024;
 
 /// The state as text for `suspend_data`, within `limit` characters when it
-/// can be. When the full state is too long, each stage drops more:
+/// can be. A state that is too long is written compactly (`p2`, nothing lost),
+/// and then each stage drops more:
 /// 1. what rebuilds itself: block states, classes, layer timing and
-///    memory, which triggers fired, which media finished, the visible layers;
+///    memory, which triggers fired, which media finished, the visible layers,
+///    and the answers' feedback;
 /// 2. the back-button history;
 /// 3. everything but progress: where the learner is, what they visited,
-///    completed and answered, their variables, quiz draws, and the score.
+///    completed and answered, their variables, quiz draws, and the score;
+/// 4. yes/no variables only triggers read, except those guarding a counter
+///    (a page done before may ask to be done again);
+/// 5. once the course is complete, which slides were visited and completed.
 ///
-/// The last stage is returned even if it is still over the limit.
-pub fn encode_state(state: &PlayerState, limit: usize) -> String {
+/// Completion, pass or fail, answers (the score and the attempts used) and
+/// retries are never dropped. The last stage is returned even if it is still
+/// over the limit.
+pub fn encode_state(state: &PlayerState, course: &Course, limit: usize) -> String {
+    let text = pack(PREFIX, state);
+    if text.len() <= limit {
+        return text;
+    }
+    // shortcut: the course is walked on every save that needs `p2`; keep the table if that ever shows.
+    let json = serde_json::to_value(course).unwrap_or_default();
+    let ids = Ids::of(&json);
     let mut s = state.clone();
-    let mut text = pack(&s);
-    for stage in 1..=3 {
+    let defaults: HashMap<&Id, &ScalarValue> = course.variables.iter().map(|v| (&v.id, &v.default_value)).collect();
+    s.variables.drop_if(|id, v| defaults.get(id) == Some(&v));
+    let mut text = ids.pack(&s);
+    for stage in 1..=5 {
         if text.len() <= limit {
             break;
         }
@@ -77,9 +104,11 @@ pub fn encode_state(state: &PlayerState, limit: usize) -> String {
                 s.layer_memory.clear();
                 s.fired_once.clear();
                 s.media_done.clear();
+                // Shown when the answer is given, never read back from saved data.
+                s.answers.values_mut().for_each(|a| a.grade.feedback = None);
             }
             2 => s.history.clear(),
-            _ => {
+            3 => {
                 s = PlayerState {
                     started: true,
                     position: s.position,
@@ -92,33 +121,193 @@ pub fn encode_state(state: &PlayerState, limit: usize) -> String {
                     completed: s.completed,
                     passed: s.passed,
                     total_ms: s.total_ms,
+                    // Without these a relaunch would open a locked Next, or wait for videos already watched.
+                    nav_lock: s.nav_lock,
+                    guard_cleared: s.guard_cleared,
                     review_return: s.review_return,
                     rng: s.rng,
                     ..Default::default()
                 }
             }
+            4 => {
+                // A variable read anywhere but in triggers can steer the path, and so the score.
+                let mut read = HashSet::new();
+                variables_read(&json, &mut read);
+                // A flag that keeps a counter from counting a thing twice stays with its count.
+                let guards: HashSet<&Id> = course
+                    .slides()
+                    .flat_map(|slide| &slide.base.triggers)
+                    .filter(|t| t.actions.iter().any(|a| matches!(a, TriggerAction::SetVariable { operator: SetOperator::Add, .. })))
+                    .flat_map(|t| &t.conditions)
+                    .map(|c| &c.variable_id)
+                    .collect();
+                s.variables.drop_if(|id, v| matches!(v, ScalarValue::Bool(_)) && !guards.contains(id) && !read.contains(id.to_string().as_str()));
+            }
+            // The result is kept; the menu loses its marks.
+            _ if s.completed => {
+                s.visited.clear();
+                s.completed_slides.clear();
+            }
+            _ => {}
         }
-        text = pack(&s);
+        text = ids.pack(&s);
     }
     text
 }
 
-fn pack(state: &PlayerState) -> String {
+/// Every variable id `v` names outside a slide's triggers.
+fn variables_read<'a>(v: &'a Value, out: &mut HashSet<&'a str>) {
+    match v {
+        Value::Array(a) => a.iter().for_each(|x| variables_read(x, out)),
+        Value::Object(o) => {
+            for (k, x) in o {
+                match (k.as_str(), x) {
+                    ("triggers", _) => {}
+                    ("variableId", Value::String(id)) => {
+                        out.insert(id);
+                    }
+                    _ => variables_read(x, out),
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+/// How long the resume data of a learner who has done everything gets: with
+/// every detail kept (compactly), and with only what is never dropped.
+pub fn resume_sizes(course: &Course) -> (usize, usize) {
+    let mut s = PlayerState { started: true, completed: true, passed: Some(true), total_ms: 3_600_000.0, rng: u64::MAX, ..Default::default() };
+    for (pos, slide) in course.slides().enumerate() {
+        s.position = pos;
+        s.history.push(pos);
+        s.visited.insert(slide.id().clone());
+        s.completed_slides.insert(slide.id().clone());
+        if slide.all_blocks().iter().any(|b| matches!(b.kind, BlockKind::Video { .. })) {
+            s.guard_cleared.insert(slide.id().clone());
+        }
+        if let SlideKind::Quiz { question } = &slide.kind {
+            let points = question.base.points;
+            let grade = crate::grade::Grade { correct: true, earned: points, possible: points, feedback: None };
+            s.answers.insert(question.base.id.clone(), AnswerRecord { attempts: 1, grade });
+        }
+    }
+    // Set to something other than the default, so each one is written.
+    s.variables = crate::vars::Variables::new(&course.variables);
+    for v in &course.variables {
+        let other = match &v.default_value {
+            ScalarValue::Bool(b) => ScalarValue::Bool(!b),
+            ScalarValue::Number(n) => ScalarValue::Number(n + 1.0),
+            ScalarValue::String(t) => ScalarValue::String(format!("{t}.")),
+        };
+        s.variables.apply(&v.id, SetOperator::Set, &other);
+    }
+    let all = Ids::of(&serde_json::to_value(course).unwrap_or_default()).pack(&s).len();
+    (all, encode_state(&s, course, 0).len())
+}
+
+/// The course's ids and the short forms `p2` writes them as.
+struct Ids {
+    short: HashMap<String, String>,
+    long: HashMap<String, String>,
+}
+
+impl Ids {
+    fn of(course: &Value) -> Self {
+        fn collect<'a>(v: &'a Value, out: &mut BTreeSet<&'a str>) {
+            match v {
+                Value::Array(a) => a.iter().for_each(|x| collect(x, out)),
+                Value::Object(o) => {
+                    if let Some(id) = o.get("id").and_then(Value::as_str).filter(|id| id.len() >= 36 && id.is_ascii()) {
+                        out.insert(id);
+                    }
+                    o.values().for_each(|x| collect(x, out));
+                }
+                _ => {}
+            }
+        }
+        let mut all = BTreeSet::new();
+        collect(course, &mut all);
+        let token = |id: &str| format!("~{}", &id[id.len() - 8..]);
+        let mut count = HashMap::new();
+        all.iter().for_each(|id| *count.entry(token(id)).or_insert(0) += 1);
+        // Two ids ending alike are both written in full.
+        let short: HashMap<String, String> = all.iter().filter(|id| count[&token(id)] == 1).map(|id| (id.to_string(), token(id))).collect();
+        let long = short.iter().map(|(l, s)| (s.clone(), l.clone())).collect();
+        Ids { short, long }
+    }
+
+    fn pack(&self, state: &PlayerState) -> String {
+        let mut v = serde_json::to_value(state).unwrap_or_default();
+        translate(&mut v, &|s| self.short.get(s).map(|t| Some(t.clone())));
+        pack(COMPACT, &v)
+    }
+
+    /// Short forms back to ids. One the course no longer has is dropped with its entry.
+    fn expand(&self, v: &mut Value) {
+        translate(v, &|s| (s.len() == 9 && s.starts_with('~')).then(|| self.long.get(s).cloned()));
+    }
+}
+
+/// Rewrite every string and key `swap` knows: `None` leaves it, `Some(None)`
+/// drops what holds it. Returns whether `v` itself stays.
+fn translate(v: &mut Value, swap: &dyn Fn(&str) -> Option<Option<String>>) -> bool {
+    match v {
+        Value::String(s) => match swap(s) {
+            None => true,
+            Some(Some(new)) => {
+                *s = new;
+                true
+            }
+            Some(None) => false,
+        },
+        Value::Array(a) => {
+            a.retain_mut(|x| translate(x, swap));
+            true
+        }
+        Value::Object(o) => {
+            for (k, mut x) in std::mem::take(o) {
+                let k = match swap(&k) {
+                    None => k,
+                    Some(Some(new)) => new,
+                    Some(None) => continue,
+                };
+                if translate(&mut x, swap) {
+                    o.insert(k, x);
+                }
+            }
+            true
+        }
+        _ => true,
+    }
+}
+
+fn pack<T: Serialize>(prefix: &str, state: &T) -> String {
     // Serializing plain data into memory can't fail.
     let json = serde_json::to_vec(state).unwrap_or_default();
     let mut enc = DeflateEncoder::new(Vec::new(), Compression::best());
     let _ = enc.write_all(&json);
     let packed = enc.finish().unwrap_or_default();
-    format!("{PREFIX}{}", URL_SAFE_NO_PAD.encode(packed))
+    format!("{prefix}{}", URL_SAFE_NO_PAD.encode(packed))
+}
+
+fn unpack(packed: &str) -> Option<Vec<u8>> {
+    let packed = URL_SAFE_NO_PAD.decode(packed).ok()?;
+    let mut json = Vec::new();
+    DeflateDecoder::new(packed.as_slice()).take(MAX_INFLATED).read_to_end(&mut json).ok()?;
+    Some(json)
 }
 
 /// The state [`encode_state`] stored, or `None` for empty, foreign or
 /// damaged data.
-pub fn decode_state(text: &str) -> Option<PlayerState> {
-    let packed = URL_SAFE_NO_PAD.decode(text.trim().strip_prefix(PREFIX)?).ok()?;
-    let mut json = Vec::new();
-    DeflateDecoder::new(packed.as_slice()).take(MAX_INFLATED).read_to_end(&mut json).ok()?;
-    serde_json::from_slice(&json).ok()
+pub fn decode_state(text: &str, course: &Course) -> Option<PlayerState> {
+    let text = text.trim();
+    if let Some(packed) = text.strip_prefix(PREFIX) {
+        return serde_json::from_slice(&unpack(packed)?).ok();
+    }
+    let mut v: Value = serde_json::from_slice(&unpack(text.strip_prefix(COMPACT)?)?).ok()?;
+    Ids::of(&serde_json::to_value(course).ok()?).expand(&mut v);
+    serde_json::from_value(v).ok()
 }
 
 /// What the learner has achieved, as the player knows it.
@@ -258,37 +447,105 @@ mod tests {
         s
     }
 
-    #[test]
-    fn state_round_trips_exactly() {
-        let s = state(10);
-        let text = encode_state(&s, Api::Scorm12.suspend_limit());
-        assert!(text.starts_with("p1."));
-        assert!(text.is_ascii() && !text.contains(['"', '\\']));
-        // Not trimmed, and the full-range rng survives (JavaScript could not hold it as a number).
-        assert_eq!(decode_state(&text), Some(s));
+    /// A course with `slides` content slides, ids `id(0..slides)`.
+    fn course(slides: usize) -> Course {
+        let slides: Vec<_> = (0..slides as u128).map(|n| serde_json::json!({ "id": uuid_str(n), "name": "s", "type": "content" })).collect();
+        serde_json::from_value(serde_json::json!({ "id": uuid_str(9000), "metadata": { "title": { "en": "t" } },
+            "scenes": [{ "id": uuid_str(9001), "name": "s", "slides": slides }],
+            "variables": [{ "id": uuid_str(9002), "name": "lock", "type": "boolean", "defaultValue": false },
+                          { "id": uuid_str(9003), "name": "read by a rule", "type": "boolean", "defaultValue": false },
+                          { "id": uuid_str(9004), "name": "untouched", "type": "number", "defaultValue": 3 }],
+            "completion": { "courseRules": [{ "type": "custom", "variableId": uuid_str(9003), "operator": "==", "value": true }] } }))
+        .unwrap()
+    }
+
+    fn answered(s: &mut PlayerState, n: u128) {
+        let grade = crate::grade::Grade { correct: true, earned: 1.0, possible: 1.0, feedback: Some(serde_json::from_value(serde_json::json!({ "en": "Well done" })).unwrap()) };
+        s.answers.insert(id(n), crate::engine::AnswerRecord { attempts: 2, grade });
     }
 
     #[test]
-    fn big_state_is_trimmed_to_fit_1_2_but_keeps_progress() {
-        let s = state(120);
-        let full = encode_state(&s, usize::MAX);
-        assert!(full.len() > 4096);
-        let text = encode_state(&s, Api::Scorm12.suspend_limit());
-        assert!(text.len() <= 4096, "{}", text.len());
-        let got = decode_state(&text).unwrap();
-        assert_eq!(got.position, s.position);
-        assert_eq!(got.visited, s.visited);
-        assert_eq!(got.completed_slides, s.completed_slides);
-        assert_eq!(got.rng, s.rng);
-        assert!(got.block_states.is_empty() && got.history.is_empty());
-        // 2004 has room for all of it.
-        assert_eq!(decode_state(&encode_state(&s, Api::Scorm2004.suspend_limit())), Some(s));
+    fn state_round_trips_exactly() {
+        let (s, c) = (state(10), course(10));
+        let text = encode_state(&s, &c, Api::Scorm12.suspend_limit());
+        assert!(text.starts_with("p1."));
+        assert!(text.is_ascii() && !text.contains(['"', '\\']));
+        // Not trimmed, and the full-range rng survives (JavaScript could not hold it as a number).
+        assert_eq!(decode_state(&text, &c), Some(s));
+    }
+
+    #[test]
+    fn a_state_too_long_is_written_compactly_and_loses_nothing() {
+        let c = course(150);
+        let mut s = state(150);
+        (s.block_states, s.fired_once) = Default::default();
+        s.variables = crate::vars::Variables::new(&c.variables);
+        for n in (0..150).step_by(5) {
+            answered(&mut s, n);
+        }
+        assert!(encode_state(&s, &c, usize::MAX).len() > 4096);
+        let text = encode_state(&s, &c, Api::Scorm12.suspend_limit());
+        assert!(text.starts_with("p2.") && text.len() <= 4096, "{}", text.len());
+        let mut got = decode_state(&text, &c).unwrap();
+        // Variables at their default are left out: the course gives them back on resume.
+        let mut vars = crate::vars::Variables::new(&c.variables);
+        vars.restore(got.variables);
+        got.variables = vars;
+        assert_eq!(got, s);
+    }
+
+    #[test]
+    fn the_last_stage_keeps_the_result_the_attempts_and_what_can_steer_it() {
+        let c = course(20);
+        let mut s = state(20);
+        answered(&mut s, 3);
+        (s.completed, s.passed, s.retries, s.nav_lock.forward) = (true, Some(false), 2, true);
+        s.guard_cleared.insert(id(1));
+        s.variables = crate::vars::Variables::new(&c.variables);
+        for n in [9002, 9003] {
+            s.variables.apply(&id(n), SetOperator::Set, &ScalarValue::Bool(true));
+        }
+        let got = decode_state(&encode_state(&s, &c, 0), &c).unwrap();
+        assert_eq!((got.completed, got.passed, got.retries, got.position, got.nav_lock), (true, Some(false), 2, s.position, s.nav_lock.clone()));
+        assert_eq!((&got.guard_cleared, got.answers.len()), (&s.guard_cleared, 1));
+        let kept = &got.answers[&id(3)];
+        assert_eq!((kept.attempts, kept.grade.earned, kept.grade.feedback.is_none()), (2, 1.0, true));
+        assert_eq!((got.variables.get(&id(9002)), got.variables.get(&id(9003))), (None, Some(&ScalarValue::Bool(true))));
+        assert!(got.visited.is_empty() && got.history.is_empty() && got.block_states.is_empty());
+        // Not yet complete: where the learner has been still counts.
+        s.completed = false;
+        assert_eq!(decode_state(&encode_state(&s, &c, 0), &c).unwrap().visited, s.visited);
+    }
+
+    #[test]
+    fn a_save_from_an_older_player_still_resumes() {
+        let old = "p1.jVDLbsMgEPyXPUOFg22M_yGnHqMe1rBOUYmxALeqIv97wVLSa247-5iZnTukjDGThTHHjRisIbnswgJjw-DTpRziL4wX8cHg25VR3byAJqmUnjRXc4u8NU3LUWrDjehFZ8iaQXbAQJqeZqlOfCbd8nY4aY5Kaj4IIyZtJy16hMJswm31VLjfvbOUXlaopjA6nHw9uhfgt6Padwa4pB-KR_8lH2UPc6bbmsvNicE1oqXaNSFGMvmREGFcagqNeBNHXskV_QeeieyE5gvGZfN-r0ae3z0zxpT-UQ4Z_bloNp04KOJyhVHtfw";
+        let got = decode_state(old, &course(3)).unwrap();
+        assert_eq!((got.position, got.completed, got.passed, got.rng), (1, true, Some(true), 7));
+        assert_eq!((got.visited.len(), got.answers[&id(2)].attempts, got.answers[&id(2)].grade.earned), (2, 2, 10.0));
+    }
+
+    #[test]
+    fn a_compact_save_survives_slides_removed_from_the_course() {
+        let (s, c) = (state(20), course(20));
+        let mut s2 = s.clone();
+        answered(&mut s2, 15);
+        s2.review_return = Some(id(15));
+        let got = decode_state(&encode_state(&s2, &c, 0), &course(10)).unwrap();
+        assert_eq!((got.visited.len(), got.answers.len(), got.review_return), (10, 0, None));
+    }
+
+    #[test]
+    fn ids_that_end_alike_are_written_in_full() {
+        let twins = ["00000000-0000-4000-8000-00000000abcd", "11111111-0000-4000-8000-00000000abcd"];
+        let ids = Ids::of(&serde_json::json!([{ "id": twins[0] }, { "id": twins[1] }]));
+        assert!(ids.short.is_empty() && ids.long.is_empty());
     }
 
     #[test]
     fn foreign_or_damaged_data_is_refused() {
-        for bad in ["", "{}", "p2.AAAA", "p1.", "p1.!!!", "p1.AAAA"] {
-            assert_eq!(decode_state(bad), None, "{bad}");
+        for bad in ["", "{}", "p3.AAAA", "p2.AAAA", "p2.", "p1.", "p1.!!!", "p1.AAAA"] {
+            assert_eq!(decode_state(bad, &course(1)), None, "{bad}");
         }
     }
 
@@ -297,7 +554,7 @@ mod tests {
         let mut enc = DeflateEncoder::new(Vec::new(), Compression::best());
         enc.write_all(&vec![b' '; (MAX_INFLATED as usize) * 2]).unwrap();
         let text = format!("{PREFIX}{}", URL_SAFE_NO_PAD.encode(enc.finish().unwrap()));
-        assert_eq!(decode_state(&text), None);
+        assert_eq!(decode_state(&text, &course(1)), None);
     }
 
     fn progress(completed: bool, passed: Option<bool>, score: Option<f64>) -> Progress<'static> {

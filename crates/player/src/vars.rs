@@ -60,6 +60,11 @@ impl Variables {
         self.values.get(id)
     }
 
+    /// Leave out the values `drop` picks; [`Variables::restore`] onto the defaults keeps them as they were.
+    pub(crate) fn drop_if(&mut self, drop: impl Fn(&Id, &ScalarValue) -> bool) {
+        self.values.retain(|id, v| !drop(id, v));
+    }
+
     /// Apply a trigger's set operation. Returns whether the value changed.
     /// Operations that don't fit the variable's type, or on a score variable,
     /// are ignored.

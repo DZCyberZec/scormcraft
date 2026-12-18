@@ -1,7 +1,7 @@
 // Modalità «corso importato» (index.html?importato=<id>): stessa app, ma la fonte è il Course JSON sul ponte.
 // Ogni modifica è un passo nell'elenco `modifiche`: un campo {id, campo, prima, dopo} (applicato qui) oppure
 // un'operazione sulla struttura {op, seme, ...} (la applica il ponte, che risponde col corso in anteprima).
-// «Salva» manda l'elenco al ponte. Nulla va in localStorage. Testi del corso solo con nodi (h, campo): mai innerHTML.
+// «Salva» manda l'elenco al ponte. In localStorage va solo l'appunto sui commenti delle risposte da ricontrollare. Testi del corso solo con nodi (h, campo): mai innerHTML.
 // Libreria, comando «/» e barra di formattazione sono quelli del builder, sopra un adattatore di `bu`.
 import { h } from '../dom.js';
 import { icona, marchio } from '../icone.js';
@@ -31,14 +31,17 @@ const TRASFORMA = { titolo: 'titolo', testo: 'paragrafo', elenco: 'elenco', avvi
 const NOMI = {
   titolo: ['Titolo', 'heading'], testo: ['Testo', 'text'], elenco: ['Elenco', 'list'], immagine: ['Immagine', 'image'], video: ['Video', 'video'],
   allegato: ['Allegato', 'file'], separatore: ['Separatore', 'divider'], avviso: ['Avviso', 'callout'], 'immagine-testo': ['Immagine e testo', 'image-text'],
-  gruppo: ['Gruppo', 'text'], sfondo: ['Testo su immagine', 'image'], sconosciuto: ['Oggetto', 'file'], quiz: ['Domanda', 'quiz'], voci: ['Pagina a voci', 'tabs'], punti: ['Immagine con punti', 'image'], contenuto: ['Oggetto', 'file'],
+  gruppo: ['Gruppo', 'text'], collegamento: ['Pulsante', 'file'], risultati: ['Pagina del punteggio', 'quiz'], sfondo: ['Testo su immagine', 'image'], sconosciuto: ['Oggetto', 'file'], quiz: ['Domanda', 'quiz'], voci: ['Pagina a voci', 'tabs'], punti: ['Immagine con punti', 'image'], contenuto: ['Oggetto', 'file'],
 };
 
 const id = new URLSearchParams(location.search).get('importato');
 const API = `/api/corsi/${encodeURIComponent(id)}`;
 
 let dati, base, corrente, vista;
-let modifiche = []; // rispetto a `base` (il corso com'è sul ponte)
+let modifiche = []; // rispetto a `base`
+let revBase = null; // revisione di `base`: diversa da dati.revisione (il disco) dopo «Annulla» oltre un salvataggio
+let disco = null; // il corso com'è sul ponte
+let appoggio = null; // { corso }: com'è venuto dall'ultima operazione sulla struttura (le operazioni le sa applicare solo il ponte)
 let sigillo = 0; // le prime `sigillo` modifiche sono già in viaggio: non si fondono con quelle nuove
 let salvataggio = null;
 let lezioneId = null;
@@ -49,11 +52,19 @@ let filtro = ''; // ricerca nell'indice
 let tentato = false; // dopo un «Salva» rifiutato si segnalano anche i campi nuovi ancora vuoti
 let righe = new Map(); // riga dell'elenco lezioni (presentazione) -> lezione
 let commenti = new Map(); // risposta -> campo del commento all'apertura: un commento svuotato resta riscrivibile
+// Per quali risposte corrette erano scritti (o controllati) i commenti di ogni domanda (core `commentiDaRivedere`).
+// shortcut: sta in questo browser; per seguire il corso altrove deve accettarlo il ponte accanto alle scelte sui «Continua».
+const CHIAVE_COMMENTI = `scormcraft-commenti:${id}`;
+const appunti = () => { try { return JSON.parse(localStorage.getItem(CHIAVE_COMMENTI)) ?? {}; } catch { return {}; } };
+const annota = (pid, appunto) => { try { localStorage.setItem(CHIAVE_COMMENTI, JSON.stringify({ ...appunti(), [pid]: appunto })); } catch { errore('Il browser non conserva il controllo dei commenti: ricontrollali prima di chiudere.'); } };
+const risposteDi = (p) => p.risposte.map((r) => ({ id: r.id, feedback: commenti.get(r.id) }));
+const daRivedere = (p) => I.commentiDaRivedere(corrente, risposteDi(p), appunti()[p.id]);
 let aggiornatori = []; // uno per campo o controllo disegnato
 const registro = new Map(); // campi con testo ricco: chiave -> { unita, leggi, scrivi }
 const sbloccati = new Set(); // pezzi con formattazione che si perde, per cui chi forma ha detto sì
 const unita = new Map(); // id -> { el, pagina, tipo, intera }
-const storia = creaCronologia([], { finestraMs: 1500, durataMaxMs: 4000 });
+// Ogni passo è { rev, base, modifiche, appoggio }. shortcut: 100 passi, ognuno con struttura tiene un corso intero in memoria.
+const storia = creaCronologia(null, { limite: 100, finestraMs: 1500, durataMaxMs: 4000 });
 
 const avvisi = creaAvvisi(document.body);
 const errore = (testo) => avvisi.annuncia(testo, { tipo: 'errore', durata: 15000 });
@@ -66,6 +77,7 @@ const bottone = (testo, classe, onClick, ic) => h('button', { type: 'button', cl
 const iconaBottone = (ic, nome, onClick, classe = '') => h('button', { type: 'button', classe: `btn-icona ${classe}`, title: nome, 'aria-label': nome, onClick }, icona(ic));
 const briciole = h('nav', { classe: 'briciole', 'aria-label': 'Posizione' });
 const stato = h('span', { classe: 'imp-salvato', role: 'status', 'aria-live': 'polite' });
+const bVersioni = bottone('Salvataggi precedenti', 'fantasma imp-versioni', () => versioni(), 'book');
 const bAnnulla = iconaBottone('undo', 'Annulla (Ctrl+Z)', () => cronologia('annulla'));
 const bRipristina = iconaBottone('redo', 'Ripristina (Ctrl+Maiusc+Z)', () => cronologia('ripristina'));
 const bSalva = bottone('Salva', 'primario imp-salva', () => salva());
@@ -74,10 +86,10 @@ const bIndice = h('button', { type: 'button', classe: 'btn-icona btn-indice', 'a
 const segmentoModo = (modo, ic, testo) => h('button', { type: 'button', role: 'radio', classe: 'segmento', title: `${testo} (Ctrl+Alt+P)`, dati: { modo }, onClick: () => impostaModo(modo === 'anteprima') }, icona(ic, 's'), h('span', { classe: 'testo-btn' }, testo));
 const bottoniModo = [segmentoModo('modifica', 'pencil', 'Modifica'), segmentoModo('anteprima', 'eye', 'Anteprima')];
 const modi = h('div', { classe: 'segmenti imp-modi', role: 'radiogroup', 'aria-label': 'Modalità' }, bottoniModo);
-gruppoRadio(modi, bottoniModo, { scegli: (i) => impostaModo(i === 1) });
+const gruppoModi = gruppoRadio(modi, bottoniModo, { scegli: (i) => impostaModo(i === 1) });
 const bPannello = bottone('Proprietà', 'fantasma imp-apri-pannello', () => mostraPannello(pannello.el.hidden), 'panel');
 const barra = h('header', { classe: 'barra' }, bIndice, h('div', { classe: 'marchio' }, marchio(), h('span', { classe: 'marchio-nome' }, 'ScormCraft')), briciole, h('span', { classe: 'spazio' }),
-  stato, bAnnulla, bRipristina, bottone('Tema', 'fantasma imp-apri-tema', () => apriTema(contestoPannello), 'palette'), modi, bPannello, bSalva, bottone('Riepilogo importazione', 'fantasma imp-riepilogo', () => riepilogo(), 'info'), bEsporta,
+  stato, bAnnulla, bRipristina, bVersioni, bottone('Tema', 'fantasma imp-apri-tema', () => apriTema(contestoPannello), 'palette'), modi, bPannello, bSalva, bottone('Riepilogo importazione', 'fantasma imp-riepilogo', () => riepilogo(), 'info'), bEsporta,
   bottone('Importa corso', 'fantasma', () => apriImporta(), 'file'), h('a', { classe: 'btn fantasma', href: 'index.html', title: 'Builder da zero' }, icona('pencil', 's'), h('span', { classe: 'imp-nome' }, 'Builder da zero')));
 const albero = h('div', { classe: 'albero' });
 const indice = h('aside', { classe: 'indice', 'aria-label': 'Indice del corso' }, albero);
@@ -104,18 +116,30 @@ function mostraPannello(si) {
   bPannello.setAttribute('aria-pressed', String(si));
   if (si) pannello.disegna();
 }
-const prova = creaAnteprima({ prepara: preparaProva, errore });
+const prova = creaAnteprima({ prepara: preparaProva, errore, vai: (e) => vaiAlPunto(e), dove: (e) => dove(e) });
 const app = h('div', { classe: 'app importata' }, barra, indice, h('main', { classe: 'tavolo', id: 'contenuto' }, scorri, prova.el), pannello.el);
 document.body.append(h('a', { classe: 'salta', href: '#contenuto' }, 'Vai al contenuto'), app);
 
 // --- stato e passi ---
 const leggi = (oid, c) => I.valore(corrente, oid, c);
 const strutturale = (lista) => lista.some((m) => m.op);
-const registra = (gruppo = null) => storia.registra(modifiche.slice(), { gruppo });
+const indietro = () => revBase !== dati?.revisione;
+const daSalvare = () => modifiche.length > 0 || indietro();
+const passo = () => ({ rev: revBase, base, modifiche: modifiche.slice(), appoggio });
+const registra = (gruppo = null) => storia.registra(passo(), { gruppo });
+// Il corso di un passo: la base con i campi cambiati; se c'è stata un'operazione, quello che ha dato il ponte.
+function ricostruisci() {
+  if (!strutturale(modifiche)) return I.applica(base, modifiche);
+  const corso = structuredClone(appoggio.corso);
+  for (const m of modifiche.slice(modifiche.findLastIndex((x) => x.op) + 1)) I.scrivi(corso, m.id, m.campo, m.dopo);
+  return corso;
+}
 
 function segnaStato() {
   const n = modifiche.length;
-  stato.textContent = salvataggio ? 'Salvataggio in corso…' : n ? `${n} ${n === 1 ? 'modifica non salvata' : 'modifiche non salvate'}` : 'Salvato';
+  const quante = `${n} ${n === 1 ? 'modifica non salvata' : 'modifiche non salvate'}`;
+  stato.textContent = salvataggio ? 'Salvataggio in corso…' : indietro() ? `Versione di prima: premi Salva per tenerla${n ? ` (${quante})` : ''}` : n ? quante : 'Salvato';
+  bVersioni.hidden = !dati?.versioni?.length;
   const { puoAnnullare, puoRipristinare } = storia.info();
   for (const [b, puo] of [[bAnnulla, puoAnnullare], [bRipristina, puoRipristinare]]) { b.setAttribute('aria-disabled', String(!puo)); b.classList.toggle('inattivo', !puo); }
 }
@@ -153,18 +177,76 @@ async function ricalcola(lista) {
   return r;
 }
 
+// Il ponte lavora sul corso salvato: dopo «Annulla» oltre un salvataggio, prima di cambiare la struttura o di vedere
+// l'anteprima si salva la versione di prima, chiedendolo.
+function primaSalva() {
+  if (!indietro()) return Promise.resolve(true);
+  return new Promise((fine) => {
+    let si = false;
+    const no = h('button', { type: 'button', classe: 'btn' }, 'Non ora');
+    const ok = h('button', { type: 'button', classe: 'btn primario imp-salva-continua' }, 'Salva e continua');
+    const { dialog, chiudi } = apriDialogo({ titolo: 'Prima va salvato', daFocalizzare: ok, corpo: h('div', { classe: 'imp-corpo' },
+      h('p', null, 'Stai guardando la versione di prima del salvataggio. Per cambiare la struttura o vedere l\'anteprima va salvata. Quella di adesso resta fra i «Salvataggi precedenti».'),
+      h('div', { classe: 'imp-azioni' }, no, ok)) });
+    no.addEventListener('click', chiudi);
+    ok.addEventListener('click', () => { si = true; chiudi(); });
+    dialog.addEventListener('close', async () => fine(si && await salva()));
+  });
+}
+
+// Le pagine delle lezioni, raggruppate, come voci di un menu a tendina (solo quelle per cui `tiene(id)`).
+const vociPagine = (tiene = () => true) => vista.lezioni.filter((l) => !l.presentazione).map((l, i) => {
+  const pagine = l.pagine.map((p, n) => [p, n]).filter(([p]) => tiene(p.id));
+  return pagine.length > 0 && h('optgroup', { label: `Lezione ${i + 1}: ${leggi(l.id, 'name')}` }, pagine.map(([p, n]) => h('option', { value: p.id }, `Pagina ${n + 1}: ${leggi(p.id, 'name')}`)));
+});
+
+// Operazione rifiutata perché altri ci portano o la comandano. Le risposte possibili le dice il ponte (`scelte`, più
+// `destinazioni`): un'altra destinazione, togliere i comandi, o lasciare tutto. Si accumulano nell'operazione.
+function scegliDestinazione(ops, k, rifiuto, fuoco) {
+  const op = ops[k], usi = rifiuto.riferimenti;
+  const sposta = op.op.startsWith('sposta'), elimina = op.op.endsWith('elimina');
+  const scelta = rifiuto.scelte.includes('destinazione') && h('select', { id: 'imp-destinazione', classe: 'menu-campo' }, vociPagine((pid) => rifiuto.destinazioni?.includes(pid)));
+  // Il resto dell'operazione (seme compreso) resta com'era: si aggiunge solo la risposta.
+  const rimanda = (extra) => { chiudi(); operazione(ops.map((o, i) => (i === k ? { ...o, ...extra } : o)), fuoco); };
+  const no = h('button', { type: 'button', classe: 'btn imp-non-eliminare' }, 'Annulla, lascia com\'è');
+  const altra = scelta && h('button', { type: 'button', classe: 'btn primario imp-cambia-destinazione', onClick: () => rimanda({ destinazione: scelta.value }) }, `Cambia destinazione ${sposta ? 'e sposta' : elimina ? 'ed elimina' : 'e continua'}`);
+  const togli = rifiuto.scelte.includes('rimuovi') && h('button', { type: 'button', classe: 'btn primario imp-togli-comandi', onClick: () => rimanda({ comandi: 'rimuovi' }) }, `Togli i comandi ${sposta ? 'e sposta' : elimina ? 'ed elimina' : 'e continua'}`);
+  const punto = (r) => h('li', null, r.tipo === 'completamento' ? r.motivo : [`Lezione «${r.lezione}», pagina «${r.nomePagina}»: ${r.nomeOggetto} ${r.verbo ?? 'porta a'} ${r.tipo === 'comando' ? r.nomeVerso : `«${r.nomeVerso}»`}. `,
+    h('button', { type: 'button', classe: 'btn piccolo imp-vai', onClick: () => { chiudi(); vaiAlPunto({ pagina: r.pagina, id: r.oggetto }); } }, 'Vai al punto')]);
+  const tipi = new Set(usi.map((r) => r.tipo)), tipo = tipi.size === 1 ? usi[0].tipo : null;
+  const fermo = rifiuto.scelte.length === 1; // solo «annulla»: il perché lo dice il ponte
+  const frase = !fermo && tipo === 'collegamento' ? 'Non ho cambiato niente. Questi collegamenti portano a ciò che stai togliendo:'
+    : !fermo && tipo === 'comando' && elimina ? 'Non ho cambiato niente. Su ciò che stai eliminando agiscono questi comandi (togliendoli, i pulsanti restano):'
+      : /non ho cambiato/i.test(rifiuto.errore) ? rifiuto.errore : `Non ho cambiato niente. ${rifiuto.errore}`;
+  const { chiudi } = apriDialogo({
+    titolo: fermo ? 'Non si può fare' : tipo === 'comando' ? 'Qualcosa lo comanda' : tipo === 'collegamento' ? (sposta ? 'Spostando si svuota una pagina che serve' : 'Altre pagine portano qui') : 'Serve una scelta',
+    classe: 'imp-collegamenti', daFocalizzare: no,
+    corpo: h('div', { classe: 'imp-corpo' },
+      h('p', null, frase),
+      h('ul', null, usi.map(punto)),
+      scelta && h('label', { for: 'imp-destinazione' }, 'Porta questi collegamenti a'), scelta,
+      h('div', { classe: 'imp-azioni' }, no, altra, togli)),
+  });
+  no.addEventListener('click', () => { chiudi(); avvisi.annuncia('Non ho eliminato né spostato niente.'); });
+}
+
 // Operazioni sulla struttura: un solo passo di cronologia.
-function operazione(ops, fuoco) {
+async function operazione(ops, fuoco) {
+  if (!(await primaSalva())) return;
   return inCoda(async () => {
+    if (indietro()) return errore('Prima premi Salva: stai guardando la versione di prima.');
     const nuove = ops.map((o) => ({ seme: seme(), ...o }));
     const lista = [...modifiche, ...nuove];
     let r;
     try { r = await ricalcola(lista); } catch (e) { if (e.stato === 409) return conflitto(); throw e; }
     const miei = r.esiti.filter((e) => e.i >= lista.length - nuove.length);
     const rifiuto = miei.find((e) => e.errore);
+    if (rifiuto?.codice === 'riferimenti') return scegliDestinazione(nuove, rifiuto.i - (lista.length - nuove.length), rifiuto, fuoco);
     if (rifiuto) return errore(rifiuto.errore);
     modifiche = [...lista, ...modifiche.slice(lista.length).filter((m) => !m.op)];
+    sigillo = modifiche.length; // ciò che è già in `appoggio` non si fonde più
     corrente = r.corso;
+    appoggio = { corso: structuredClone(corrente) };
     rileggi();
     registra();
     const nuovo = miei.find((e) => e.nuovo)?.nuovo;
@@ -172,7 +254,7 @@ function operazione(ops, fuoco) {
     disegna();
     (fuoco ?? (() => focalizza(selezionata)))(nuovo);
     const avviso = r.esiti.filter((e) => e.i === undefined || e.i >= lista.length - nuove.length).find((e) => e.avviso)?.avviso;
-    const fatto = { inserisci: 'Blocco aggiunto.', sposta: 'Spostato.', 'sposta-a': 'Spostato.', duplica: 'Duplicato.', elimina: 'Eliminato.', trasforma: 'Blocco trasformato.', 'voce-aggiungi': 'Voce aggiunta.', 'voce-elimina': 'Voce eliminata.', 'voce-sposta': 'Voce spostata.', 'risposta-aggiungi': 'Risposta aggiunta.', 'risposta-elimina': 'Risposta eliminata.', 'risposta-sposta': 'Risposta spostata.', 'lezione-aggiungi': 'Lezione aggiunta.', 'lezione-duplica': 'Lezione duplicata.', 'lezione-elimina': 'Lezione eliminata.', 'lezione-sposta': 'Lezione spostata.', proprieta: 'Impostazione cambiata.', tema: 'Tema cambiato.' }[ops[0].op] ?? 'Fatto.';
+    const fatto = { inserisci: 'Blocco aggiunto.', sposta: 'Spostato.', 'sposta-a': 'Spostato.', duplica: 'Duplicato.', elimina: 'Eliminato.', trasforma: 'Blocco trasformato.', 'voce-aggiungi': 'Voce aggiunta.', 'voce-elimina': 'Voce eliminata.', 'voce-sposta': 'Voce spostata.', 'risposta-aggiungi': 'Risposta aggiunta.', 'risposta-elimina': 'Risposta eliminata.', 'risposta-sposta': 'Risposta spostata.', 'lezione-aggiungi': 'Lezione aggiunta.', 'lezione-duplica': 'Lezione duplicata.', 'lezione-elimina': 'Lezione eliminata.', 'lezione-sposta': 'Lezione spostata.', proprieta: 'Impostazione cambiata.', tema: 'Tema cambiato.', 'pulsante-destinazione': 'Destinazione cambiata.' }[ops[0].op] ?? 'Fatto.';
     avvisi.annuncia(avviso ?? fatto, { azione: { etichetta: 'Annulla', fai: () => cronologia('annulla') } });
   });
 }
@@ -197,10 +279,10 @@ function cronologia(verso) {
   return inCoda(async () => {
     const r = storia[verso]();
     if (!r.ok) return avvisi.annuncia(r.errore);
-    const prima = modifiche;
-    modifiche = r.valore.slice();
-    const ridisegna = strutturale(prima) || strutturale(modifiche);
-    corrente = (await ricalcola(modifiche.slice())).corso;
+    const ridisegna = strutturale(modifiche) || strutturale(r.valore.modifiche) || base !== r.valore.base;
+    ({ rev: revBase, base, appoggio } = r.valore);
+    modifiche = r.valore.modifiche.slice();
+    corrente = ricostruisci();
     sigillo = modifiche.length;
     rileggi();
     if (ridisegna) { disegna(); focalizza(selezionata); } else aggiorna();
@@ -420,6 +502,15 @@ function conSrc(el, b, attributo) {
   return el;
 }
 
+// Che cosa fa «Avanti» su questo video o audio, con le impostazioni di adesso.
+function notaAvanti(id) {
+  const el = h('small', { classe: 'imp-avanti' });
+  const agg = () => { el.textContent = I.avantiMedia(corrente, id); };
+  agg();
+  aggiornatori.push(agg);
+  return el;
+}
+
 // Il contenuto di un blocco (senza cornice e comandi). `uid` = blocco che lo contiene, per «/».
 function blocco(b, uid = b.id, pagina) {
   // Le due facce di una carta si dicono anche a parole: senza, sono due testi uguali.
@@ -444,14 +535,90 @@ function blocco(b, uid = b.id, pagina) {
     agg();
     aggiornatori.push(agg);
     return h('figure', { classe: 'imp-media' }, conSrc(h('video', { controls: true, preload: 'metadata', classe: 'imp-video', 'aria-label': 'Video della lezione' }), b, 'src'),
-      sostituzione(b, 'il video'), sottotitoli, h('small', null, 'Se il corso lo richiede, «Avanti» si sblocca a fine video.'));
+      sostituzione(b, 'il video'), sottotitoli, notaAvanti(b.id));
   }
   if (b.tipo === 'allegato')
     return h('div', { classe: 'imp-media imp-allegato' }, h('span', { classe: 'quiz-tag' }, icona('file', 's'), 'Allegato'),
       etichettato('Etichetta del pulsante', semplice(b.id, b.campo, 'Etichetta del pulsante')),
       conSrc(h('a', { classe: 'btn', target: '_blank', rel: 'noopener' }, 'Apri il file'), b, 'href'), sostituzione(b, 'il file'));
   if (b.tipo === 'separatore') return h('hr', { classe: 'imp-separatore' });
+  if (b.tipo === 'collegamento') {
+    const porta = h('p', { classe: 'imp-porta' });
+    const agg = () => { porta.textContent = `Porta a: ${dove({ pagina: b.verso.pagina })}${leggi(b.verso.pagina, 'name')}. ${I.condizioneSalto(corrente, pagina, b.verso)}`; };
+    agg();
+    aggiornatori.push(agg);
+    const scelta = h('select', { classe: 'menu-campo imp-salto', dati: { salto: b.id }, 'aria-label': 'Nuova destinazione del pulsante' }, vociPagine());
+    scelta.value = b.verso.pagina;
+    // Si cambia con un pulsante a parte: scrivendo in un menu chiuso il valore cambia a ogni lettera.
+    const cambia = () => (scelta.value === b.verso.pagina ? avvisi.annuncia('Il pulsante porta già lì.')
+      : operazione([{ op: 'pulsante-destinazione', id: b.id, destinazione: scelta.value }], () => foglio.querySelector(`[data-salto="${CSS.escape(b.id)}"]`)?.focus()));
+    return h('div', { classe: 'imp-media imp-collegamento' }, h('span', { classe: 'quiz-tag' }, icona('file', 's'), 'Pulsante'),
+      etichettato('Etichetta del pulsante', semplice(b.id, b.campo, 'Etichetta del pulsante')), porta,
+      h('div', { classe: 'imp-azioni' }, scelta,
+        h('button', { type: 'button', classe: 'btn piccolo imp-cambia-salto', onClick: cambia }, 'Cambia destinazione'),
+        h('button', { type: 'button', classe: 'btn piccolo fantasma imp-vai', onClick: () => vaiAlPunto({ pagina: b.verso.pagina }) }, 'Vai a quella pagina')));
+  }
+  if (b.nome === 'audio') return h('div', { classe: 'imp-media' }, soloLettura('Audio', 'si cambia in Studio.'), notaAvanti(b.id));
   return soloLettura(`Oggetto «${b.nome}»`, 'il builder non lo riconosce: modificalo in Studio.');
+}
+
+// --- «Continua» di Rise non applicati e regole del corso (voci rule/* di origine.json) ---
+// La scelta di chi forma sta col corso (origine.json, non nel Course): si salva subito, fuori da «Salva» e «Annulla».
+const SCELTE = [['', 'Da decidere'], ['libera', 'Va bene: la pagina resta libera'], ['studio', 'La sistemo in Studio prima di consegnare']];
+const continua = () => I.regole(dati.origine).filter((o) => o.rule === 'continue');
+const qualeContinua = (o) => `${o.lesson}/${o.block}/${o.riseId}`;
+const voceContinua = (k) => continua().find((o) => qualeContinua(o) === k);
+const nomeContinua = (o) => (o.page && dove({ pagina: o.page }).replace(/: $/, '')) || `Lezione Rise ${o.lesson}`;
+const mostraScelte = () => document.querySelectorAll('.imp-continua-scelta').forEach((x) => { x.value = voceContinua(x.dataset.continua)?.decisione ?? ''; });
+function decidi(k, decisione) {
+  return inCoda(async () => {
+    const o = voceContinua(k);
+    if (!o) return;
+    try {
+      const r = await chiedi(`${API}/decisioni`, json({ revisione: dati.revisione, lesson: o.lesson, block: o.block, riseId: o.riseId, prima: o.decisione ?? '', decisione }));
+      dati.origine = r.origine;
+    } catch (e) {
+      if (e.stato !== 409) errore(`Scelta non salvata. ${e.message}`);
+      else {
+        const nuovo = await chiedi(API);
+        if (nuovo.revisione !== dati.revisione) await conflitto();
+        else { dati.origine = nuovo.origine; errore('La scelta su questo punto era cambiata in un\'altra scheda: ecco quella salvata.'); }
+      }
+    }
+    mostraScelte();
+  });
+}
+// Le scelte prima restavano nel browser: passano al corso una volta, senza toccare quelle che il corso ha già.
+async function portaScelte() {
+  const chiave = `scormcraft-continua:${id}`;
+  let vecchie;
+  try { vecchie = JSON.parse(localStorage.getItem(chiave)); } catch { return; }
+  if (!vecchie) return;
+  const mancano = () => continua().filter((o) => !o.decisione && vecchie[qualeContinua(o)]);
+  for (const o of mancano()) await decidi(qualeContinua(o), vecchie[qualeContinua(o)]);
+  if (!mancano().length) localStorage.removeItem(chiave);
+}
+function sceltaContinua(o) {
+  const el = h('select', { classe: 'menu-campo imp-continua-scelta', dati: { continua: qualeContinua(o) }, 'aria-label': `Che cosa fare del «Continua»: ${nomeContinua(o)}, blocco ${o.block}` }, SCELTE.map(([v, t]) => h('option', { value: v }, t)));
+  el.value = o.decisione ?? '';
+  el.addEventListener('change', () => decidi(el.dataset.continua, el.value));
+  return el;
+}
+// Il punto preciso: un riquadro in cima alla pagina dove Rise teneva chiuso «Continua».
+const continuaQui = (pid) => continua().filter((o) => o.page === pid).map((o) => h('div', { classe: 'imp-continua', role: 'note' },
+  h('p', null, h('strong', null, `«Continua» di Rise · blocco ${o.block} (${I.nomeRise(o.riseType)}). `), o.effect), sceltaContinua(o)));
+const puntoContinua = (o, chiudi) => h('li', null, h('strong', null, `${nomeContinua(o)} · blocco Rise ${o.block} (${I.nomeRise(o.riseType)}). `), `${o.effect} ${o.choice} `,
+  sceltaContinua(o), o.page && h('button', { type: 'button', classe: 'btn piccolo imp-vai', 'aria-label': `Vai alla pagina: ${nomeContinua(o)}`, onClick: () => { chiudi(); vaiAlPunto({ pagina: o.page }); } }, 'Vai alla pagina'));
+// Le regole che l'importatore ha applicato: com'erano, come sono adesso, dove si cambiano.
+function regoleApplicate(chiudi) {
+  const NOMI_REGOLA = { tracking: 'Punteggio e registrazione', completion: 'Completamento', quiz: 'Quiz finale' };
+  return I.regole(dati.origine).filter((o) => o.rule !== 'continue').map((o) => {
+    const campoSuo = o.rule === 'completion' ? 'completamento' : 'punteggio';
+    const adesso = o.rule === 'completion' ? I.completamentoInParole(corrente) : `punteggio minimo ${corrente.scoring?.passingScore ?? 0}%`;
+    return h('li', null, h('strong', null, `${NOMI_REGOLA[o.rule] ?? o.rule}${o.lesson ? ` (lezione Rise ${o.lesson})` : ''}. `),
+      `All'importazione: ${o.effect}${o.approximate ? ' È un\'approssimazione.' : ''} Adesso: ${adesso}. Dove si cambia: ${o.choice} `,
+      chiudi && h('button', { type: 'button', classe: 'btn piccolo imp-regola-apri', onClick: () => { chiudi(); if (inProva) impostaModo(false); mostraPannello(true); pannello.vai('corso', campoSuo); } }, 'Apri l\'impostazione'));
+  });
 }
 
 // --- cornice e comandi dei blocchi (stesse classi e nomi del builder) ---
@@ -551,7 +718,7 @@ function quiz(p) {
         if (ora && p.risposte.filter((x) => leggi(x.id, 'correct')).length === 1) return errore('Serve almeno una risposta corretta.');
         storia.chiudiGruppo();
         imposta(p.multipla ? [[r.id, 'correct', !ora]] : p.risposte.map((x) => [x.id, 'correct', x.id === r.id]));
-        if (p.risposte.some((x) => x.feedback && leggi(x.id, x.feedback))) avvisi.annuncia('Ricontrolla i commenti delle risposte', { durata: 8000 });
+        if (daRivedere(p)) avvisi.annuncia('Ricontrolla i commenti delle risposte');
       },
     }, h('span', { classe: 'radio-cerchio', 'aria-hidden': 'true' }, icona('check', 's')), h('span', { classe: 'radio-etichetta' }, 'Risposta corretta'));
     const riga = h('div', { classe: 'riga-voce', role: 'listitem' }, scelta, h('div', { classe: 'riga-contenuto' },
@@ -574,10 +741,33 @@ function quiz(p) {
   const lista = h('div', { classe: 'voci b-quiz-voci', role: 'list' }, righe);
   const contenitore = h('div', p.multipla ? { role: 'group', 'aria-label': 'Risposte: segna quelle giuste' } : { role: 'radiogroup', 'aria-label': 'Risposte: scegli quella giusta' }, lista);
   if (!p.multipla) { const g = gruppoRadio(contenitore, () => [...contenitore.querySelectorAll('.radio')]); g.sincronizza(); aggiornatori.push(() => g.sincronizza()); }
+  // L'avviso resta finché chi forma non dice di aver controllato: i testi non si riscrivono da soli.
+  const controllati = () => {
+    annota(p.id, { giuste: I.risposteGiuste(corrente, risposteDi(p)) });
+    rivedi.hidden = true;
+    contenitore.querySelector('.radio[aria-checked="true"]')?.focus();
+    avvisi.annuncia('Commenti controllati.');
+  };
+  const svuota = () => {
+    const pieni = risposteDi(p).filter((r) => r.feedback && leggi(r.id, r.feedback));
+    annota(p.id, { ...appunti()[p.id], vecchi: I.commentiDi(corrente, pieni) });
+    storia.chiudiGruppo();
+    imposta(pieni.map((r) => [r.id, r.feedback, '']));
+    contenitore.querySelector('[aria-label^="Commento della risposta"]')?.focus();
+    avvisi.annuncia('Commenti delle risposte svuotati.', { azione: { etichetta: 'Annulla', fai: () => cronologia('annulla') } });
+  };
+  const rivedi = h('div', { classe: 'imp-avviso imp-commenti', role: 'group', 'aria-label': 'Commenti da controllare' },
+    h('p', null, 'La risposta corretta è cambiata, i commenti sotto le risposte no: chi studia potrebbe leggere il contrario del risultato. Correggili qui sotto, poi conferma.'),
+    h('div', { classe: 'imp-azioni' },
+      h('button', { type: 'button', classe: 'btn piccolo imp-svuota-commenti', onClick: svuota }, 'Svuota i commenti delle risposte'),
+      h('button', { type: 'button', classe: 'btn piccolo primario imp-commenti-ok', onClick: controllati }, 'Ho controllato i commenti')));
+  const mostraRivedi = () => { rivedi.hidden = !daRivedere(p); };
+  mostraRivedi();
+  aggiornatori.push(mostraRivedi);
   return h('div', { classe: 'b-quiz' },
     h('span', { classe: 'quiz-tag' }, icona('quiz', 's'), p.multipla ? 'Quiz · più risposte giuste' : 'Quiz · una sola risposta giusta'),
     p.testi.map((t) => bloccoTesto(t, p.id, p.id)),
-    domanda, contenitore,
+    domanda, rivedi, contenitore,
     h('div', { classe: 'voci-wrap' }, h('button', { type: 'button', classe: 'btn aggiungi-voce', onClick: () => operazione([{ op: 'risposta-aggiungi', pagina: p.id }]) }, icona('plus', 's'), 'Aggiungi risposta')),
     p.invia && etichettato('Testo del pulsante che invia la risposta', semplice(p.invia.id, p.invia.campo, 'Testo del pulsante di invio')),
     h('small', null, `${p.punti} punti, ${p.tentativi ? `${p.tentativi} tentativi` : 'tentativi illimitati'}. Si cambiano nel pannello Proprietà.`));
@@ -619,6 +809,8 @@ function interazione(p) {
 function paginaEl(p, n) {
   const qui = `pagina ${n}`;
   if (p.tipo === 'presentazione') return presentazione(p);
+  if (p.tipo === 'risultati')
+    return cornice(p.id, 'risultati', p.id, soloLettura('Pagina del punteggio del quiz finale', 'la compone il player con il risultato di chi studia; si cambia in Studio.'), true);
   if (p.tipo === 'sfondo')
     return [piu(p.id, '', `una pagina nuova prima della ${qui}`), cornice(p.id, 'sfondo', p.id, h('div', null, h('p', { classe: 'imp-nota' }, 'Testo sopra un\'immagine'), p.blocchi.map((b) => blocco(b, p.id))), true), piu(p.id, p.id, `una pagina nuova dopo la ${qui}`)];
   if (!p.componibile) {
@@ -686,7 +878,7 @@ function disegna() {
     : [h('header', { classe: 'lezione-testa' }, h('span', { classe: 'kicker' }, `Lezione ${lezioni.indexOf(l) + 1} di ${lezioni.length}`),
       semplice(l.id, 'name', 'Titolo della lezione', 'lezione-titolo', (v) => I.titoloLezione(corrente, l.id, v, righe))),
     ...l.pagine.map((p, i) => h('div', { classe: 'imp-pagina', role: 'group', 'aria-label': `Pagina ${i + 1} di ${l.pagine.length}`, dati: { pagina: p.id, tipo: p.tipo } },
-      h('div', { classe: 'imp-taglio' }, `Pagina ${i + 1}`), conSfondo(p.id, paginaEl(p, i + 1)))),
+      h('div', { classe: 'imp-taglio' }, `Pagina ${i + 1}`), continuaQui(p.id), conSfondo(p.id, paginaEl(p, i + 1)))),
     h('div', { classe: 'imp-fine' }, nuovaPagina(l.pagine.at(-1).id, l.pagine.at(-1).id, 'Nuova pagina in fondo'),
       h('button', { type: 'button', classe: 'btn piccolo imp-usa-modello', onClick: () => apriModelli({
         pagina: l.pagine.at(-1).id, caricaFile, errore, annuncia: (t, o) => avvisi.annuncia(t, o), opera: (ops) => operazione(ops),
@@ -724,9 +916,29 @@ function rinomina(lid) { vaiLezione(lid); foglio.querySelector('.lezione-titolo'
 
 // --- anteprima col player ---
 async function preparaProva({ pagina, libera }) {
+  if (!(await primaSalva())) throw new Error('Salva per vedere l\'anteprima della versione di prima.');
   await coda;
-  const r = await chiedi(`${API}/prova`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ revisione: dati.revisione, modifiche, pagina, libera }) });
-  return r.url;
+  try {
+    const r = await chiedi(`${API}/prova`, json({ revisione: dati.revisione, modifiche, pagina, libera }));
+    return { ...r, quante: modifiche.length };
+  } catch (e) { if (e.stato === 409) await conflitto(); throw e; }
+}
+// Dal resoconto dell'anteprima (o da un collegamento) al punto del foglio: blocco, campo o pagina.
+function vaiAlPunto({ lezione, pagina, id: oid }) {
+  if (inProva) impostaModo(false);
+  const l = vista.lezioni.find((x) => x.id === lezione || x.pagine.some((p) => p.id === pagina));
+  if (l && l.id !== lezioneId) vaiLezione(l.id);
+  const campoSuo = oid && foglio.querySelector(`[data-chiave^="${CSS.escape(`${oid} `)}"]`);
+  const uid = unita.has(oid) ? oid : unita.has(pagina) ? pagina : [...unita].find(([, u]) => u.pagina === pagina)?.[0];
+  if (campoSuo) { campoSuo.focus(); campoSuo.scrollIntoView({ block: 'center' }); } else if (uid) focalizza(uid);
+  else foglio.querySelector(`.imp-pagina[data-pagina="${CSS.escape(pagina ?? '')}"] :is([contenteditable], button)`)?.focus();
+}
+// Il nome che si legge: «Lezione 2, pagina 3».
+function dove({ lezione, pagina }) {
+  const lezioni = vista.lezioni.filter((x) => !x.presentazione);
+  const i = lezioni.findIndex((x) => x.id === lezione || x.pagine.some((p) => p.id === pagina));
+  const n = i < 0 ? -1 : lezioni[i].pagine.findIndex((p) => p.id === pagina);
+  return i < 0 ? '' : `Lezione ${i + 1}${n < 0 ? '' : `, pagina ${n + 1}`}: `;
 }
 // La pagina su cui si sta lavorando; altrimenti la prima che si vede.
 function paginaCorrente() {
@@ -737,6 +949,7 @@ function paginaCorrente() {
 function impostaModo(anteprimaSi) {
   const pagina = anteprimaSi && !inProva ? paginaCorrente() : null;
   bottoniModo.forEach((b, i) => { const si = (i === 1) === anteprimaSi; b.setAttribute('aria-checked', String(si)); b.classList.toggle('on', si); });
+  gruppoModi.sincronizza(); // la sosta di Tab sta sul modo scelto, anche arrivando con Maiusc+Tab
   if (anteprimaSi === inProva) return;
   inProva = anteprimaSi;
   menuAzioni.chiudi();
@@ -748,28 +961,76 @@ function impostaModo(anteprimaSi) {
 // Righe dell'elenco lezioni e campi dei commenti cambiano con la struttura (lezioni nuove o spostate, altra lingua).
 function rileggi() {
   righe = new Map([...righe, ...I.righeLezioni(corrente)]);
-  for (const l of I.vista(corrente).lezioni) for (const p of l.pagine) for (const r of p.risposte ?? []) commenti.set(r.id, r.feedback ?? commenti.get(r.id));
+  const domande = I.vista(corrente).lezioni.flatMap((l) => l.pagine).filter((p) => p.risposte), noti = appunti();
+  for (const p of domande) {
+    for (const r of p.risposte) commenti.set(r.id, r.feedback ?? commenti.get(r.id));
+    // La prima volta che si vede una domanda con commenti, sono quelli per le risposte corrette di adesso.
+    if (!noti[p.id] && I.commentiDi(corrente, risposteDi(p)).length) annota(p.id, { giuste: I.risposteGiuste(corrente, risposteDi(p)) });
+  }
 }
 
-function carica(risposta) {
+// La risposta del ponte (GET o recupero) diventa il corso aperto, senza modifiche.
+function adotta(risposta) {
   dati = risposta;
-  base = risposta.corso;
-  righe = new Map();
-  commenti = new Map();
+  revBase = risposta.revisione;
+  base = disco = risposta.corso;
   corrente = structuredClone(base);
-  rileggi();
+  appoggio = null;
   modifiche = [];
   sigillo = 0;
-  storia.reimposta([]);
+  rileggi();
+}
+function carica(risposta) {
+  righe = new Map();
+  commenti = new Map();
+  adotta(risposta);
+  storia.reimposta(passo());
   disegna();
 }
 
-// --- salvataggio ed esportazione ---
-function salva() {
-  salvataggio ??= (async () => {
+// Salvataggi sul disco del ponte: restano anche dopo aver chiuso il browser.
+function versioni() {
+  const scegli = async (versione) => {
+    chiudi();
     await coda;
-    const inviate = modifiche.slice();
-    if (!inviate.length) return true;
+    try {
+      const r = await chiedi(`${API}/recupera`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ revisione: dati.revisione, versione }) });
+      adotta(r);
+      registra(); // «Annulla» riporta a com'era
+      tentato = false;
+      disegna();
+      avvisi.annuncia('Salvataggio precedente rimesso e già salvato. Con Annulla torni a com\'era.', { azione: { etichetta: 'Annulla', fai: () => cronologia('annulla') } });
+    } catch (e) { if (e.stato === 409) await conflitto(); else errore(`Non ho cambiato niente. ${e.message}`); }
+  };
+  const n = modifiche.length;
+  const { chiudi } = apriDialogo({ titolo: 'Salvataggi precedenti', corpo: h('div', { classe: 'imp-corpo' },
+    h('p', null, 'Ogni volta che salvi, il corso di prima viene tenuto da parte (gli ultimi 20). Rimetterne uno lo salva subito; quello di adesso entra in questo elenco.'),
+    n > 0 && h('p', { classe: 'imp-nota' }, `Hai ${n} modifiche non salvate: non entrano nel salvataggio, le ritrovi con Annulla finché la scheda resta aperta.`),
+    h('ul', { classe: 'imp-elenco' }, dati.versioni.map((v) => {
+      const quando = new Date(v.sostituita * 1000).toLocaleString('it-IT');
+      return h('li', null, h('span', null, `Com'era fino al ${quando} `), h('button', { type: 'button', classe: 'btn piccolo imp-rimetti', 'aria-label': `Rimetti il corso com'era fino al ${quando}`, onClick: () => scegli(v.revisione) }, 'Rimetti'));
+    }))) });
+}
+
+// --- salvataggio ed esportazione ---
+const json = (corpo) => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+// Dopo «Annulla» oltre un salvataggio: il disco torna alla versione di `base` col recupero del ponte, che rifiuta (409)
+// se un'altra scheda ha salvato nel frattempo.
+async function tornaAllaBase() {
+  if (JSON.stringify(base) !== JSON.stringify(disco)) {
+    const r = await chiedi(`${API}/recupera`, json({ revisione: dati.revisione, versione: revBase }));
+    Object.assign(dati, { revisione: r.revisione, versioni: r.versioni });
+    disco = r.corso;
+  }
+  revBase = dati.revisione;
+}
+
+function salva() {
+  if (salvataggio) return salvataggio;
+  salvataggio = (async () => {
+    await coda;
+    const inviate = modifiche.slice(), torna = indietro();
+    if (!inviate.length && !torna) return true;
     const [primo, ...altri] = I.vuoti(corrente, base, dati.origine);
     if (primo) {
       tentato = true;
@@ -780,46 +1041,65 @@ function salva() {
     }
     sigillo = inviate.length;
     segnaStato();
+    let rimessa = false;
     try {
-      const r = await chiedi(`${API}/modifiche`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ revisione: dati.revisione, modifiche: inviate }) });
-      dati.revisione = r.revisione;
-      base = r.corso;
-      // Ciò che si è scritto mentre si salvava resta da salvare, rispetto al corso appena scritto.
-      modifiche = modifiche.slice(inviate.length);
-      sigillo = 0;
-      corrente = I.applica(base, modifiche);
+      if (torna) { await tornaAllaBase(); rimessa = inviate.length > 0; }
+      let avviso;
+      if (inviate.length) {
+        const r = await chiedi(`${API}/modifiche`, json({ revisione: dati.revisione, modifiche: inviate }));
+        Object.assign(dati, { revisione: r.revisione, versioni: r.versioni });
+        base = disco = r.corso;
+        revBase = r.revisione;
+        // Ciò che si è scritto mentre si salvava resta da salvare, rispetto al corso appena scritto.
+        modifiche = modifiche.slice(inviate.length);
+        if (strutturale(modifiche)) appoggio = { corso: structuredClone(corrente) };
+        else { appoggio = null; corrente = I.applica(base, modifiche); }
+        sigillo = modifiche.length;
+        avviso = r.esiti.find((e) => e.i === undefined && e.avviso)?.avviso;
+      }
       tentato = false;
-      storia.reimposta(modifiche.slice());
+      storia.sostituisci(passo()); // la cronologia resta: «Annulla» torna anche a prima di questo salvataggio
       aggiorna();
-      avvisi.annuncia(r.esiti.find((e) => e.i === undefined && e.avviso)?.avviso ?? 'Salvato.');
+      avvisi.annuncia(avviso ?? 'Salvato.');
       return true;
     } catch (e) {
-      if (e.stato === 409) await conflitto(); else errore(`Non salvato. ${e.message}`);
+      sigillo = modifiche.length;
+      if (e.stato === 409) await conflitto(); else errore(`Non salvato. ${rimessa ? 'La versione di prima è già sul disco, le modifiche fatte dopo no. ' : ''}${e.message}`);
       return false;
     }
   })().finally(() => { salvataggio = null; segnaStato(); });
+  coda = salvataggio.then(() => {}, () => {}); // le operazioni chieste intanto partono dal corso appena salvato
   return salvataggio;
 }
 
-// Il corso è cambiato altrove: si rilegge e si riapplica solo ciò che ci sta ancora.
+// Il corso è cambiato altrove: si rilegge e si riapplica solo ciò che ci sta ancora. Il lavoro altrui non si riporta indietro.
 async function conflitto() {
-  const mie = modifiche.slice();
+  const mie = modifiche.slice(), eraIndietro = indietro();
   let nuovo, prova;
   try {
     nuovo = await chiedi(API);
-    prova = await chiedi(`${API}/anteprima`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ revisione: nuovo.revisione, modifiche: mie }) });
+    prova = await chiedi(`${API}/anteprima`, json({ revisione: nuovo.revisione, modifiche: mie }));
   } catch (e) { return errore(`Non salvato. ${e.message}`); }
   const perse = new Map(prova.esiti.filter((e) => e.errore).map((e) => [mie[e.i], e.errore]));
+  const spaiate = I.scelteSpaiate(prova.corso, mie.filter((m) => !perse.has(m)));
+  if (spaiate.length) {
+    for (const m of spaiate) perse.set(m, 'risposta corretta');
+    try { prova = await chiedi(`${API}/anteprima`, json({ revisione: nuovo.revisione, modifiche: mie.filter((m) => !perse.has(m)) })); } catch (e) { return errore(`Non salvato. ${e.message}`); }
+  }
   carica(nuovo);
   modifiche = mie.filter((m) => !perse.has(m));
   corrente = prova.corso;
+  appoggio = { corso: structuredClone(corrente) };
+  sigillo = modifiche.length;
   registra();
   disegna();
   apriDialogo({
     titolo: 'Il corso è cambiato altrove', corpo: h('div', { classe: 'imp-corpo' },
       h('p', null, `Niente è stato salvato. Ho ricaricato il corso: ${modifiche.length} modifiche restano da salvare (premi Salva).`),
+      eraIndietro ? h('p', null, 'Non ho rimesso la versione di prima, per non cancellare il lavoro salvato altrove: la trovi in «Salvataggi precedenti».') : null,
       perse.size ? h('p', null, 'Queste non si possono applicare:') : null,
-      h('ul', null, [...perse].map(([m, perche]) => h('li', null, m.op ? perche : typeof m.dopo === 'string' ? I.leggibile(m.dopo) : m.dopo === null ? 'sottotitoli tolti' : 'risposta corretta')))),
+      // Lo stesso testo scritto in più posti (domanda, nome della pagina) si dice una volta.
+      h('ul', null, [...new Set([...perse].map(([m, perche]) => (m.op ? perche : typeof m.dopo === 'string' ? I.leggibile(m.dopo) : m.dopo === null ? 'sottotitoli tolti' : 'risposta corretta')))].map((t) => h('li', null, t)))),
   });
 }
 
@@ -845,19 +1125,58 @@ function avvisaVuote(vuote) {
     h('div', { classe: 'imp-azioni' }, comunque, togli)), daFocalizzare: togli || comunque });
 }
 
-async function esporta(conVuote) {
+// Le domande i cui commenti aspettano un controllo, con il salto al punto quando si è ancora nel corso.
+const commentiAperti = () => vista.lezioni.filter((l) => !l.presentazione)
+  .flatMap((l, i) => l.pagine.flatMap((p, k) => (p.risposte && daRivedere(p) ? [{ id: p.id, dove: `Lezione ${i + 1}, pagina ${k + 1}: ${leggi(p.id, 'name')}` }] : [])));
+function elencoCommenti(chiudi) {
+  const aperti = commentiAperti();
+  return aperti.length > 0 && [h('h3', null, 'Commenti delle risposte da controllare'), h('ul', { classe: 'imp-scelte imp-commenti-aperti' }, aperti.map((c) => h('li', null, `${c.dove}. `,
+    chiudi && h('button', { type: 'button', classe: 'btn piccolo imp-vai', onClick: () => { chiudi(); vaiAlPunto({ pagina: c.id }); } }, 'Vai al punto'))))];
+}
+
+function chiediPrima() {
+  let chiudi;
+  const scelte = continua().some((o) => !o.decisione), aperti = commentiAperti().length > 0;
+  const indietroB = h('button', { type: 'button', classe: 'btn' }, 'Torna al corso');
+  const avanti = h('button', { type: 'button', classe: 'btn primario imp-esporta-scelte' }, aperti ? 'Esporta comunque' : 'Esporta con queste scelte');
+  const titolo = !scelte ? 'Prima di esportare: i commenti delle risposte' : aperti ? 'Prima di esportare' : 'Prima di esportare: i «Continua» di Rise';
+  ({ chiudi } = apriDialogo({ titolo, classe: 'imp-largo', daFocalizzare: indietroB, corpo: h('div', { classe: 'imp-corpo' },
+    scelte && [h('p', null, 'In questi punti Rise faceva aspettare e il corso importato no. Decidi per ciascuno; ciò che lasci «Da decidere» resta segnato nel riepilogo.'),
+      h('ul', { classe: 'imp-regole' }, continua().map((o) => puntoContinua(o, () => chiudi())))],
+    elencoCommenti(() => chiudi()),
+    h('div', { classe: 'imp-azioni' }, indietroB, avanti)) }));
+  indietroB.addEventListener('click', () => chiudi());
+  avanti.addEventListener('click', () => { chiudi(); esporta(true, true); });
+}
+// Ciò che il pacchetto si porta dietro, detto nella finestra «Pacchetto pronto».
+function riepilogoEsportazione() {
+  const punti = continua(), applicate = regoleApplicate();
+  return [
+    punti.length > 0 && [h('h3', null, '«Continua» di Rise non applicati'), h('ul', { classe: 'imp-scelte' }, punti.map((o) => h('li', null, `${nomeContinua(o)}, blocco ${o.block}: ${SCELTE.find(([v]) => v === (o.decisione ?? ''))?.[1] ?? o.decisione}`)))],
+    applicate.length > 0 && [h('h3', null, 'Regole del corso'), h('ul', { classe: 'imp-regole' }, applicate)],
+    elencoCommenti(),
+  ];
+}
+
+async function esporta(conVuote, decise) {
   await coda;
-  if (modifiche.length && !(await salva())) return;
+  if (daSalvare() && !(await salva())) return;
   const vuote = conVuote ? [] : pagineVuote();
   if (vuote.length) return avvisaVuote(vuote);
+  if (!decise && (continua().some((o) => !o.decisione) || commentiAperti().length)) return chiediPrima();
   bEsporta.disabled = true;
   avvisi.annuncia('Esportazione SCORM 1.2 in corso…', { durata: 60000 });
   try {
     const r = await chiedi(`${API}/esporta`, { method: 'POST' });
+    // Il ponte esporta ciò che è sul disco: se un'altra scheda ha salvato, non è il corso che si vede qui.
+    if ((await chiedi(API)).revisione !== dati.revisione) { avvisi.chiudi(); bEsporta.disabled = false; return conflitto(); }
     const href = `${API}/esporta/${r.file}`;
     const a = h('a', { href, download: r.file, classe: 'btn primario', id: 'imp-scarica' }, `Scarica ${r.file}`);
     avvisi.chiudi();
-    apriDialogo({ titolo: 'Pacchetto pronto', corpo: h('div', { classe: 'imp-corpo' }, h('p', null, 'Pacchetto SCORM 1.2 pronto da caricare nell\'LMS.'), a), daFocalizzare: a });
+    // Disattivato durante l'attesa, «Esporta» ha perso il fuoco: glielo si rende prima, così la finestra chiusa torna lì.
+    bEsporta.disabled = false;
+    bEsporta.focus();
+    apriDialogo({ titolo: 'Pacchetto pronto', corpo: h('div', { classe: 'imp-corpo', tabindex: '0' }, h('p', null, 'Pacchetto SCORM 1.2 pronto da caricare nell\'LMS.'), a, riepilogoEsportazione()), daFocalizzare: a });
   } catch (e) { errore(`Esportazione non riuscita. ${e.message}`); }
   bEsporta.disabled = false;
 }
@@ -876,15 +1195,20 @@ function riepilogo() {
     const dove = `Lezione ${i + 1}, pagina ${k + 1}`;
     return [...(n ? [`${dove}: ${n} oggetti che il builder non riconosce (sola lettura).`] : []), ...(m ? [`${dove}: ${m} testi con formattazione che si perde modificandoli (il builder avvisa prima).`] : [])];
   }));
-  apriDialogo({
+  let chiudi;
+  const chiudiQuesto = () => chiudi();
+  const daDecidere = continua(), applicate = regoleApplicate(chiudiQuesto);
+  ({ chiudi } = apriDialogo({
     titolo: 'Riepilogo importazione', classe: 'imp-largo', corpo: h('div', { classe: 'imp-corpo', tabindex: '0' },
       h('p', null, `Lingua del corso: ${dati.lingua}`),
+      daDecidere.length > 0 && [h('h3', null, `«Continua» di Rise non applicati (${daDecidere.length})`), h('ul', { classe: 'imp-regole' }, daDecidere.map((o) => puntoContinua(o, chiudiQuesto)))],
+      applicate.length > 0 && [h('h3', null, 'Regole applicate'), h('ul', { classe: 'imp-regole' }, applicate)],
       h('p', null, [...conta].map(([s, n]) => `${s}: ${n}`).join(' · ')),
       h('p', null, 'In generale: la pagina che scorre di Rise è diventata una serie di pagine (se ci aggiungi blocchi, una pagina scorre); animazioni e sfondi dei blocchi non ci sono. Punti e tentativi si cambiano nel pannello Proprietà, la posizione dei punti sulle immagini in Studio.'),
       tabella,
       h('h3', null, 'Da sapere nel builder'), h('ul', null, (fissi.length ? fissi : ['Tutti i testi si modificano senza perdite.']).map((t) => h('li', null, t))),
       h('h3', null, 'Note dell\'importatore'), h('ul', null, dati.note.map((t) => h('li', null, t)))),
-  });
+  }));
 }
 
 foglio.addEventListener('focusin', scegliPagina);
@@ -933,7 +1257,7 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === '/' && scelto) { e.preventDefault(); apriLibreria(ctx, { indice: { pagina: scelto.pagina, dopo: selezionata }, origine: e.target, dove: 'Sarà aggiunto dopo il blocco scelto.' }); }
 });
 const focalizzaCornice = (el) => { if (!el) return; seleziona(el.dataset.unita); el.focus(); el.scrollIntoView({ block: 'nearest' }); };
-addEventListener('beforeunload', (e) => { if (modifiche.length) e.preventDefault(); });
+addEventListener('beforeunload', (e) => { if (daSalvare()) e.preventDefault(); });
 document.title = 'ScormCraft · Corso importato';
 impostaModo(false);
 mostraPannello(innerWidth >= 1100);
@@ -941,6 +1265,7 @@ mostraPannello(innerWidth >= 1100);
 try { carica(await chiedi(API)); } catch (e) {
   foglio.replaceChildren(h('p', { classe: 'imp-avviso', role: 'alert' }, `Non riesco ad aprire il corso. ${e.message}`), bottone('Importa corso', 'primario', () => apriImporta()));
 }
+if (dati) portaScelte();
 
 // Solo per le prove: stato in lettura.
 window.__importato = { stato: () => ({ modifiche: modifiche.slice(), revisione: dati?.revisione, vista, corso: corrente }) };

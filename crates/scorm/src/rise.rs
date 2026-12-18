@@ -15,12 +15,12 @@
 //! (cards that flip), a labeled picture (markers that open bubbles) and text over a
 //! picture (one slide, the picture behind).
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use base64::{engine::general_purpose::STANDARD, Engine};
 use regex::Regex;
 use scormcraft_core::schema::{
-    Block, BlockKind, Border, ButtonAction, ButtonActionType, Fill, FlowAlign, FlowItem, FlowJustify, ImageFit, Position, Sides, Size, Sizing, TextAlign,
+    is_safe_action_target, Block, BlockKind, Border, ButtonAction, ButtonActionType, Fill, FlowAlign, FlowItem, FlowJustify, ImageFit, Position, Sides, Size, Sizing, TextAlign,
 };
 use scormcraft_core::{CaptionSrc, Color, LocaleKey};
 use scraper::{ElementRef, Html, Node};
@@ -36,6 +36,8 @@ use crate::model::{self, Choice, MediaKind, Stem};
 
 /// The most characters one split paragraph holds: what fits the slide's body area.
 const MAX_PARA_CHARS: usize = html::MAX_TEXT_LINES * html::CHARS_PER_LINE;
+/// A button's target until every lesson has its slides: this and the Rise lesson id.
+const LESSON_LINK: &str = "rise-lesson:";
 
 /// The most bytes of `runtime-data.js` read (it holds the course JSON as base64).
 const MAX_RUNTIME_BYTES: u64 = 16 * 1024 * 1024;
@@ -256,8 +258,17 @@ pub(crate) fn build(pkg: &Package, path: &str, data: &Value, manifest: Option<Ma
     let mut scenes = Vec::new();
     let mut total = 0;
     let mut origin = Vec::new();
+    let mut gating = Gating::default();
+    // Each Rise lesson (sections are headings, not lessons) and the slides it became, if imported.
+    let mut lesson_slides: Vec<Option<usize>> = Vec::new();
+    let default_continue = s(&course["theme"], "blockContinueCompletionType").to_owned();
     // The lesson list of the presentation page: each title, with the lesson's first slide.
     let mut toc = Vec::new();
+    // Each imported Rise lesson's first slide, for the buttons that go to a lesson.
+    let mut first_slides = HashMap::new();
+    // The quiz Rise tracks the course by, if any, and what became of it.
+    let tracked = s(&course["exportSettings"], "quizId");
+    let mut exam = None;
     // A course holds 100 scenes; the presentation page takes one.
     let room = build::MAX_SCENES - usize::from(course["theme"]["hideCoverPage"].as_bool() != Some(true));
     for (lesson_no, lesson) in arr(course, "lessons").iter().enumerate() {
@@ -267,7 +278,11 @@ pub(crate) fn build(pkg: &Package, path: &str, data: &Value, manifest: Option<Ma
             break;
         }
         let lesson_title = plain(s(lesson, "title"));
-        if s(lesson, "type") != "blocks" {
+        if s(lesson, "type") != "section" {
+            lesson_slides.push(None);
+        }
+        let quiz = s(lesson, "type") == "quiz";
+        if s(lesson, "type") != "blocks" && !quiz {
             if s(lesson, "type") == "section" && arr(lesson, "items").is_empty() && !lesson_title.is_empty() {
                 toc.push((lesson_title.clone(), None));
             }
@@ -278,7 +293,15 @@ pub(crate) fn build(pkg: &Package, path: &str, data: &Value, manifest: Option<Ma
             continue;
         }
         let mut b = Lesson::new(&mut cx, path, lesson_title.clone());
-        for block in arr(lesson, "items") {
+        (b.lesson_no, b.default_continue) = (lesson_no + 1, default_continue.clone());
+        if quiz {
+            let tracked = !tracked.is_empty() && s(lesson, "id") == tracked;
+            let found = b.quiz(lesson, tracked, total);
+            if tracked {
+                exam = Some(Exam { last: false, lesson: lesson_no, ..found });
+            }
+        }
+        for block in arr(lesson, "items").iter().filter(|_| !quiz) {
             if total + b.slides.len() >= build::MAX_IMPORT_SLIDES {
                 break;
             }
@@ -286,7 +309,8 @@ pub(crate) fn build(pkg: &Package, path: &str, data: &Value, manifest: Option<Ma
             b.block(block);
         }
         b.flush();
-        let Lesson { mut slides, unmapped, origin: found, .. } = b;
+        let Lesson { mut slides, unmapped, origin: found, gating: found_gates, .. } = b;
+        gating.add(found_gates);
         origin.extend(found.into_iter().map(|mut o| {
             o["lesson"] = json!(lesson_no + 1);
             o
@@ -315,6 +339,12 @@ pub(crate) fn build(pkg: &Package, path: &str, data: &Value, manifest: Option<Ma
         }
         let listed = scenes.len();
         build::push_scene(&mut cx.notes, &mut scenes, &lesson_title, slides);
+        if let Some(first) = scenes.get(listed).and_then(|sc| sc["slides"][0]["id"].as_str()) {
+            first_slides.insert(s(lesson, "id").to_owned(), first.to_owned());
+        }
+        if let Some(count) = lesson_slides.last_mut() {
+            *count = Some(scenes.get(listed).and_then(|sc| sc["slides"].as_array()).map_or(0, Vec::len));
+        }
         if let Some(scene) = scenes.get(listed) {
             toc.push((lesson_title.clone(), scene["slides"][0]["id"].as_str().map(str::to_owned)));
         }
@@ -322,6 +352,10 @@ pub(crate) fn build(pkg: &Package, path: &str, data: &Value, manifest: Option<Ma
     if scenes.is_empty() {
         return Err(ImportError::Empty);
     }
+    if let Some(exam) = &mut exam {
+        exam.last = exam.lesson + 1 == arr(course, "lessons").len();
+    }
+    link_lessons(&loc, &mut scenes, &first_slides, &mut cx.notes);
     name_repeated_slides(&loc, &mut scenes);
     let look = Look::read(&mut cx, path, data);
     cx.notes.push(say(
@@ -332,7 +366,8 @@ pub(crate) fn build(pkg: &Package, path: &str, data: &Value, manifest: Option<Ma
     let description = Some(lines_of(s(course, "description")).join("\n"));
     let mut course = model::course(model::Draft { title: course_title.clone(), description, locale: cx.locale.clone(), scenes, pools: Vec::new(), pass_percent: None, has_quiz: cx.has_quiz });
     look.apply(&cx.locale, &mut course);
-    rules(data, &cx.locale, &mut course, &mut cx.notes);
+    rules(data, &cx.locale, &mut course, &mut cx.notes, &gating, &mut origin);
+    completion(data, &cx.locale, &mut course, &mut cx.notes, &lesson_slides, !look.hide_cover, exam.as_ref(), &mut origin);
     if look.hide_cover {
         cx.notes.push(say(&loc, "Il corso Rise non mostra la pagina di copertina: non c'è la pagina di presentazione; la descrizione resta fra le informazioni del corso.".into(), "The Rise course hides its cover page: there is no presentation page; the description stays in the course information.".into()));
     } else {
@@ -409,8 +444,232 @@ fn media_shown<'v>(blocks: &'v [Value], out: &mut Vec<&'v Value>) {
     }
 }
 
-/// Navigation, completion and the "finish this before going on" gates of the Rise course.
-fn rules(data: &Value, locale: &str, course: &mut Value, notes: &mut Vec<String>) {
+/// The tracked quiz as imported.
+#[derive(Default)]
+struct Exam {
+    /// Its question slides.
+    slides: HashSet<String>,
+    /// Every one of its Rise questions became a slide.
+    whole: bool,
+    /// Its place among the Rise lessons, and whether nothing follows it.
+    lesson: usize,
+    last: bool,
+}
+
+/// Every button block inside `v`, however deeply grouped.
+fn each_button(v: &mut Value, f: &mut dyn FnMut(&mut Value)) {
+    if v["type"] == "button" {
+        return f(v);
+    }
+    match v {
+        Value::Array(a) => a.iter_mut().for_each(|x| each_button(x, f)),
+        Value::Object(o) => o.values_mut().for_each(|x| each_button(x, f)),
+        _ => {}
+    }
+}
+
+/// Point the lesson buttons at their lesson's first slide; one whose lesson isn't in the course does nothing.
+fn link_lessons(locale: &str, scenes: &mut [Value], first: &HashMap<String, String>, notes: &mut Vec<String>) {
+    let mut lost = 0;
+    for scene in scenes {
+        each_button(scene, &mut |b| {
+            let Some(to) = b["action"]["target"].as_str().and_then(|t| t.strip_prefix(LESSON_LINK)) else { return };
+            match first.get(to) {
+                Some(slide) => b["action"]["target"] = json!(slide),
+                None => {
+                    lost += 1;
+                    if let Some(b) = b.as_object_mut() {
+                        b.remove("action");
+                    }
+                }
+            }
+        });
+    }
+    if lost > 0 {
+        notes.push(say(
+            locale,
+            format!("Pulsanti verso una lezione non importata: {lost}. Sono rimasti senza azione."),
+            format!("Buttons to a lesson that was not imported: {lost}. They were left without an action."),
+        ));
+    }
+}
+
+/// Rise keeps a lesson ahead closed under restricted navigation, and a button does not get past
+/// the lock on its own page: such a jump becomes a click trigger with a condition.
+fn hold_jumps(locale: &str, course: &mut Value, done: &HashMap<String, String>, vars: &mut Vec<Value>) {
+    let first: Vec<Value> = arr(course, "scenes").iter().map(|sc| sc["slides"][0]["id"].clone()).collect();
+    // The lessons a button needs to know were seen: their variable.
+    let mut seen: BTreeMap<usize, String> = BTreeMap::new();
+    let trigger = |name: &str, event: Value, conditions: Value, actions: Value| json!({ "id": model::new_id("trigger"), "name": name, "event": event, "conditions": conditions, "actions": actions });
+    let add = |slide: &mut Value, more: Vec<Value>| {
+        // Indexing a missing key to write would leave "triggers": null behind.
+        if more.is_empty() {
+            return;
+        }
+        match slide["triggers"].as_array_mut() {
+            Some(t) => t.extend(more),
+            None => slide["triggers"] = json!(more),
+        }
+    };
+    for (si, scene) in course["scenes"].as_array_mut().into_iter().flatten().enumerate() {
+        let Some(slides) = scene["slides"].as_array_mut() else { continue };
+        let n = slides.len();
+        for (k, slide) in slides.iter_mut().enumerate() {
+            let gate = done.get(s(slide, "id"));
+            let mut more = Vec::new();
+            let Some(blocks) = slide.get_mut("blocks") else { continue };
+            each_button(blocks, &mut |b| {
+                if b["action"]["type"] != "goToSlide" {
+                    return;
+                }
+                let Some(to) = first.iter().position(|f| *f == b["action"]["target"]).filter(|to| *to > si) else { return };
+                // At the end of a lesson the next one opens with this page's own lock.
+                let var = match (to == si + 1 && k + 1 == n, gate) {
+                    (true, None) => return,
+                    (true, Some(v)) => v.clone(),
+                    (false, _) => seen.entry(to).or_insert_with(|| model::new_id("var")).clone(),
+                };
+                let target = b["action"]["target"].take();
+                if let Some(o) = b.as_object_mut() {
+                    o.remove("action");
+                }
+                more.push(trigger(
+                    model::tr(locale, "Vai alla lezione, se aperta", "Go to the lesson, if open"),
+                    json!({ "type": "click", "targetId": b["id"] }),
+                    json!([{ "variableId": var, "operator": "==", "value": true }]),
+                    json!([{ "type": "goToSlide", "slideId": target }]),
+                ));
+            });
+            add(slide, more);
+        }
+    }
+    for (scene, var) in seen {
+        let name = format!("{} {}", model::tr(locale, "Lezione raggiunta", "Lesson reached"), scene + 1);
+        vars.push(json!({ "id": var, "name": name, "type": "boolean", "defaultValue": false }));
+        let mark = trigger(&name, json!({ "type": "slideStart" }), json!([]), json!([{ "type": "setVariable", "variableId": var, "value": true }]));
+        add(&mut course["scenes"][scene]["slides"][0], vec![mark]);
+    }
+}
+
+/// What the lessons say about holding Next, gathered while their slides are built.
+#[derive(Default)]
+struct Gating {
+    /// Slides whose whole interaction (every layer, every card) a "Continue" asks for.
+    explore: HashSet<String>,
+    /// Questions Rise lets go on from with a wrong answer.
+    any_answer: HashSet<String>,
+    /// The blocks a conditional "Continue" asks to be completed.
+    conditions: Vec<Condition>,
+}
+
+impl Gating {
+    fn add(&mut self, other: Gating) {
+        self.explore.extend(other.explore);
+        self.any_answer.extend(other.any_answer);
+        self.conditions.extend(other.conditions);
+    }
+}
+
+/// One block a conditional "Continue" asks for.
+struct Condition {
+    lesson: usize,
+    block: Above,
+    /// The slide the "Continue" closes.
+    page: Option<String>,
+}
+
+/// A block, as a "Continue" below it sees it.
+#[derive(Clone, Default)]
+struct Above {
+    no: usize,
+    rise_id: String,
+    ty: String,
+    variant: String,
+    /// It left a video or audio on the slide.
+    media: bool,
+    /// All its questions became quiz slides.
+    quiz: bool,
+    /// The slide with its layers or cards.
+    interaction: Option<String>,
+}
+
+impl Above {
+    /// Whether Rise can tell this block is not completed yet (the rest only has to be on screen).
+    fn trackable(&self) -> bool {
+        match self.ty.as_str() {
+            "knowledgeCheck" | "flashcard" | "flashcards" | "360" | "survey" | "knowledge" => true,
+            "multimedia" => matches!(self.variant.as_str(), "video" | "audio" | "custom video"),
+            "interactive" => !matches!(self.variant.as_str(), "button" | "buttons" | "button stack" | "timeline"),
+            "gallery" => matches!(self.variant.as_str(), "carousel" | "centered"),
+            "list" => self.variant.contains("checkbox"),
+            _ => false,
+        }
+    }
+
+    /// Whether the course holds Next for it.
+    fn held(&self) -> bool {
+        match self.ty.as_str() {
+            "knowledgeCheck" => self.quiz,
+            "multimedia" => self.media,
+            _ => self.interaction.is_some(),
+        }
+    }
+}
+
+/// What a slide asks before Next opens, each entry done by any one of its events.
+fn requirements(slide: &Value, gating: &Gating) -> Vec<Vec<Value>> {
+    let id = s(slide, "id");
+    if s(slide, "type") == "quiz" {
+        let mut events = vec![json!({ "type": "quizPass" })];
+        if gating.any_answer.contains(id) {
+            events.push(json!({ "type": "quizFail" }));
+        }
+        return vec![events];
+    }
+    let mut shown = Vec::new();
+    media_shown(arr(slide, "blocks"), &mut shown);
+    for layer in arr(slide, "layers").iter().filter(|l| l["visible"] == true) {
+        media_shown(arr(layer, "blocks"), &mut shown);
+    }
+    let mut out: Vec<Vec<Value>> = shown.iter().map(|b| vec![json!({ "type": "mediaComplete", "objectId": b["id"] })]).collect();
+    if gating.explore.contains(id) {
+        out.extend(arr(slide, "layers").iter().map(|l| vec![json!({ "type": "layerStart", "layerId": l["id"] })]));
+        out.extend(arr(slide, "triggers").iter().map(|t| &t["event"]).filter(|e| e["type"] == "stateChange" && e["state"] == "selected").map(|e| vec![e.clone()]));
+    }
+    out
+}
+
+/// The variables and triggers that keep Next locked until every requirement is met. With one
+/// requirement its events open Next; with more, each marks itself once in a counter and the
+/// same events open Next when the counter is full (a condition list stops at 20, a counter doesn't).
+fn gate(locale: &str, slide_no: usize, what: [&str; 3], needs: Vec<Vec<Value>>) -> (Vec<Value>, Vec<Value>) {
+    let [done, lock, open] = what;
+    let name = format!("Slide {slide_no} {} ({done})", model::tr(locale, "completata", "completed"));
+    // The lock is raised on every visit, so a flag remembers that the slide was done once.
+    let var = model::new_id("var");
+    let mut vars = vec![json!({ "id": var, "name": name, "type": "boolean", "defaultValue": false })];
+    let unlock = json!([{ "type": "unlockNavigation", "direction": "next" }, { "type": "setVariable", "variableId": var, "value": true }]);
+    let trigger = |name: &str, event: Value, conditions: Value, actions: Value| json!({ "id": model::new_id("trigger"), "name": name, "event": event, "conditions": conditions, "actions": actions });
+    let mut triggers = vec![trigger(lock, json!({ "type": "slideStart" }), json!([{ "variableId": var, "operator": "==", "value": false }]), json!([{ "type": "lockNavigation", "direction": "next" }]))];
+    let n = needs.len();
+    let mut full = json!([]);
+    if n > 1 {
+        let count = model::new_id("var");
+        vars.push(json!({ "id": count, "name": format!("{name}: {}", model::tr(locale, "conteggio", "count")), "type": "number", "defaultValue": 0 }));
+        full = json!([{ "variableId": count, "operator": ">=", "value": n }]);
+        for (i, events) in needs.iter().enumerate() {
+            let seen = model::new_id("var");
+            vars.push(json!({ "id": seen, "name": format!("{name} {}/{n}", i + 1), "type": "boolean", "defaultValue": false }));
+            triggers.extend(events.iter().map(|e| trigger(&format!("{open} {}/{n}", i + 1), e.clone(), json!([{ "variableId": seen, "operator": "==", "value": false }]),
+                json!([{ "type": "setVariable", "variableId": seen, "value": true }, { "type": "setVariable", "variableId": count, "value": 1, "operator": "add" }]))));
+        }
+    }
+    triggers.extend(needs.into_iter().flatten().map(|e| trigger(open, e, full.clone(), unlock.clone())));
+    (vars, triggers)
+}
+
+/// Navigation and the "finish this before going on" gates of the Rise course.
+fn rules(data: &Value, locale: &str, course: &mut Value, notes: &mut Vec<String>, gating: &Gating, origin: &mut Vec<Value>) {
     let rise = &data["course"];
     let mode = Some(s(rise, "navigationMode")).filter(|m| !m.is_empty()).unwrap_or_else(|| s(&rise["navigation"], "mode"));
     let gated = match mode {
@@ -423,52 +682,67 @@ fn rules(data: &Value, locale: &str, course: &mut Value, notes: &mut Vec<String>
                 format!("Rise navigation mode \"{other}\" is not known: the course stays linear, one slide after the other, without gates on video or quizzes."),
             ));
             course["navigation"] = json!({ "mode": "linear", "allowSkip": false });
-            return completion(data, locale, course, notes);
+            return unmet(locale, gating, false, notes, origin);
         }
     };
     course["navigation"] = json!({ "mode": if gated { "linear" } else { "free" }, "allowSkip": !gated });
     if gated {
         let mut vars = Vec::new();
+        let mut gates = 0;
         let mut has_video = false;
+        // Slide id to the variable its gate sets once done.
+        let mut done = HashMap::new();
+        // Variables a course holds, and triggers a slide holds.
+        let (max_vars, max_needs) = (500, 60);
         let tr = |it, en| model::tr(locale, it, en);
         for (no, slide) in course["scenes"].as_array_mut().into_iter().flatten().flat_map(|sc| sc["slides"].as_array_mut()).flatten().enumerate() {
-            let mut shown = Vec::new();
-            media_shown(arr(slide, "blocks"), &mut shown);
-            for layer in arr(slide, "layers").iter().filter(|l| l["visible"] == true) {
-                media_shown(arr(layer, "blocks"), &mut shown);
-            }
-            let media: Vec<Value> = shown.iter().map(|b| b["id"].clone()).collect();
-            let has_video_here = shown.iter().any(|b| s(b, "type") == "video");
-            has_video |= has_video_here;
-            let quiz = s(slide, "type") == "quiz";
-            if media.is_empty() && !quiz {
+            // A quiz lesson's question only asks for an answer: its completion rule already gates Next.
+            if slide["completionRule"].is_object() {
                 continue;
             }
-            // The lock is raised on every visit, so a flag remembers that the slide was done once.
-            let var = model::new_id("var");
+            let mut needs = requirements(slide, gating);
+            let quiz = s(slide, "type") == "quiz";
+            let media: Vec<&str> = needs.iter().filter_map(|n| n[0]["objectId"].as_str()).collect();
+            let interaction = needs.iter().any(|n| matches!(n[0]["type"].as_str(), Some("layerStart" | "stateChange")));
+            let mut shown = Vec::new();
+            media_shown(arr(slide, "blocks"), &mut shown);
+            arr(slide, "layers").iter().filter(|l| l["visible"] == true).for_each(|l| media_shown(arr(l, "blocks"), &mut shown));
+            let has_video_here = shown.iter().any(|b| s(b, "type") == "video" && b["id"].as_str().is_some_and(|id| media.contains(&id)));
+            has_video |= has_video_here;
+            if needs.is_empty() {
+                continue;
+            }
+            if needs.len() > max_needs || vars.len() + needs.len() + 2 > max_vars {
+                let page = slide["name"].as_str().unwrap_or("").to_owned();
+                notes.push(say(
+                    locale,
+                    format!("La pagina \"{page}\" ha troppe cose da completare per un solo blocco di Avanti: ne è richiesta solo la prima. Dividi la pagina in Rise e reimporta."),
+                    format!("Page \"{page}\" has too many things to complete for one Next lock: only the first is required. Split the page in Rise and import again."),
+                ));
+                needs.truncate(1);
+                if vars.len() + 1 > max_vars {
+                    continue;
+                }
+            }
             // (done, lock, unlock) names, Italian or English.
-            let (done, lock, open) = match (quiz, has_video_here) {
-                (true, _) => (tr("domanda superata", "question passed"), tr("Blocca Avanti finché la domanda non è superata", "Lock Next until the question is passed"), tr("Sblocca Avanti con risposta corretta", "Unlock Next on a correct answer")),
-                (_, true) => (tr("video guardato", "video watched"), tr("Blocca Avanti finché il video non finisce", "Lock Next until the video ends"), tr("Sblocca Avanti a fine video", "Unlock Next at the end of the video")),
-                _ => (tr("audio ascoltato", "audio played"), tr("Blocca Avanti finché l'audio non finisce", "Lock Next until the audio ends"), tr("Sblocca Avanti a fine audio", "Unlock Next at the end of the audio")),
+            let what = match (quiz, interaction, has_video_here) {
+                (true, ..) => [tr("domanda superata", "question passed"), tr("Blocca Avanti finché la domanda non è superata", "Lock Next until the question is passed"), tr("Sblocca Avanti con risposta corretta", "Unlock Next on a correct answer")],
+                (_, true, _) => [tr("contenuti esplorati", "content explored"), tr("Blocca Avanti finché tutto non è stato aperto", "Lock Next until everything has been opened"), tr("Sblocca Avanti a contenuti esplorati", "Unlock Next once explored")],
+                (.., true) => [tr("video guardato", "video watched"), tr("Blocca Avanti finché il video non finisce", "Lock Next until the video ends"), tr("Sblocca Avanti a fine video", "Unlock Next at the end of the video")],
+                _ => [tr("audio ascoltato", "audio played"), tr("Blocca Avanti finché l'audio non finisce", "Lock Next until the audio ends"), tr("Sblocca Avanti a fine audio", "Unlock Next at the end of the audio")],
             };
-            let name = format!("Slide {} {} ({done})", no + 1, tr("completata", "completed"));
-            vars.push(json!({ "id": var, "name": name, "type": "boolean", "defaultValue": false }));
-            let unlock = json!([{ "type": "unlockNavigation", "direction": "next" }, { "type": "setVariable", "variableId": var, "value": true }]);
-            let mut triggers = vec![json!({ "id": model::new_id("trigger"), "name": lock, "event": { "type": "slideStart" },
-                "conditions": [{ "variableId": var, "operator": "==", "value": false }], "actions": [{ "type": "lockNavigation", "direction": "next" }] })];
-            // shortcut: with several media on one slide the first to end unlocks it; upgrade with a counter if that matters.
-            let events = if quiz { vec![json!({ "type": "quizPass" })] } else { media.into_iter().map(|id| json!({ "type": "mediaComplete", "objectId": id })).collect() };
-            triggers.extend(events.into_iter().map(|event| json!({ "id": model::new_id("trigger"), "name": open, "event": event, "actions": unlock })));
+            let (new_vars, triggers) = gate(locale, no + 1, what, needs);
+            done.extend(slide["id"].as_str().map(str::to_owned).zip(new_vars[0]["id"].as_str().map(str::to_owned)));
+            vars.extend(new_vars);
+            gates += 1;
             match slide["triggers"].as_array_mut() {
                 Some(t) => t.extend(triggers),
                 None => slide["triggers"] = json!(triggers),
             }
             if quiz {
-                slide["question"]["maxAttempts"] = json!(0); // Rise lets the learner retry until correct
+                slide["question"]["maxAttempts"] = json!(0); // Rise lets the learner try again
             }
         }
-        let gates = vars.len();
         if has_video {
             course["navigation"]["videoGuard"] = json!("always");
             notes.push(say(
@@ -477,43 +751,155 @@ fn rules(data: &Value, locale: &str, course: &mut Value, notes: &mut Vec<String>
                 "Video guard: Next waits for the full video length on every device, even if the video is sped up.".into(),
             ));
         }
+        hold_jumps(locale, course, &done, &mut vars);
         course["variables"] = json!(vars);
         let n = count(locale, gates, SLIDES.0, SLIDES.1);
         notes.push(say(
             locale,
-            format!("La navigazione Rise \"restricted\" è diventata lineare senza salti. Su {n} con video, audio o quiz, Avanti resta bloccato finché il contenuto non è finito o la domanda non ha risposta corretta (tentativi illimitati), come in Rise; una volta fatto, restano aperte. I divisori \"continua\" tagliano soltanto le slide, non bloccano."),
-            format!("Rise \"restricted\" navigation became linear navigation without skipping. Next is locked on {n} with a video, audio or quiz until the media has ended or the question is answered correctly (unlimited attempts), as Rise does; once done, a slide stays open. The \"continue\" dividers only cut slides, they do not block."),
+            format!("La navigazione Rise \"restricted\" è diventata lineare senza salti. Su {n} con video, audio, quiz o contenuti da aprire, Avanti resta bloccato finché tutto non è finito (con più elementi, tutti); una volta fatto, restano aperte. Le domande chiedono la risposta corretta solo se la chiedeva Rise (tentativi illimitati)."),
+            format!("Rise \"restricted\" navigation became linear navigation without skipping. Next is locked on {n} with a video, audio, quiz or content to open until all of it is done; once done, a slide stays open. Questions ask for the correct answer only where Rise did (unlimited attempts)."),
         ));
     } else {
         notes.push(say(locale, "La navigazione Rise è libera: l'utente può andare a qualsiasi slide.".into(), "Rise navigation is free: the learner can go to any slide.".into()));
     }
-    completion(data, locale, course, notes);
+    unmet(locale, gating, gated, notes, origin);
 }
 
-/// The Rise completion percentage and scoring, as far as SCORMCraft has an equivalent.
-fn completion(data: &Value, locale: &str, course: &mut Value, notes: &mut Vec<String>) {
-    match data["course"]["exportSettings"]["completionPercentage"].as_f64() {
-        Some(p) if p >= 100.0 => course["completion"] = json!({ "courseRules": [{ "type": "allSlides" }], "logicOperator": "all" }),
-        Some(p) => {
-            course["completion"] = json!({ "courseRules": [{ "type": "percentViewed", "minimum": p.max(0.0) }], "logicOperator": "all" });
-            notes.push(say(
-                locale,
-                format!("Rise completa il corso al {p}%: il corso si completa quando è stato visto il {p}% delle slide."),
-                format!("Rise completes the course at {p}%: the course completes when {p}% of the slides were viewed."),
-            ));
-        }
-        None => notes.push(say(
-            locale,
-            "Percentuale di completamento Rise non trovata: il corso si completa quando tutte le slide sono state viste.".into(),
-            "Rise completion percentage not found: the course completes when all slides were viewed.".into(),
-        )),
+/// The "Continue" conditions the course does not enforce, one `origin` entry each.
+fn unmet(locale: &str, gating: &Gating, gated: bool, notes: &mut Vec<String>, origin: &mut Vec<Value>) {
+    let mut n = 0;
+    for c in gating.conditions.iter().filter(|c| !gated || !c.block.held()) {
+        n += 1;
+        let kind = format!("{}/{}", c.block.ty, c.block.variant);
+        let (effect, choice) = if gated {
+            (
+                say(locale, format!("Rise teneva chiuso \"Continua\" finché il blocco {kind} non era completato; qui la pagina si supera senza completarlo."), format!("Rise kept \"Continue\" closed until the {kind} block was completed; here the page can be left without completing it.")),
+                say(locale, "In Studio aggiungi sulla pagina qualcosa che blocchi Avanti (una domanda valutata, per esempio), oppure lascia la pagina libera.".into(), "In Studio add something to the page that holds Next (a scored question, say), or leave the page open.".into()),
+            )
+        } else {
+            (
+                say(locale, format!("Rise teneva chiuso \"Continua\" finché il blocco {kind} non era completato anche con navigazione libera; il corso importato non ha blocchi."), format!("Rise kept \"Continue\" closed until the {kind} block was completed, even with free navigation; the imported course has no locks.")),
+                say(locale, "Per avere il blocco: in Rise imposta la navigazione ristretta e reimporta, oppure aggiungilo in Studio.".into(), "To have the lock: set restricted navigation in Rise and import again, or add it in Studio.".into()),
+            )
+        };
+        origin.push(json!({ "rule": "continue", "type": "rule/continue", "lesson": c.lesson, "block": c.block.no, "riseId": c.block.rise_id, "riseType": kind,
+            "page": c.page, "applied": false, "effect": effect, "choice": choice }));
     }
-    // shortcut: Rise knowledge checks carry no pass mark in the export, so the default passing score stays.
-    notes.push(say(
-        locale,
-        "L'esportazione Rise non ha un punteggio minimo: vale quello predefinito di SCORMCraft (80%) e l'opzione di tracciamento di Rise non è riprodotta.".into(),
-        "Rise has no pass mark in its export: SCORMCraft's default passing score (80%) applies, and the Rise reporting option is not reproduced.".into(),
-    ));
+    if n > 0 {
+        notes.push(say(
+            locale,
+            format!("Condizioni di \"Continua\" di Rise non applicate: {n}. Il riepilogo dell'importazione dice dove."),
+            format!("Rise \"Continue\" conditions not enforced: {n}. The import summary says where."),
+        ));
+    }
+}
+
+/// Rise's completion and reporting settings, as far as SCORMCraft has an equivalent.
+///
+/// A course tracked by completion never fails anyone in Rise: the pass mark is 0. A course
+/// tracked by a quiz takes that quiz's pass mark. The completion percentage counts Rise
+/// lessons, not slides: under linear navigation "the first k lessons" is "the slide after them".
+#[allow(clippy::too_many_arguments)]
+fn completion(data: &Value, locale: &str, course: &mut Value, notes: &mut Vec<String>, lessons: &[Option<usize>], cover: bool, exam: Option<&Exam>, origin: &mut Vec<Value>) {
+    let settings = &data["course"]["exportSettings"];
+    let reporting = Some(s(settings, "reporting")).filter(|r| !r.is_empty()).unwrap_or("passed-incomplete");
+    let by_quiz = Some(s(settings, "quizId")).filter(|q| !q.is_empty());
+    let excluded = lessons.iter().any(Option::is_none);
+
+    let exam = exam.filter(|e| by_quiz.is_some() && !e.slides.is_empty());
+    if let Some(exam) = exam {
+        // Only the tracked quiz scores, as in Rise.
+        for slide in course["scenes"].as_array_mut().into_iter().flatten().flat_map(|sc| sc["slides"].as_array_mut()).flatten() {
+            if slide["type"] == "quiz" && !exam.slides.contains(s(slide, "id")) {
+                slide["question"]["points"] = json!(0);
+            }
+        }
+    }
+    // "completed-incomplete" never says passed: knowledge-check mode tells the LMS "completed".
+    let graded = match by_quiz {
+        Some(_) => exam.is_none() || reporting != "completed-incomplete",
+        None => !reporting.starts_with("completed"),
+    };
+    let pass = by_quiz.map_or(0.0, |id| {
+        let quiz = arr(&data["course"], "lessons").iter().find(|l| s(l, "id") == id);
+        quiz.and_then(|q| q["settings"]["passingScore"].as_f64()).unwrap_or(80.0).clamp(0.0, 100.0)
+    });
+    let scoring = if graded { "graded" } else { "knowledge-check" };
+    course["scoring"] = json!({ "mode": scoring, "passingScore": pass });
+    let free = course["navigation"]["mode"] == "free";
+    let approximate_quiz = by_quiz.is_some() && (free || reporting == "completed-failed" || !exam.is_some_and(|e| e.whole && e.last));
+    let (effect, choice) = match by_quiz {
+        Some(_) if exam.is_some() => (
+            say(locale, format!("Rise registrava il corso in base a un quiz finale con soglia {pass}%: contano solo le sue domande. Il corso si completa a tutte le pagine viste{}.", if reporting.ends_with("incomplete") { " e quiz superato; sotto soglia resta \"incompleto\"" } else { "; sotto soglia arriva \"non superato\"" }), format!("Rise tracked the course by a final quiz with a {pass}% pass mark: only its questions score. The course completes once every page is viewed{}.", if reporting.ends_with("incomplete") { " and the quiz passed; below the mark it stays \"incomplete\"" } else { "; below the mark it reports \"failed\"" })),
+            say(locale, "La soglia si cambia in Proprietà > Corso > Punteggio minimo (se c'è la regola \"punteggio almeno\", cambiala insieme).".into(), "Change the mark in Properties > Course > Passing score (change the \"score at least\" rule with it, if there is one).".into()),
+        ),
+        Some(_) => (
+            say(locale, format!("Rise registrava il corso in base a un quiz finale con soglia {pass}%. La soglia è impostata, ma la lezione quiz non è importata: il punteggio viene dalle sole domande presenti."), format!("Rise tracked the course by a final quiz with a {pass}% pass mark. The mark is set, but the quiz lesson is not imported: the score comes from the questions present.")),
+            say(locale, "Aggiungi le domande del quiz finale (Studio) e controlla la soglia in Proprietà > Corso > Punteggio minimo.".into(), "Add the final quiz questions (Studio) and check the pass mark in Properties > Course > Passing score.".into()),
+        ),
+        None => (
+            if graded {
+                say(locale, "Rise registrava solo il completamento: all'LMS arriva \"superato\" a corso completato, qualunque sia il punteggio delle domande (che viene comunque inviato). Senza domande arriva \"completato\".".into(), "Rise tracked completion only: the LMS is told \"passed\" once the course is complete, whatever the score (which is still sent). Without questions it is told \"completed\".".into())
+            } else {
+                say(locale, "Rise registrava solo il completamento: all'LMS arriva \"completato\", mai \"superato\" o \"non superato\".".into(), "Rise tracked completion only: the LMS is told \"completed\", never \"passed\" or \"failed\".".into())
+            },
+            say(locale, "Per chiedere un punteggio minimo: Proprietà > Corso > Punteggio minimo.".into(), "To require a score: Properties > Course > Passing score.".into()),
+        ),
+    };
+    notes.push(effect.clone());
+    origin.push(json!({ "rule": "tracking", "type": "rule/tracking", "applied": true, "approximate": approximate_quiz, "mode": if by_quiz.is_some() { "quiz" } else { "course" },
+        "reporting": reporting, "scoringMode": scoring, "passingScore": pass, "effect": effect, "choice": choice }));
+
+    let found = settings["completionPercentage"].as_f64();
+    let percent = found.unwrap_or(100.0).clamp(0.0, 100.0);
+    let total = lessons.len().max(1);
+    // Rise rounds the share of completed lessons to a whole percent.
+    let needed = if by_quiz.is_some() { total } else { (1..total).find(|k| (*k as f64 * 100.0 / total as f64).round() >= percent).unwrap_or(total) };
+    let linear = !free;
+    let cover = usize::from(cover);
+    let mut approximate = found.is_none() || approximate_quiz || excluded;
+    let mut rule = json!({ "type": "allSlides" });
+    if needed < total {
+        let imported: Vec<usize> = lessons.iter().flatten().copied().collect();
+        if linear {
+            // Only reachable if there is a slide after those lessons to arrive on.
+            let after: usize = lessons[needed..].iter().flatten().sum();
+            approximate = lessons[..needed].iter().any(Option::is_none) || after == 0;
+            if after > 0 {
+                let before: usize = lessons[..needed].iter().flatten().sum();
+                rule = json!({ "type": "slidesVisited", "minimum": cover + before + 1 });
+            }
+        } else if needed < imported.len() {
+            // Lessons in any order cannot be counted: never fewer slides than the longest lessons hold.
+            let mut sizes = imported;
+            sizes.sort_unstable_by(|a, b| b.cmp(a));
+            rule = json!({ "type": "slidesVisited", "minimum": cover + sizes[..needed].iter().sum::<usize>() });
+            approximate = true;
+        } else {
+            approximate = true;
+        }
+    }
+    let mut all = vec![rule.clone()];
+    if exam.is_some() && reporting.ends_with("incomplete") {
+        all.push(json!({ "type": "scoreAtLeast", "minimum": pass }));
+    }
+    let passed = all.len() > 1;
+    course["completion"] = json!({ "courseRules": all, "logicOperator": "all" });
+    let applied = match rule["minimum"].as_u64() {
+        Some(n) => say(locale, format!("il corso si completa alla {n}a slide vista"), format!("the course completes when {n} slides have been viewed")),
+        None => say(locale, "il corso si completa quando tutte le slide sono completate".into(), "the course completes when every slide is completed".into()),
+    };
+    let applied = if passed { applied + &say(locale, " e il quiz è superato".into(), " and the quiz is passed".into()) } else { applied };
+    let was = match found {
+        Some(_) => say(locale, format!("Rise completa il corso al {percent}% delle lezioni ({needed} su {total})"), format!("Rise completes the course at {percent}% of the lessons ({needed} of {total})")),
+        None => say(locale, "Percentuale di completamento Rise non trovata".into(), "Rise completion percentage not found".into()),
+    };
+    let how = if approximate { say(locale, " (approssimazione)".into(), " (approximation)".into()) } else { String::new() };
+    let effect = format!("{was}: {applied}{how}.");
+    notes.push(effect.clone());
+    origin.push(json!({ "rule": "completion", "type": "rule/completion", "applied": true, "approximate": approximate, "percentage": percent, "lessons": total,
+        "lessonsRequired": needed, "courseRule": rule, "effect": effect,
+        "choice": say(locale, "Si cambia in Proprietà > Corso > Completamento; aggiungendo o togliendo pagine, ricontrolla il numero.".into(), "Change it in Properties > Course > Completion; after adding or removing pages, check the number again.".into()) }));
 }
 
 /// The Rise course's look: colour, fonts, cover and logo.
@@ -844,11 +1230,18 @@ struct Lesson<'c, 'a> {
     block_no: usize,
     /// Where each Rise block went (see `Imported::origin`).
     origin: Vec<Value>,
+    /// The lesson's number in the course, from 1.
+    lesson_no: usize,
+    /// What a "Continue" asks when it doesn't say: the course theme's choice.
+    default_continue: String,
+    /// The lesson's blocks so far, as its "Continue" dividers see them.
+    above: Vec<Above>,
+    gating: Gating,
 }
 
 impl<'c, 'a> Lesson<'c, 'a> {
     fn new(cx: &'c mut Ctx<'a>, from: &'c str, title: String) -> Self {
-        Lesson { cx, from, title, slides: Vec::new(), cur: Vec::new(), cur_title: None, title_center: false, demoted: None, extra: false, unmapped: BTreeMap::new(), n: 0, block_no: 0, origin: Vec::new() }
+        Lesson { cx, from, title, slides: Vec::new(), cur: Vec::new(), cur_title: None, title_center: false, demoted: None, extra: false, unmapped: BTreeMap::new(), n: 0, block_no: 0, origin: Vec::new(), lesson_no: 0, default_continue: String::new(), above: Vec::new(), gating: Gating::default() }
     }
 
     /// Close the slide being built.
@@ -946,6 +1339,9 @@ impl<'c, 'a> Lesson<'c, 'a> {
                 let captions = self.captions(m);
                 self.cur.push(Piece::Media { kind, src, captions });
                 got = true;
+                if let Some(above) = self.above.last_mut() {
+                    above.media = true;
+                }
             }
         }
         got
@@ -1059,10 +1455,43 @@ impl<'c, 'a> Lesson<'c, 'a> {
         self.record(b, "slide", Some(slide), pairs);
     }
 
+    /// The slide just built holds the block's whole interaction.
+    fn interaction(&mut self) {
+        let id = self.slides.last().and_then(|sl| sl["id"].as_str()).map(str::to_owned);
+        if let Some(above) = self.above.last_mut() {
+            above.interaction = id;
+        }
+    }
+
+    /// A "Continue" divider: note what it asks to be completed before going on.
+    fn condition(&mut self, divider: &Value) {
+        let kind = divider["items"][0]["type"].as_str().unwrap_or(&self.default_continue);
+        let from = match kind {
+            "" => return,
+            "completeAll" => 0,
+            // "completeBlock" and anything newer: the block right above.
+            _ => self.above.len().saturating_sub(1),
+        };
+        let page = self.slides.last().and_then(|sl| sl["id"].as_str()).map(str::to_owned);
+        for block in self.above[from..].iter().filter(|a| a.trackable()) {
+            if let Some(slide) = &block.interaction {
+                self.gating.explore.insert(slide.clone());
+            }
+            if !self.gating.conditions.iter().any(|c| c.block.no == block.no) {
+                self.gating.conditions.push(Condition { lesson: self.lesson_no, block: block.clone(), page: page.clone() });
+            }
+        }
+    }
+
     fn block(&mut self, b: &Value) {
         let (ty, variant) = (s(b, "type"), s(b, "variant"));
         let items = arr(b, "items");
         self.extra = false;
+        if (ty, variant) == ("divider", "continue") {
+            self.flush();
+            return self.condition(b);
+        }
+        self.above.push(Above { no: self.block_no, rise_id: s(b, "id").to_owned(), ty: ty.to_owned(), variant: variant.to_owned(), quiz: !items.is_empty(), ..Default::default() });
         // The last heading before an interaction is its title, not the foot of the slide before.
         if let Some((title, center)) = self.demoted.take().filter(|_| matches!(ty, "interactive" | "gallery")) {
             self.cur.pop();
@@ -1070,9 +1499,9 @@ impl<'c, 'a> Lesson<'c, 'a> {
             (self.cur_title, self.title_center) = (Some(title), center);
         }
         match (ty, variant) {
-            ("divider", "continue") => return self.flush(),
             ("divider", _) => return,
             ("knowledgeCheck", _) => return items.iter().for_each(|it| self.knowledge(b, it)),
+            _ if s(b, "family") == "buttons" => return self.buttons(b),
             _ => {}
         }
         let got = if ty == "list" {
@@ -1101,7 +1530,13 @@ impl<'c, 'a> Lesson<'c, 'a> {
                 self.note_split(groups.len());
             }
             groups.iter().fold(false, |got, (g, _)| self.text(&format!("<{tag}>{g}</{tag}>")) | got)
-        } else if self.overlay(b) || self.aside(b) || self.labeled(b) || self.tabs(b) {
+        } else if self.overlay(b) || self.aside(b) {
+            return;
+        } else if self.labeled(b) || self.tabs(b) {
+            // A timeline only has to be looked at, in Rise.
+            if variant != "timeline" {
+                self.interaction();
+            }
             return;
         } else {
             let promote = ty == "text" && matches!(variant, "heading" | "subheading" | "heading paragraph");
@@ -1412,6 +1847,97 @@ impl<'c, 'a> Lesson<'c, 'a> {
 
     /// A multiple-choice or multiple-response question becomes a quiz slide;
     /// any other kind keeps its prompt and answers as text.
+    /// A Rise quiz lesson: one question per slide; the quiz the course is tracked by ends on a
+    /// score page with Retry. `before` is how many slides the course has so far.
+    fn quiz(&mut self, lesson: &Value, tracked: bool, before: usize) -> Exam {
+        let settings = &lesson["settings"];
+        // Rise: no retry count (or -1) is unlimited.
+        let retries = settings["retryCount"].as_u64();
+        let pass = settings["passingScore"].as_f64().unwrap_or(80.0).clamp(0.0, 100.0);
+        self.text(s(lesson, "description"));
+        let questions = arr(lesson, "items");
+        for q in questions {
+            if before + self.slides.len() >= build::MAX_IMPORT_SLIDES {
+                break;
+            }
+            self.block_no += 1;
+            let mut it = q.clone();
+            if s(q, "type").is_empty() {
+                it["type"] = "MULTIPLE_CHOICE".into();
+            }
+            // A quiz names its right answers by id; a knowledge check marks each answer.
+            let right: Vec<&Value> = arr(q, "corrects").iter().chain([&q["correct"]]).collect();
+            for a in it["answers"].as_array_mut().into_iter().flatten() {
+                if !a["correct"].is_boolean() {
+                    a["correct"] = json!(right.contains(&&a["id"]));
+                }
+            }
+            self.knowledge(&json!({ "id": q["id"], "type": "quizQuestion" }), &it);
+            self.flush();
+        }
+        let mut exam = Exam::default();
+        for slide in self.slides.iter_mut().filter(|sl| sl["type"] == "quiz") {
+            slide["completionRule"] = json!({ "type": "interactionAttempted" });
+            // The tracked quiz is retaken whole from its score page; elsewhere each question is.
+            slide["question"]["maxAttempts"] = json!(if tracked { 1 } else { retries.map_or(0, |n| n.min(99) + 1) });
+            exam.slides.extend(slide["id"].as_str().map(str::to_owned));
+        }
+        let converted = exam.slides.len();
+        exam.whole = converted == questions.len();
+        if tracked && converted > 0 {
+            self.slides.push(json!({ "id": model::new_id("slide"), "name": model::slide_name(&self.title), "type": "results", "passingScore": pass,
+                "retryAllowed": retries != Some(0), "maxRetries": retries.map_or(100, |n| n.min(100)), "blocks": [model::title_block(&self.cx.locale, &self.title)] }));
+        }
+        let (loc, name, total) = (self.cx.locale.clone(), model::clip(&self.title, 60), questions.len());
+        let held = settings["passToContinue"].as_bool() == Some(true) || settings["passToContinue"].as_str().is_some_and(|p| p != "none");
+        let mut effect = say(&loc, format!("Lezione quiz \"{name}\": {converted} domande su {total} importate."), format!("Quiz lesson \"{name}\": {converted} of {total} questions imported."));
+        if tracked && converted > 0 {
+            effect += &say(&loc, format!(" Pagina del punteggio con \"Riprova\" ({}).", retries.map_or_else(|| "senza limite".into(), |n| format!("fino a {n} volte"))), format!(" Score page with Retry ({}).", retries.map_or_else(|| "unlimited".into(), |n| format!("up to {n} times"))));
+        } else if !tracked {
+            effect += &say(&loc, format!(" La sua soglia ({pass}%) non è applicata: non è il quiz che registra il corso."), format!(" Its pass mark ({pass}%) is not applied: it is not the quiz the course is tracked by."));
+        }
+        if held {
+            effect += &say(&loc, " Rise chiedeva di superarlo per continuare: qui basta rispondere.".into(), " Rise required passing it to go on: here answering is enough.".into());
+        }
+        self.cx.notes.push(effect.clone());
+        self.origin.push(json!({ "rule": "quiz", "type": "rule/quiz", "riseId": s(lesson, "id"), "applied": converted > 0, "approximate": !exam.whole || held || !tracked,
+            "tracked": tracked, "passingScore": pass, "retryCount": retries, "questions": total, "converted": converted, "effect": effect,
+            "choice": say(&loc, "Domande, tentativi e \"Riprova\" si cambiano in Studio, sulle slide del quiz.".into(), "Change questions, attempts and Retry in Studio, on the quiz slides.".into()) }));
+        exam
+    }
+
+    /// Rise buttons: one to a lesson or to an https link stays a button; the others have no
+    /// action here and stay as text.
+    fn buttons(&mut self, b: &Value) {
+        let (mut got, mut lost) = (false, false);
+        for it in arr(b, "items") {
+            let (label, to) = (plain(s(it, "label")), s(it, "destination"));
+            got |= self.text(s(it, "description"));
+            let action = match s(it, "type") {
+                "lesson" if !to.is_empty() => Some((ButtonActionType::GoToSlide, format!("{LESSON_LINK}{to}"))),
+                "link" if to.starts_with("https://") && is_safe_action_target(true, to) => Some((ButtonActionType::OpenUrl, to.to_owned())),
+                _ => None,
+            };
+            match action {
+                Some((kind, target)) if !label.is_empty() => {
+                    self.cur.push(Piece::Button { label, action: ButtonAction { kind, target: Some(target) } });
+                    got = true;
+                }
+                _ => {
+                    lost = true;
+                    let shown = [label.as_str(), to].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(": ");
+                    got |= !shown.is_empty() && self.text(&format!("<p>{}</p>", model::escape(&shown)));
+                }
+            }
+        }
+        self.record(b, if !got { "lost" } else if lost { "partial" } else { "converted" }, None, Vec::new());
+        if lost || !got {
+            let e = self.unmapped.entry(format!("buttons/{}", s(b, "variant"))).or_default();
+            e.0 += 1;
+            e.1 |= got;
+        }
+    }
+
     fn knowledge(&mut self, b: &Value, it: &Value) {
         let prompt = plain(s(it, "title"));
         let answers = arr(it, "answers");
@@ -1423,7 +1949,9 @@ impl<'c, 'a> Lesson<'c, 'a> {
         if matches!(s(it, "type"), "MULTIPLE_CHOICE" | "MULTIPLE_RESPONSE") && (2..=50).contains(&choices.len()) && choices.iter().all(|c| !c.text.is_empty()) && correct >= 1 && !prompt.is_empty() {
             let locale = self.cx.locale.clone();
             let texts: Vec<String> = choices.iter().map(|c| c.text.clone()).collect();
-            let q = model::multiple_choice(&Stem { locale: &locale, prompt: &prompt, correct_feedback: None, incorrect_feedback: None }, choices, correct > 1 || s(it, "type") == "MULTIPLE_RESPONSE");
+            // A quiz question's own feedback: one per outcome, or the same for any answer.
+            let feedback = |key| Some(plain(s(it, key))).filter(|f| !f.is_empty()).or_else(|| Some(plain(s(it, "feedback"))).filter(|f| !f.is_empty()));
+            let q = model::multiple_choice(&Stem { locale: &locale, prompt: &prompt, correct_feedback: feedback("feedbackCorrect"), incorrect_feedback: feedback("feedbackIncorrect") }, choices, correct > 1 || s(it, "type") == "MULTIPLE_RESPONSE");
             // Text waiting for a slide introduces the question: they share one, when it all fits.
             let merged = (!self.cur.is_empty() && self.cur.iter().all(|p| matches!(p, Piece::Text { .. })))
                 .then(|| html::place(&locale, self.cur.clone(), 0.0, html::MAX_SCROLL_H))
@@ -1454,11 +1982,17 @@ impl<'c, 'a> Lesson<'c, 'a> {
                 }
                 slide
             });
+            if b["settings"]["requireCorrectAnswer"].as_bool() != Some(true) {
+                self.gating.any_answer.extend(slide["id"].as_str().map(str::to_owned));
+            }
             let pairs = answers.iter().zip(slide["question"]["choices"].as_array().into_iter().flatten()).map(|(a, c)| json!({ "riseId": s(a, "id"), "id": c["id"] })).collect();
             self.record(b, "slide", Some(&slide), pairs);
             self.slides.push(slide);
             self.cx.has_quiz = true;
             return;
+        }
+        if let Some(above) = self.above.last_mut() {
+            above.quiz = false;
         }
         let list: String = choices.iter().map(|c| format!("<li>{}</li>", model::escape(&c.text))).collect();
         let kept = self.text(&format!("<p>{}</p><ul>{list}</ul>", model::escape(&prompt)));
@@ -1663,7 +2197,8 @@ mod tests {
         let text = block("text", "paragraph", json!([{ "paragraph": "<p>Plain</p>" }]));
         let empty = block("gallery", "carousel", json!([{ "nothing": 1 }]));
         let got = import_of(&one_lesson(vec![text, tabs, q, empty]), &[]);
-        let o = &got.origin;
+        // The blocks' entries; those about rules (`rule`) follow them.
+        let o: Vec<_> = got.origin.iter().filter(|e| e["rule"].is_null()).collect();
         let pick = |k: &str| o.iter().map(|e| e[k].as_str().unwrap_or("")).collect::<Vec<_>>();
         assert_eq!(pick("type"), ["text/paragraph", "interactive/tabs", "knowledgeCheck/multiple choice", "gallery/carousel"]);
         assert_eq!(pick("outcome"), ["converted", "slide", "slide", "lost"]);
@@ -1803,7 +2338,8 @@ mod tests {
         let free = restricted(json!({ "navigationMode": "free", "exportSettings": { "completionPercentage": 60 } }));
         assert_eq!(free.course.navigation.mode, NavigationMode::Free);
         assert!(free.course.slides().all(|s| s.base.triggers.is_empty()));
-        assert_eq!(free.course.completion.as_ref().unwrap().course_rules, [CourseCompletionRule::PercentViewed { minimum: 60.0 }]);
+        // One lesson: 60% of the lessons is that lesson.
+        assert_eq!(free.course.completion.as_ref().unwrap().course_rules, [CourseCompletionRule::AllSlides]);
         let odd = restricted(json!({ "navigationMode": "zigzag" }));
         assert_eq!(odd.course.navigation.mode, NavigationMode::Linear);
         assert!(odd.notes.iter().any(|n| n.contains("zigzag")), "{:?}", odd.notes);

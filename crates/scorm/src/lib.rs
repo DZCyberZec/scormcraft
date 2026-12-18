@@ -78,6 +78,7 @@ pub fn import_with_language(bytes: &[u8], max_expanded: u64, language: Option<&s
         lossless::Embedded::Course(course) => {
             let scorm_version = manifest::read(&pkg).ok().map(|m| m.version);
             let (course, assets) = lossless::take_files(&pkg, *course).map_err(|error| ImportError::Invalid { error, notes: notes.clone() })?;
+            resume_note(&course, &mut notes);
             return Ok(Imported { course, assets, notes, kind: ImportKind::Lossless, scorm_version, origin: Vec::new() });
         }
         lossless::Embedded::Unusable(why) => notes.push(why),
@@ -101,6 +102,7 @@ pub fn import_with_language(bytes: &[u8], max_expanded: u64, language: Option<&s
             match Course::from_value(built.course) {
                 Ok(course) => {
                     notes.extend(built.notes);
+                    resume_note(&course, &mut notes);
                     return Ok(Imported { course, assets: built.assets, notes, kind: ImportKind::Converted, scorm_version, origin: built.origin });
                 }
                 Err(error) => notes.push(format!("The Rise course data failed validation ({error}); the package's own pages were converted instead.")),
@@ -111,12 +113,41 @@ pub fn import_with_language(bytes: &[u8], max_expanded: u64, language: Option<&s
     let (built, scorm_version) = (build::build(&pkg, &manifest)?, Some(manifest.version));
     notes.extend(built.notes);
     match Course::from_value(built.course) {
-        Ok(course) => Ok(Imported { course, assets: built.assets, notes, kind: ImportKind::Converted, scorm_version, origin: built.origin }),
+        Ok(course) => {
+            resume_note(&course, &mut notes);
+            Ok(Imported { course, assets: built.assets, notes, kind: ImportKind::Converted, scorm_version, origin: built.origin })
+        }
         Err(error) => {
             notes.push("The converted course failed validation.".into());
             Err(ImportError::Invalid { error, notes })
         }
     }
+}
+
+/// Say so when a learner's progress nears what SCORM 1.2 can keep (4096 characters).
+fn resume_note(course: &Course, notes: &mut Vec<String>) {
+    let limit = scormcraft_player::lms::Api::Scorm12.suspend_limit();
+    let (all, kept) = scormcraft_player::lms::resume_sizes(course);
+    if all <= limit * 3 / 4 {
+        return;
+    }
+    let (it, en) = if kept > limit {
+        (
+            "La ripresa di questo corso non sta nei 4096 caratteri di SCORM 1.2: punteggio e completamento possono non essere salvati. Esporta in SCORM 2004 o dividi il corso.",
+            "This course's resume data does not fit SCORM 1.2's 4096 characters: score and completion may not be saved. Export as SCORM 2004 or split the course.",
+        )
+    } else if all > limit {
+        (
+            "In SCORM 1.2 la ripresa di questo corso viene ridotta verso la fine: punteggio, tentativi e completamento restano, ma alcune pagine possono chiedere di essere rifatte. SCORM 2004 non ha questo limite.",
+            "In SCORM 1.2 this course's resume data is trimmed towards the end: score, attempts and completion are kept, but some pages may ask to be done again. SCORM 2004 has no such limit.",
+        )
+    } else {
+        (
+            "La ripresa di questo corso è vicina al limite di SCORM 1.2 (4096 caratteri): aggiungendo pagine o domande il dettaglio di ripresa si ridurrà.",
+            "This course's resume data is close to SCORM 1.2's limit (4096 characters): with more pages or questions its detail will be trimmed.",
+        )
+    };
+    notes.push(model::tr(course.metadata.language.as_str(), it, en).to_owned());
 }
 
 #[cfg(test)]

@@ -102,6 +102,7 @@ Il builder oggi crea il suo stato con `creaBuilder({ corso })` (`experiments/ux-
 - **Server:** `PUT /api/v1/tenants/{tenant}/courses/{id}` con `{ revision, course }`; una revisione più nuova dà `409` (`apps/server/src/courses.rs:79-87`, `crates/api/src/lib.rs:216-221`). In quel caso il builder rilegge il corso e riapplica le patch: quelle con `prima` ancora valido passano, le altre sono mostrate come conflitto.
 - **Riapertura:** si ricalcola la vista. Nessun file aggiuntivo serve. Facoltativo, solo se si decide la modifica all'importatore: `course.origine.json` accanto a `course.json` con le corrispondenze id Rise ↔ id SCORMCraft e il tipo d'interazione (punto preciso in `IMPORTAZIONE.md` §4); il builder lo usa solo per mostrare "Fisarmonica" invece di "Interazione a voci".
 - **Prima di salvare:** validazione completa; un corso non valido non si scrive.
+- **Nello spike:** ogni salvataggio mette da parte il contenuto precedente (`versioni/`, ultimi 20) e `POST /api/corsi/<id>/recupera` lo rimette, con controllo di revisione; le scelte di chi forma sui «Continua» non applicati stanno in `origine.json`, non nel corso. Forma delle richieste in `README.md`.
 
 ## 6. Uscita SCORM 1.2
 

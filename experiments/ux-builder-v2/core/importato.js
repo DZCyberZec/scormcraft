@@ -125,22 +125,33 @@ function testo(b) {
   return { tipo: /<(ul|ol)\b/.test(html) ? 'elenco' : eTitolo(b) ? 'titolo' : 'testo', id: b.id, campo: `content/${lingua}`, parti: parti(html) };
 }
 
-const servizio = (b) => b.a11y?.role === 'tablist' || (b.type === 'button' && b.action?.type !== 'openUrl');
+const servizio = (b, verso) => b.a11y?.role === 'tablist' || (b.type === 'button' && b.action?.type !== 'openUrl' && !verso?.has(b.id));
+// I pulsanti che portano a un'altra pagina: con l'azione, o (navigazione ristretta) con una regola al clic.
+// id pulsante -> { pagina, seAperta } (seAperta: porta lì solo se quella lezione è già stata raggiunta).
+function destinazioni(s) {
+  const out = new Map(tutti(s.blocks ?? []).filter((b) => b.type === 'button' && b.action?.type === 'goToSlide').map((b) => [b.id, { pagina: b.action.target }]));
+  for (const t of s.triggers ?? []) {
+    const a = t.event.type === 'click' && t.actions.find((x) => x.type === 'goToSlide');
+    if (a) out.set(t.event.targetId, { pagina: a.slideId, seAperta: Boolean(t.conditions?.length) });
+  }
+  return out;
+}
 
-function oggetto(b) {
+function oggetto(b, verso) {
   if (b.type === 'text') return testo(b);
+  if (b.type === 'button' && verso?.has(b.id)) return { tipo: 'collegamento', id: b.id, campo: `label/${primo(b.label)}`, verso: verso.get(b.id) };
   if (b.type === 'image') return { tipo: 'immagine', id: b.id, src: b.src, file: 'src', ...(b.alt && { campo: `alt/${primo(b.alt)}` }) };
   if (b.type === 'video') return { tipo: 'video', id: b.id, src: b.src, file: 'src', ...(b.captions && { sottotitoli: Object.keys(b.captions) }) };
   if (b.type === 'shape') return { tipo: 'separatore', id: b.id };
   if (b.type === 'button' && b.action?.type === 'openUrl' && String(b.action.target).startsWith('media/'))
     return { tipo: 'allegato', id: b.id, src: b.action.target, file: 'action/target', campo: `label/${primo(b.label)}` };
   if (b.type === 'container' || b.type === 'scroll-panel') {
-    const interni = (b.children ?? b.innerBlocks ?? []).filter((x) => !servizio(x));
+    const interni = (b.children ?? b.innerBlocks ?? []).filter((x) => !servizio(x, verso));
     const tipo = b.background && b.border ? 'avviso' : b.layout === 'row' && interni.some((x) => x.type === 'image') ? 'immagine-testo' : 'gruppo';
     // Una carta da girare: un retro nascosto e il pulsante che la gira.
     const tutti = b.children ?? b.innerBlocks ?? [];
     const carta = tutti.some((x) => x.initialState === 'hidden') && tutti.some((x) => x.type === 'button');
-    const dentro = interni.map((x) => ({ ...oggetto(x), ...(carta && { faccia: x.initialState === 'hidden' ? 'Retro' : 'Fronte' }) }));
+    const dentro = interni.map((x) => ({ ...oggetto(x, verso), ...(carta && { faccia: x.initialState === 'hidden' ? 'Retro' : 'Fronte' }) }));
     return { tipo, id: b.id, dentro, ...(tipo === 'avviso' && { bordo: b.border.color, fondo: b.background.color }) };
   }
   return { tipo: 'sconosciuto', id: b.id, nome: b.type };
@@ -212,13 +223,41 @@ function pagina(s) {
     return {
       ...base, tipo: tablist ? 'voci' : 'punti', titolo: intestazione(s.blocks),
       testa: testa && { id: testa.id, campo: `content/${primo(testa.content)}`, k: 2 }, // <p>titolo</p>: il testo è il pezzo 2
-      blocchi: tablist ? [] : contenuto(s.blocks).filter((b) => b.type === 'image').map(oggetto),
+      blocchi: tablist ? [] : contenuto(s.blocks).filter((b) => b.type === 'image').map((b) => oggetto(b)),
       voci: s.layers.map(voce),
       chiudi: tutti(s.layers.flatMap((l) => l.blocks)).filter((b) => b.type === 'button' && chiusure.has(b.id)).map(pulsante),
     };
   }
   if (s.backgroundStack) return { ...base, tipo: 'sfondo', blocchi: contenuto(s.blocks ?? []).filter((b) => b.type === 'text').map(testo) };
-  return { ...base, tipo: 'contenuto', componibile: true, blocchi: radice(s).filter((b) => !servizio(b)).map(oggetto) };
+  // La pagina del punteggio di un quiz finale (rise.rs): la scrive il player, qui non c'è niente da cambiare.
+  if (s.type === 'results') return { ...base, tipo: 'risultati', blocchi: [] };
+  const verso = destinazioni(s);
+  return { ...base, tipo: 'contenuto', componibile: true, blocchi: radice(s).filter((b) => !servizio(b, verso)).map((b) => oggetto(b, verso)) };
+}
+
+// Quando si apre un pulsante che porta a una pagina (ponte `porta_pulsante`, rise.rs `hold_jumps`): la frase da aggiungere.
+export function condizioneSalto(corso, daPagina, { pagina: verso, seAperta }) {
+  if (!seAperta) return '';
+  const pagine = corso.scenes.filter((sc) => !ePresentazione(sc)).flatMap((sc) => sc.slides.map((s) => s.id));
+  return pagine.indexOf(verso) === pagine.indexOf(daPagina) + 1 ? 'Si apre quando questa pagina è completata.'
+    : 'Il corso non lascia saltare avanti: si apre solo quando quella pagina è già stata raggiunta.';
+}
+
+// I commenti per risposta sono scritti per certe risposte corrette: se cambiano, chi studia può leggere il contrario
+// dell'esito. `risposte` = [{ id, feedback (campo del commento) }]; `appunto` = { giuste: per quali erano scritti o
+// controllati, vecchi?: i testi svuotati da poi riconoscere se «Annulla» li rimette }.
+export const risposteGiuste = (corso, risposte) => risposte.filter((r) => valore(corso, r.id, 'correct')).map((r) => r.id).sort().join(' ');
+export const commentiDi = (corso, risposte) => risposte.map((r) => r.feedback && valore(corso, r.id, r.feedback)).filter((t) => t?.trim());
+export function commentiDaRivedere(corso, risposte, appunto) {
+  if (!appunto || appunto.giuste === risposteGiuste(corso, risposte)) return false;
+  return commentiDi(corso, risposte).some((t) => !appunto.vecchi || appunto.vecchi.includes(t));
+}
+// Domande a una sola risposta che, rifatte le modifiche dopo un conflitto, non ne avrebbero una sola corretta: i loro
+// «correct» vanno insieme, o si applicano tutti o nessuno.
+export function scelteSpaiate(corso, modifiche) {
+  return corso.scenes.flatMap((s) => s.slides)
+    .filter((s) => s.question?.choices && !s.question.allowMultiple && s.question.choices.filter((c) => c.correct).length !== 1)
+    .flatMap((s) => modifiche.filter((m) => m.campo === 'correct' && s.question.choices.some((c) => c.id === m.id)));
 }
 
 // Cambiare il titolo di una voce cambia tutte le sue copie: livello, pulsanti di ogni riga, nomi e titolo ripetuto.
@@ -335,9 +374,20 @@ export function nomeRise(tipo = '') {
   return famiglie[famiglia] ?? tipo;
 }
 
+// Le regole del corso dette dall'importatore (voci `rule` di origine.json): punteggio, completamento, «Continua» non applicati.
+export const regole = (origine = []) => origine.filter((o) => o.rule);
+// Il completamento com'è adesso nel corso, in parole.
+export function completamentoInParole(corso) {
+  const dette = (corso.completion?.courseRules ?? [{ type: 'allSlides' }]).map((r) => ({
+    allSlides: () => 'tutte le pagine viste', percentViewed: () => `almeno il ${r.minimum}% delle pagine viste`,
+    slidesVisited: () => `almeno ${r.minimum} pagine viste`, scoreAtLeast: () => `punteggio di almeno ${r.minimum}%`,
+  }[r.type] ?? (() => 'una regola impostata in Studio'))());
+  return dette.join(corso.completion?.logicOperator === 'any' ? ' oppure ' : ' e ');
+}
+
 // Il riepilogo per chi forma: per ogni blocco originale di Rise, che cosa è diventato nel builder.
 export function riepilogo(origine) {
-  return origine.map((o) => {
+  return origine.filter((o) => !o.rule).map((o) => { // le voci rule/* non sono blocchi: `regole`
     const nome = nomeRise(o.type);
     const esito = o.outcome === 'lost' ? { stato: 'perso', testo: 'Non importato.' }
       : o.outcome === 'partial' ? { stato: 'in parte', testo: 'Convertito in parte: il contenuto c\'è, senza l\'interazione o l\'impaginazione originale.' }
@@ -347,6 +397,44 @@ export function riepilogo(origine) {
       : { stato: 'convertito', testo: 'Testi e file modificabili; il blocco si sposta, duplica ed elimina.' };
     return { lezione: o.lesson, blocco: o.block, tipo: nome, idRise: o.riseId, ...esito };
   });
+}
+
+// --- «Avanti»: che cosa aspetta davvero ogni pagina (crates/player: trigger di blocco e protezione dei video) ---
+// null se nessun blocco acceso tiene la pagina; altrimenti gli id di video e audio da finire e se c'è altro da fare.
+export function attesa(corso, s) {
+  const accesi = (s.triggers ?? []).filter((t) => t.enabled !== false);
+  if (!accesi.some((t) => t.actions.some((a) => a.type === 'lockNavigation'))) return null;
+  const eventi = accesi.filter((t) => t.actions.some((a) => a.type === 'unlockNavigation')).map((t) => t.event);
+  return { media: new Set(eventi.filter((e) => e.type === 'mediaComplete').map((e) => e.objectId)), altro: eventi.some((e) => e.type !== 'mediaComplete') };
+}
+const slideCon = (corso, id) => corso.scenes.flatMap((sc) => sc.slides).find((s) => tutti([...(s.blocks ?? []), ...(s.layers ?? []).flatMap((l) => l.blocks ?? [])]).some((b) => b.id === id));
+// La frase sotto un video o un audio: che cosa succede con «Avanti» con il corso com'è adesso.
+export function avantiMedia(corso, blockId) {
+  const s = slideCon(corso, blockId);
+  if (!s) return '';
+  const video = trova(corso, blockId).type === 'video', cosa = video ? 'questo video' : 'questo audio';
+  const a = attesa(corso, s), protezione = corso.navigation?.videoGuard ?? 'off';
+  const intera = 'conta l\'intera durata sullo schermo, anche se si salta o si accelera';
+  if (a?.media.has(blockId)) {
+    const resto = a.altro || a.media.size > 1 ? ' e non è fatto anche il resto che la pagina chiede' : '';
+    return `«Avanti» resta bloccato finché ${cosa} non è finito${resto}${video && protezione === 'always' ? `; ${intera}` : ''}.`;
+  }
+  if (video && protezione === 'always') return `«Avanti» aspetta ${cosa}: ${intera} (protezione dei video «Sempre»).`;
+  if (video && protezione === 'mobile') return `Su telefono e tablet «Avanti» aspetta la durata di ${cosa}; su computer no.`;
+  return `«Avanti» non aspetta ${cosa}: si può andare avanti senza ${video ? 'guardarlo' : 'ascoltarlo'}.`;
+}
+// Il riassunto di oggi per le impostazioni: in quante pagine «Avanti» aspetta un video, un audio, altro.
+export function attese(corso) {
+  const out = { video: 0, audio: 0, altro: 0 };
+  for (const s of corso.scenes.flatMap((sc) => sc.slides)) {
+    const a = attesa(corso, s);
+    if (!a) continue;
+    const tipi = [...a.media].map((id) => trova(corso, id).type);
+    if (tipi.includes('video')) out.video++;
+    if (tipi.includes('audio')) out.audio++;
+    if (a.altro) out.altro++;
+  }
+  return out;
 }
 
 // L'oggetto con quell'id, ovunque nel corso; deve essere uno solo.
@@ -406,7 +494,7 @@ export function vuoti(corso, base, origine = []) {
     l.pagine.forEach((p, n) => {
       const blocchi = (bs) => {
         for (const b of bs.flatMap(foglie)) {
-          if (b.tipo === 'allegato') controlla(b.id, b.campo, 'il campo «Etichetta del pulsante»', n + 1);
+          if (b.tipo === 'allegato' || b.tipo === 'collegamento') controlla(b.id, b.campo, 'il campo «Etichetta del pulsante»', n + 1);
           b.parti?.forEach((x) => {
             if (!x.eco && x.frammenti) controlla(b.id, b.campo, `il campo «${{ titolo: 'Titolo', elenco: 'Voce di elenco' }[b.tipo] ?? 'Testo'}»`, n + 1, x.k);
           });

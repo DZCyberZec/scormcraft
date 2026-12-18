@@ -24,8 +24,9 @@ export function f4() {
   return `${RADICE}../../${riga.split('\t')[1]}`;
 }
 
-export async function ponte(porta, corsi) {
-  const p = spawn('python3', ['-I', `${SPIKE}ponte/ponte.py`, '--porta', String(porta)], { env: { ...process.env, CORSI_DIR: corsi, SCORMCRAFT_BIN: BIN, SCORMCRAFT_PLAYER_DIR: PLAYER }, stdio: ['ignore', 'pipe', 'inherit'] });
+// PONTE=<ponte.py di un altro albero> per confrontare il «prima»: il ponte serve l'interfaccia che ha accanto.
+export async function ponte(porta, corsi, script = process.env.PONTE ?? `${SPIKE}ponte/ponte.py`) {
+  const p = spawn('python3', ['-I', script, '--porta', String(porta)], { env: { ...process.env, CORSI_DIR: corsi, SCORMCRAFT_BIN: BIN, SCORMCRAFT_PLAYER_DIR: PLAYER }, stdio: ['ignore', 'pipe', 'inherit'] });
   await new Promise((ok, no) => { p.stdout.once('data', ok); p.once('exit', () => no(new Error('ponte non partito'))); });
   return { base: `http://127.0.0.1:${porta}`, async spegni() { const fine = new Promise((r) => p.once('exit', r)); p.kill(); await fine; } };
 }
@@ -44,4 +45,21 @@ export function differenze(a, b, dove = '') {
   if (a && b && typeof a === 'object' && typeof b === 'object')
     return [...new Set([...Object.keys(a), ...Object.keys(b)])].flatMap((k) => differenze(a[k], b[k], `${dove}/${k}`));
   return [[dove, a, b]];
+}
+
+// Dove Rise teneva chiuso «Continua», «Avanti» del player si apre solo dopo aver aperto ogni voce e girato ogni carta:
+// si preme il pulsante di ciascuna (la sua etichetta: nome della scheda, o numero del punto sull'immagine) e il suo «Chiudi».
+export async function apriParti(s, premi) {
+  if (!(s.triggers ?? []).some((t) => t.actions.some((x) => x.type === 'lockNavigation' || x.operator === 'add' || x.type === 'unlockNavigation'))) return;
+  const tutti = [s, ...(s.layers ?? [])].flatMap(blocchi), regole = [s, ...(s.layers ?? [])].flatMap((x) => x.triggers ?? []);
+  const etichetta = (id) => { const b = tutti.find((x) => x.id === id); return b.label[Object.keys(b.label)[0]]; };
+  for (const l of s.layers ?? []) {
+    const apre = regole.find((t) => t.event.type === 'click' && t.actions.some((x) => x.type === 'showLayer' && x.layerId === l.id));
+    if (!apre) continue;
+    await premi(etichetta(apre.event.targetId));
+    const chiude = blocchi(l).find((b) => regole.some((t) => t.event.targetId === b.id && t.actions.some((x) => x.type === 'hideLayer')));
+    if (chiude) await premi(etichetta(chiude.id));
+  }
+  const carte = new Set(regole.filter((t) => t.event.type === 'stateChange' && t.event.state === 'selected' && t.actions.some((x) => x.type === 'unlockNavigation' || x.operator === 'add')).map((t) => t.event.targetId));
+  for (const id of carte) await premi(etichetta(id));
 }

@@ -1,0 +1,31 @@
+/* Pagina «Aggiorna un corso Rise». Colori e pulsanti sono quelli del builder (token.css, base.css). */
+body { display: flex; flex-direction: column; }
+.f-barra { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: var(--s2) var(--s4); border-bottom: 1px solid var(--linea); }
+.f-barra h1 { font: 600 18px var(--serif); }
+.f-barra a { text-decoration: none; }
+#stato { margin-left: auto; color: var(--inchiostro-2); }
+.f-errore { margin: 0; padding: var(--s2) var(--s4); background: var(--terracotta-tinta); color: var(--terracotta); font-weight: 600; }
+.f-app { flex: 1; min-height: 0; display: grid; grid-template-columns: 260px 1fr; }
+.f-indice { overflow: auto; padding: var(--s3); border-right: 1px solid var(--linea); display: flex; flex-direction: column; gap: var(--s3); }
+.f-indice select { display: block; width: 100%; min-height: var(--bersaglio); }
+.f-indice nav { display: flex; flex-direction: column; gap: 2px; }
+.f-indice nav .btn { justify-content: flex-start; text-align: left; }
+.f-indice nav .btn[aria-current="true"] { background: var(--abete-tinta); color: var(--abete); font-weight: 700; }
+.f-nascosto { position: absolute; width: 1px; height: 1px; opacity: 0; }
+label.btn:focus-within { outline: 3px solid var(--abete); }
+.f-contenuto { overflow: auto; padding: var(--s4); }
+.f-blocco { max-width: 760px; margin: 0 auto var(--s4); padding: var(--s4); background: var(--foglio); border: 1px solid var(--linea); border-radius: var(--r-l); }
+.f-blocco h2 { font-size: 13px; color: var(--inchiostro-2); }
+.f-campo { margin-top: var(--s3); }
+.f-nome { display: flex; gap: var(--s2); align-items: center; font-size: 12.5px; font-weight: 600; color: var(--inchiostro-2); }
+.f-testo { min-height: var(--bersaglio); padding: 8px 12px; border: 1px solid var(--bordo); border-radius: var(--r-m); overflow-wrap: anywhere; }
+.f-cambiato .f-testo, .f-cambiato img { outline: 2px solid #B45309; }
+.f-campo img { display: block; max-width: 100%; max-height: 220px; margin: var(--s1) 0 var(--s2); }
+.f-scelta { display: flex; gap: var(--s2); align-items: center; min-height: var(--bersaglio); }
+.f-nota { color: var(--inchiostro-2); margin-top: var(--s2); }
+.f-prova { width: 94vw; height: 92vh; max-width: none; padding: var(--s3); border: 1px solid var(--bordo); border-radius: var(--r-l); }
+.f-prova[open] { display: flex; flex-direction: column; gap: var(--s2); }
+.f-prova iframe { flex: 1; border: 1px solid var(--linea); }
+@media (max-width: 760px) { .f-app { grid-template-columns: 1fr; } .f-indice { max-height: 40vh; } }
+.f-testo { contain: paint; } /* uno style del corso non esce dal riquadro */
+.f-sbagliato { outline: 3px solid #B91C1C; }

@@ -18,7 +18,7 @@ use serde_json::Value;
 use crate::archive::Package;
 use crate::build::Ctx;
 use crate::model::{self, MediaKind};
-use scormcraft_core::schema::{Block, BlockKind, FlowItem, FlowJustify, Position, Size, Sizing};
+use scormcraft_core::schema::{Block, BlockKind, ButtonAction, FlowItem, FlowJustify, Position, Size, Sizing};
 use scormcraft_core::{CaptionSrc, LocaleKey};
 use crate::xml;
 
@@ -77,6 +77,7 @@ pub(crate) enum Piece {
     Aside { src: String, alt: String, image_left: bool, image_h: f64, text: Vec<Piece>, height: f64 },
     /// A file to download: its name and asset path.
     Download { name: String, src: String },
+    Button { label: String, action: ButtonAction },
 }
 
 /// A parsed page, kept so items that share a launch file parse it once.
@@ -148,6 +149,18 @@ fn page_title(doc: &Html, body: ElementRef) -> String {
 
 fn squash(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// `html` without the inline tags, opening or closing, at its end. Text is escaped, so `<` only starts a tag.
+fn before_inline_tags(mut html: &str) -> &str {
+    while let Some((rest, tag)) = html.strip_suffix('>').and_then(|h| h.rsplit_once('<')) {
+        let name = tag.trim_start_matches('/').split(' ').next().unwrap_or("");
+        if !matches!(name, "strong" | "em" | "u" | "sub" | "sup" | "a") {
+            break;
+        }
+        html = rest;
+    }
+    html
 }
 
 /// Why the page needs to be kept as is, if it does.
@@ -264,9 +277,9 @@ impl Walk<'_, '_> {
 
     fn text(&mut self, t: &str) {
         let s = squash(t);
-        // After a tag no space is added, unless it closes an inline one: `<strong>A:</strong> B` keeps it.
-        let after_inline = ["</strong>", "</em>", "</u>", "</a>", "</sub>", "</sup>"].iter().any(|t| self.html.ends_with(t));
-        let gap_before = t.starts_with(char::is_whitespace) && !self.html.is_empty() && !self.html.ends_with(' ') && (after_inline || !self.html.ends_with('>'));
+        // A space stays when words come before it on the same line, whatever inline tags sit in between.
+        let before = before_inline_tags(&self.html);
+        let gap_before = t.starts_with(char::is_whitespace) && !before.is_empty() && !before.ends_with([' ', '>']);
         if s.is_empty() {
             if gap_before {
                 self.html.push(' ');
@@ -463,7 +476,7 @@ fn piece_h(p: &Piece) -> f64 {
         Piece::Image { .. } => IMAGE_H,
         Piece::Media { kind: MediaKind::Video, .. } => VIDEO_H,
         Piece::Media { kind: MediaKind::Audio, .. } => AUDIO_H,
-        Piece::Download { .. } => model::FILE_BUTTON_H,
+        Piece::Download { .. } | Piece::Button { .. } => model::FILE_BUTTON_H,
         Piece::Aside { height, .. } => *height,
     }
 }
@@ -499,6 +512,7 @@ fn piece_block(locale: &str, piece: Piece, y: f64, h: f64) -> Option<Block> {
         }
         Piece::Image { src, alt } => model::image_block(locale, &src, &alt, y, IMAGE_W * h / IMAGE_H, h),
         Piece::Download { name, src } => model::file_button(locale, &name, &src, y),
+        Piece::Button { label, action } => Some(model::row_button(locale, &label, action, y)),
         Piece::Media { kind, src, captions } => {
             // With subtitles the player shows their transcript beside the video: the block is wider by that much.
             let video_w = if captions.is_some() { model::CONTENT_W } else { VIDEO_W * h / VIDEO_H };
@@ -681,6 +695,35 @@ mod tests {
         match o {
             Outcome::Slides(s) => s,
             Outcome::Preserve(why) => panic!("unexpected preserve: {why}"),
+        }
+    }
+
+    #[test]
+    fn spaces_around_inline_tags_never_glue_words() {
+        let (_, mut cx) = run(&[("p/page.html", "<p>x</p>")], "p/page.html", "T");
+        let shown = |html: &str| Html::parse_fragment(html).root_element().text().collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ");
+        for source in [
+            "uno<strong> </strong>due",
+            "uno<strong>&nbsp;</strong>due",
+            "uno<em> </em>due",
+            "uno<strong><em>&nbsp;</em></strong>due",
+            "uno<span> </span>due",
+            "uno<strong> due</strong>",
+            "uno<em>&nbsp;due</em>",
+            "uno<a href=\"https://x.test/\"> due</a>",
+            "<strong>uno</strong><u> </u>due",
+            "uno <strong> </strong> due",
+        ] {
+            let (pieces, _) = fragment(&mut cx, "p/page.html", &format!("<p>{source}</p>"));
+            let [Piece::Text { html, .. }] = &pieces[..] else { panic!("{source}: one text block") };
+            assert_eq!(shown(html), "uno due", "{source} -> {html}");
+            assert!(!html.contains("  "), "{source} -> {html}");
+        }
+        // No space appears where the source has none, nor at the start of a paragraph.
+        for (source, want) in [("u<strong>no</strong>", "<p>u<strong>no</strong></p>"), ("<strong> uno</strong>", "<p><strong>uno</strong></p>")] {
+            let (pieces, _) = fragment(&mut cx, "p/page.html", &format!("<p>{source}</p>"));
+            let [Piece::Text { html, .. }] = &pieces[..] else { panic!("{source}: one text block") };
+            assert_eq!(html, want, "{source}");
         }
     }
 

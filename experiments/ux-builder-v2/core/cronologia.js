@@ -37,6 +37,12 @@ export function creaCronologia(iniziale, { limite = 200, finestraMs = Infinity, 
       return true;
     },
     chiudiGruppo() { gruppoAperto = null; },
+    // Lo stesso stato detto in un altro modo (dopo un salvataggio cambia la base): il passo resta quello, niente si fonde con esso.
+    sostituisci(valore) {
+      pila[i] = { ...pila[i], valore };
+      gruppoAperto = null;
+      notifica();
+    },
     annulla() {
       if (i === 0) return { ok: false, errore: 'Niente da annullare' };
       const e = pila[i];

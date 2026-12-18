@@ -7,7 +7,7 @@ import { copyFileSync, cpSync, rmSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename } from 'node:path';
 import { avvia, attesa, verifica, riepilogo, selezionaTutto } from '../../ux-builder-v2/prove/collaudo/cdp.mjs';
-import { LOCALE, ponte, scatta, leggi, python, corsoZip, differenze, blocchi } from './comune.mjs';
+import { LOCALE, ponte, scatta, leggi, python, corsoZip, differenze, blocchi, apriParti } from './comune.mjs';
 import { servi } from './statico.mjs';
 
 const [origine, harness] = process.argv.slice(2);
@@ -268,6 +268,7 @@ for (const [nome, w, h] of [['desktop', 1440, 900], ['telefono', 390, 844]]) {
       await b.js(`(async()=>{const v=[...${D}.querySelectorAll('.scormcraft-viewport video')].find(v=>v.duration>0); v.currentTime=v.duration-0.3; await v.play()})()`);
       await forse(`[...${D}.querySelectorAll('.scormcraft-viewport video')].some(v=>v.ended)`);
     }
+    await apriParti(s, premi);
     if (s.type === 'quiz') {
       const mia = s.id === quizId;
       if (mia) { visti.bloccata = await avantiBloccato(); await scatta(b, `editor-player-${nome}-domanda`); }

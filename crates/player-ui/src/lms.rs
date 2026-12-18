@@ -69,7 +69,7 @@ impl Lms {
 
     /// A session with the LRS an xAPI launch named, and where the learner was.
     pub fn from_xapi(start: XapiStart, course: Arc<Course>) -> (Lms, Resume) {
-        let state = start.saved_state().and_then(lms::decode_state);
+        let state = start.saved_state().and_then(|text| lms::decode_state(text, &course));
         let link = Link::open(start, course);
         let lms = Lms { backend: Backend::Xapi(link), started_ms: now_ms(), finished: Rc::new(Cell::new(false)) };
         (lms, Resume { state, location: None })
@@ -90,12 +90,12 @@ impl Lms {
 
     /// What the LMS kept from the last launch. (An xAPI session reads it
     /// before the player starts: see [`Lms::from_xapi`].)
-    pub fn resume(&self) -> Resume {
+    pub fn resume(&self, course: &Course) -> Resume {
         let Backend::Scorm { api, .. } = &self.backend else { return Resume::default() };
         let (location, suspend) = lms::resume_elements(*api);
         let [_, _, get, ..] = lms::api_calls(*api);
         let read = |element: &str| self.call(get, &[element]).filter(|v| !v.is_empty());
-        Resume { state: read(suspend).and_then(|text| lms::decode_state(&text)), location: read(location) }
+        Resume { state: read(suspend).and_then(|text| lms::decode_state(&text, course)), location: read(location) }
     }
 
     /// Tell the LMS where the learner stands, and save it.

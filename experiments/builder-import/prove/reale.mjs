@@ -138,7 +138,7 @@ verifica('C: video (file e impostazioni), punti, tentativi, navigazione, complet
 // --- riepilogo ---
 await clic(`document.querySelector('.imp-riepilogo')`);
 await attendi(`!!document.querySelector('dialog[open] .imp-tabella')`);
-verifica('riepilogo: una riga per blocco originale', (await b.js(`document.querySelectorAll('.imp-tabella tbody tr').length`)) === origine.length, `${origine.length} blocchi`);
+verifica('riepilogo: una riga per blocco originale', (await b.js(`document.querySelectorAll('.imp-tabella tbody tr').length`)) === origine.filter((o) => !o.rule).length, `${origine.filter((o) => !o.rule).length} blocchi`); // le voci `rule` sono regole del corso, non blocchi
 await scatta(b, 'ui-4-riepilogo');
 scrivi('riepilogo.json', JSON.stringify(origine.map((o) => [o.lesson, o.block, o.type, o.outcome]), null, 1));
 await b.tasto('Escape');

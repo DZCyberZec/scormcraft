@@ -919,6 +919,8 @@ impl Player {
             queue.clear();
             return;
         }
+        // The same command may have unlocked Next and left: the page is done as it is left.
+        self.update_slide_completion();
         if push_history {
             self.state.history.push(from);
         }
@@ -1487,6 +1489,9 @@ impl Player {
     /// Close the lightbox, if one is open, and go back to the slide under it
     /// as the learner left it.
     fn close_lightbox(&mut self, fx: &mut Vec<Effect>) {
+        if self.state.lightbox.is_some() {
+            self.update_slide_completion();
+        }
         let Some(away) = self.state.lightbox.take() else { return };
         fx.push(Effect::SlideExited { slide_id: self.current_slide().id().clone() });
         self.remember_layers();
@@ -1855,10 +1860,20 @@ impl Player {
         self.state.answers.retain(|k, _| !assessed.contains(k));
         self.draw_pools();
         self.score_stale = true;
-        let first = self.route().into_iter().find(|&p| {
-            let s = self.slide_at(p);
-            matches!(s.kind, SlideKind::Quiz { .. } | SlideKind::QuizPool { .. }) || s.base.freeform_interaction.is_some()
-        });
+        let quizzes: Vec<usize> = self
+            .route()
+            .into_iter()
+            .filter(|&p| {
+                let s = self.slide_at(p);
+                matches!(s.kind, SlideKind::Quiz { .. } | SlideKind::QuizPool { .. }) || s.base.freeform_interaction.is_some()
+            })
+            .collect();
+        // The first one that scores: a retake isn't about the unscored questions before it.
+        let scored = |p: &usize| {
+            let s = self.slide_at(*p);
+            s.base.freeform_interaction.is_some() || self.questions_on(s).iter().any(|q| q.base.points > 0.0)
+        };
+        let first = quizzes.iter().copied().find(scored).or_else(|| quizzes.first().copied());
         if let Some(pos) = first {
             self.go(pos, true, 0, fx, queue);
         }
@@ -1933,6 +1948,11 @@ impl Player {
             return;
         }
         let slide = self.current_slide();
+        // A page still holding Next until something on it is done isn't done: its
+        // course mustn't complete just because the learner arrived on it.
+        if self.state.nav_lock.forward && unlocks_next(slide) {
+            return;
+        }
         if self.slide_complete(slide) {
             let id = slide.id().clone();
             self.state.completed_slides.insert(id);
@@ -1986,6 +2006,12 @@ impl Player {
             fx.push(Effect::Status { completed, passed, score });
         }
     }
+}
+
+/// Whether something on the slide can open Next again, so a lock on it is a task
+/// still to do rather than a page that simply has no Next (a menu of buttons).
+fn unlocks_next(slide: &Slide) -> bool {
+    slide.base.triggers.iter().filter(|t| t.enabled).flat_map(|t| &t.actions).any(|a| matches!(a, TriggerAction::UnlockNavigation { direction: NavDirection::Next | NavDirection::Both }))
 }
 
 fn effective_revisit(slide: &Slide) -> SlideRevisit {

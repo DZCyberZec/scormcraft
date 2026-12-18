@@ -5723,6 +5723,7 @@ dependencies = [
  "js-sys",
  "regex",
  "scormcraft-core",
+ "scormcraft-i18n",
  "scormcraft-platform",
  "scormcraft-player",
  "serde",

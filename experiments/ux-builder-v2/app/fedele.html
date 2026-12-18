@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScormCraft · Aggiorna un corso Rise</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="stile/token.css">
+<link rel="stylesheet" href="stile/base.css">
+<link rel="stylesheet" href="stile/fedele.css">
+</head>
+<body>
+<noscript>Per aggiornare un corso serve JavaScript attivo.</noscript>
+<header class="f-barra">
+  <a class="btn fantasma" href="index.html">← Builder</a>
+  <h1>Aggiorna un corso Rise</h1>
+  <span id="stato" role="status" aria-live="polite"></span>
+  <button type="button" class="btn" id="annulla">Annulla modifiche</button>
+  <button type="button" class="btn" id="anteprima">Anteprima</button>
+  <button type="button" class="btn" id="salva">Salva</button>
+  <button type="button" class="btn primario" id="esporta">Esporta SCORM 1.2</button>
+</header>
+<p id="errore" class="f-errore" role="alert" hidden></p>
+<div class="f-app">
+  <aside class="f-indice" aria-label="Corso e lezioni">
+    <label class="btn">Carica un corso (.zip)<input type="file" id="carica" accept=".zip" class="f-nascosto"></label>
+    <label>Corsi già caricati<select id="corsi"></select></label>
+    <nav id="lezioni" aria-label="Lezioni"></nav>
+  </aside>
+  <main id="contenuto" class="f-contenuto"></main>
+</div>
+<dialog id="prova" class="f-prova" aria-label="Anteprima del corso">
+  <form method="dialog"><button class="btn">Chiudi anteprima</button></form>
+  <iframe id="cornice" title="Anteprima con il player di Rise" sandbox="allow-scripts allow-same-origin allow-popups" allow="fullscreen"></iframe>
+</dialog>
+<script type="module" src="fedele.js"></script>
+</body>
+</html>

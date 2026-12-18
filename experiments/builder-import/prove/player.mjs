@@ -4,7 +4,7 @@
 // (la protezione video conta il tempo), nessun'altra scorciatoia.
 import { copyFileSync, mkdirSync, rmSync } from 'node:fs';
 import { avvia, attesa, verifica, riepilogo } from '../../ux-builder-v2/prove/collaudo/cdp.mjs';
-import { LOCALE, scatta, python, corsoZip, differenze, blocchi } from './comune.mjs';
+import { LOCALE, scatta, python, corsoZip, differenze, blocchi, apriParti } from './comune.mjs';
 import { servi } from './statico.mjs';
 
 const harness = process.argv[2];
@@ -77,6 +77,7 @@ async function percorri(nome, w, h, risposteAlPrimo) {
       await attesa(300);
       await scatta(b, `player-${nome}-voce`);
     }
+    await apriParti(s, premi);
     if (s.type === 'quiz') {
       for (const t of i === primoQuiz ? risposteAlPrimo : giuste(s)) await premi(t);
       await premi('Invia');

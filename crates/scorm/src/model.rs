@@ -127,13 +127,20 @@ pub const FILE_BUTTON_H: f64 = 56.0;
 pub fn file_button(locale: &str, name: &str, src: &str, y: f64) -> Option<Block> {
     let target = MediaSrc::try_from(src).ok()?.to_string();
     let label = format!("{}{}", tr(locale, "Scarica: ", "Download: "), clip(name, 60));
+    Some(row_button(locale, &label, ButtonAction { kind: ButtonActionType::OpenUrl, target: Some(target) }, y))
+}
+
+/// A button on a line of its own, centred and as wide as its label.
+pub fn row_button(locale: &str, label: &str, action: ButtonAction, y: f64) -> Block {
     let w = (label.chars().count() as f64 * 14.0 + 48.0).clamp(240.0, CONTENT_W).round();
-    let action = ButtonAction { kind: ButtonActionType::OpenUrl, target: Some(target) };
-    let place = (Position { x: ((STAGE_W - w) / 2.0).round(), y }, Size { width: w, height: FILE_BUTTON_H });
-    let mut b = button(locale, &label, &label, Some(action), place);
+    wide_button(locale, label, action, (Position { x: ((STAGE_W - w) / 2.0).round(), y }, Size { width: w, height: FILE_BUTTON_H }))
+}
+
+fn wide_button(locale: &str, label: &str, action: ButtonAction, place: (Position, Size)) -> Block {
+    let mut b = button(locale, label, label, Some(action), place);
     // Reflowed on a phone a button is as tall as its label unless told.
     b.base.flow = Some(FlowItem { min_height: Some(FILE_BUTTON_H), ..Default::default() });
-    Some(b)
+    b
 }
 
 /// A full-width sandboxed HTML embed.

@@ -11,7 +11,8 @@ export function apriDialogo({ titolo, corpo, classe = '', daFocalizzare }) {
       h('button', { type: 'button', classe: 'btn-icona', 'aria-label': 'Chiudi', onClick: () => dialog.close() }, icona('close'))),
     corpo);
   const chiudi = () => dialog.close();
-  dialog.addEventListener('close', () => { dialog.remove(); if (prima?.isConnected) prima.focus(); });
+  // «close» arriva dopo: se chi ha chiuso ha già portato il fuoco altrove (un «Vai al punto»), lì resta.
+  dialog.addEventListener('close', () => { dialog.remove(); if (prima?.isConnected && document.activeElement === document.body) prima.focus(); });
   dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); }); // clic sullo sfondo
   document.body.append(dialog);
   dialog.showModal();

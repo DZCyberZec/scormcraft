@@ -48,6 +48,13 @@ function acceso(p, etichetta, valore, cambia, aiuto) {
 const azione = (ic, testo, fai, attr = {}) => h('button', { type: 'button', classe: 'btn piccolo', onClick: fai, ...attr }, icona(ic, 's'), testo);
 const nota = (testo) => h('p', { classe: 'nota' }, testo);
 
+// Che cosa fa davvero la scelta (operazioni.py `applica_blocchi`, player `guard.rs`) e che cosa succede oggi nel corso.
+function aiutoAttese(c) {
+  const a = I.attese(c), pagine = (n) => `${n} ${n === 1 ? 'pagina' : 'pagine'}`;
+  const oggi = [a.video && `video in ${pagine(a.video)}`, a.audio && `audio in ${pagine(a.audio)}`, a.altro && `domande o parti da aprire in ${pagine(a.altro)}`].filter(Boolean).join(', ');
+  return `${oggi ? `Oggi «Avanti» resta bloccato per: ${oggi}.` : 'Oggi nessun blocco del corso ferma «Avanti».'} Con «Spenta» o «Solo su telefono» il computer non aspetta i video (sul telefono li aspetta la protezione, se scelta); audio, carte, schede e domande restano richiesti finché la navigazione non è «Libera».`;
+}
+
 export function creaPannello(ctx) {
   const corpo = h('div', { classe: 'pannello-corpo' });
   const titolo = h('h2', { id: 'pannello-titolo' }, 'Proprietà');
@@ -124,7 +131,7 @@ export function creaPannello(ctx) {
       return [gruppo('elenco', 'Stile dell\'elenco', [['puntato', 'Puntato'], ['numerato', 'Numerato']], /<ol\b/.test(Object.values(b.content)[0]) ? 'numerato' : 'puntato', (x) => poni(b.id, 'elenco', x))];
     if (tipo === 'separatore')
       return [gruppo('separatore', 'Stile', [['linea', 'Linea'], ['spazio', 'Spazio']], b.opacity === 0 ? 'spazio' : 'linea', (x) => poni(b.id, 'separatore', x))];
-    if (tipo === 'allegato') return pulsante(b);
+    if (tipo === 'allegato' || (tipo === 'collegamento' && b.action)) return pulsante(b);
     return [nota('Questo blocco non ha altre impostazioni: il testo si scrive nella pagina.')];
   }
 
@@ -170,17 +177,20 @@ export function creaPannello(ctx) {
     const tentativi = [...new Set(quiz.map((s) => s.question.maxAttempts ?? c.scoring?.maxAttempts ?? 0))];
     const limite = quiz.some(chiusa);
     const comp = !regola || regola.type === 'allSlides' ? 'pagine' : regola.type === 'percentViewed' ? 'viste' : 'altro';
+    const soglia = c.completion?.courseRules?.find((r) => r.type === 'scoreAtLeast');
     return [
       testoCampo('titolo', 'Titolo del corso', c.metadata.title?.[lingua], (v) => poni('corso', 'titolo', v)),
       menu('lingua', 'Lingua', Object.entries(lingue ?? { [lingua]: lingua }), lingua, (v) => poni('corso', 'lingua', v), { aiuto: 'Cambia la lingua dichiarata del corso (pulsanti e messaggi del player), non traduce i testi.' }),
       menu('navigazione', 'Navigazione', [['free', 'Libera: si salta ovunque'], ['linear', 'In ordine: una pagina dopo l\'altra'], ['locked', 'Bloccata: dal menu solo pagine già viste']], nav.mode ?? 'linear', (v) => poni('corso', 'navigazione', v)),
       acceso('indietro', 'Si può tornare indietro', nav.allowBack !== false, (v) => poni('corso', 'indietro', v ? 'si' : 'no')),
       acceso('indice', 'Mostra il menu del corso', nav.showMenu !== false, (v) => poni('corso', 'indice', v ? 'si' : 'no')),
-      menu('video', 'Protezione dei video', [['off', 'Nessuna'], ['mobile', 'Solo su telefono'], ['always', 'Sempre: avanti a video finito']], nav.videoGuard ?? 'off', (v) => poni('corso', 'video', v)),
-      testoCampo('punteggio', 'Punteggio minimo per superare (%)', c.scoring?.passingScore, (v) => poni('corso', 'punteggio', v), { tipo: 'number', min: 0, max: 100 }),
+      menu('video', 'Protezione dei video', [['off', 'Spenta'], ['mobile', 'Solo su telefono e tablet'], ['always', 'Sempre: «Avanti» dopo la durata intera']], nav.videoGuard ?? 'off', (v) => poni('corso', 'video', v), { aiuto: aiutoAttese(c) }),
+      testoCampo('punteggio', 'Punteggio minimo per superare (%)', c.scoring?.passingScore, (v) => poni('corso', 'punteggio', v), { tipo: 'number', min: 0, max: 100,
+        aiuto: soglia && soglia.minimum !== c.scoring?.passingScore ? `Il completamento chiede a parte un punteggio di almeno ${soglia.minimum}% (regola di Studio): quella non cambia da qui.` : undefined }),
       quiz.length > 0 && testoCampo('tentativi', 'Tentativi per ogni domanda', conta(tentativi, ''), (v) => poni('corso', 'tentativi', v), { tipo: 'number', min: 0, max: 10, spento: limite, aiuto: limite ? 'Questo corso va avanti solo con la risposta giusta: i tentativi restano illimitati.' : tentativi.length > 1 ? 'Oggi le domande hanno valori diversi.' : '0 = illimitati.' }),
-      menu('completamento', 'Il corso è completato quando', [['pagine', 'Sono state viste tutte le pagine'], ['viste', 'È stata vista una parte delle pagine'], ...(comp === 'altro' ? [['altro', 'Regola impostata in Studio']] : [])], comp,
-        (v) => poni('corso', 'completamento', v === 'viste' ? 'viste:80' : 'pagine')),
+      menu('completamento', 'Il corso è completato quando', [['pagine', 'Sono state viste tutte le pagine'], ['viste', 'È stata vista una parte delle pagine'], ...(comp === 'altro' ? [['altro', 'Regola importata o di Studio']] : [])], comp,
+        (v) => poni('corso', 'completamento', v === 'viste' ? 'viste:80' : 'pagine'),
+        { aiuto: `Adesso: ${I.completamentoInParole(c)}.${soglia ? ' La richiesta del punteggio resta anche cambiando questa scelta (si toglie solo in Studio).' : ''}` }),
       comp === 'viste' && testoCampo('percentuale', 'Pagine da vedere (%)', regola.minimum, (v) => poni('corso', 'completamento', `viste:${v}`), { tipo: 'number', min: 1, max: 100 }),
       azione('palette', 'Tema: colori e caratteri', () => apriTema(ctx)),
     ];
@@ -208,7 +218,13 @@ export function creaPannello(ctx) {
       corpo.querySelector(`[data-sezione="${sez}"] [data-p="${p}"]`)?.querySelectorAll('input, select, textarea, button')[Math.max(i, 0)]?.focus();
     }
   }
-  return { el, disegna };
+  // Apre una sezione e mette il fuoco su una proprietà (dal riepilogo: «Apri l'impostazione»).
+  function vai(sez, p) {
+    chiuse.delete(sez);
+    disegna();
+    corpo.querySelector(`[data-sezione="${sez}"] [data-p="${p}"] :is(input, select, textarea, button)`)?.focus();
+  }
+  return { el, disegna, vai };
 }
 
 // --- tema ---

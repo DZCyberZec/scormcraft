@@ -22,6 +22,7 @@ export function montaIntestazione(ctx, contenitore) {
     indice, h('div', { classe: 'marchio' }, marchio(), h('span', { classe: 'marchio-nome' }, 'ScormCraft')), briciole, h('span', { classe: 'spazio' }),
     // Solo quando la pagina è servita dal ponte locale (experiments/builder-import): importare un corso richiede il core.
     ...(document.querySelector('meta[name="scormcraft-ponte"]') ? [h('button', { type: 'button', classe: 'btn fantasma imp-apri', onClick: () => apriImporta(), title: 'Importa un corso esportato da Rise' }, icona('file', 's'), h('span', { classe: 'testo-btn' }, 'Importa corso'))] : []),
+    ...(document.querySelector('meta[name="scormcraft-ponte"]') ? [h('a', { classe: 'btn fantasma imp-apri', href: 'fedele.html', title: 'Cambia testi e immagini di un corso Rise lasciando il resto identico' }, icona('file', 's'), h('span', { classe: 'testo-btn' }, 'Aggiorna corso Rise'))] : []),
     annulla, ripristina, h('span', { classe: 'sep-v' }),
     h('button', { type: 'button', classe: 'btn fantasma', onClick: () => apriPannelloTema(ctx), title: 'Tema del corso (Ctrl+Alt+T)', 'aria-keyshortcuts': 'Control+Alt+T' }, icona('palette', 's'), h('span', { classe: 'testo-btn' }, 'Tema')), modi, pannello);
   let firma = '';

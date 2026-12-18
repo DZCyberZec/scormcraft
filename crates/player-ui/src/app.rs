@@ -153,7 +153,7 @@ impl Ctl {
         let Some(lms) = self.lms.peek().clone() else { return };
         let Ok(engine) = self.engine.try_read() else { return };
         let state = engine.state();
-        let suspend = scormcraft_player::lms::encode_state(state, lms.suspend_limit());
+        let suspend = scormcraft_player::lms::encode_state(state, engine.course(), lms.suspend_limit());
         let location = engine.current_slide().id().to_string();
         let progress = scormcraft_player::lms::Progress {
             completed: state.completed,
@@ -672,7 +672,7 @@ pub fn Player(
         }
         None => {
             let session = if lms { Lms::connect() } else { None };
-            let resume = session.as_ref().map(Lms::resume).unwrap_or_default();
+            let resume = session.as_ref().map(|s| s.resume(&course)).unwrap_or_default();
             (session, resume)
         }
     });

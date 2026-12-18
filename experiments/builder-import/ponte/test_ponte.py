@@ -18,7 +18,7 @@ def pacchetto(navigazione="free", altri=()):
         blocco("b2", "multimedia", "video", [{"media": {"video": {"key": "v.mp4", "captions": [{"key": "s.vtt", "code": "it"}]}}}]),
         blocco("b3", "interactive", "accordion", [voce("v1", "Prima voce con un titolo lungo oltre ventotto caratteri"), voce("v2", "Seconda voce")]),
         blocco("b4", "knowledgeCheck", "multiple choice", [{"type": "MULTIPLE_CHOICE", "title": "<p>Quale?</p>", "answers": [
-            {"id": "a1", "title": "Uno", "correct": True}, {"id": "a2", "title": "Due", "correct": False, "feedback": "No"}]}]),
+            {"id": "a1", "title": "Uno", "correct": True}, {"id": "a2", "title": "Due", "correct": False, "feedback": "No"}]}]) | {"settings": {"requireCorrectAnswer": True}},
         blocco("b5", "interactive", "tabs", [voce("t1", "Scheda uno"), voce("t2", "Scheda due")]),
     ]
     seconda = [blocco("c1", "text", "heading paragraph", [{"heading": "<p>Intro due</p>", "paragraph": "<p>Uno</p>"}]), {"id": "c2", "type": "divider", "variant": "continue", "items": []},
@@ -200,8 +200,10 @@ class Ponte(unittest.TestCase):
     def test_importa_in_italiano_con_origine_e_note(self):
         d = self.corso()
         self.assertEqual(d["corso"]["metadata"]["language"], "it")
-        self.assertEqual([o["type"] for o in d["origine"]], ["text/heading paragraph", "multimedia/video", "interactive/accordion", "knowledgeCheck/multiple choice", "interactive/tabs",
-                                                          "text/heading paragraph", "text/heading paragraph"])
+        blocchi_rise = ["text/heading paragraph", "multimedia/video", "interactive/accordion", "knowledgeCheck/multiple choice", "interactive/tabs",
+                        "text/heading paragraph", "text/heading paragraph"]
+        # la CLI con le regole del corso le aggiunge in coda, tutt'e due o nessuna
+        self.assertIn([o["type"] for o in d["origine"]], (blocchi_rise, blocchi_rise + ["rule/tracking", "rule/completion"]))
         self.assertTrue(d["note"])
         _, _, voci = self.parti()
         self.assertEqual(voci["layers"][0]["name"], "Prima voce con un titolo lungo oltre ventotto caratteri")

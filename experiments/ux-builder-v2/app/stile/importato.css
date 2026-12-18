@@ -48,6 +48,8 @@
 .imp-img { display: block; max-width: 100%; max-height: 320px; margin-bottom: var(--s2); }
 .b-img.imp-img { width: auto; height: auto; object-fit: contain; } /* `.b-img` del builder riempie la cornice: qui farebbe uscire i campi sotto */
 .imp-video { display: block; width: 100%; max-height: 360px; background: #000; border-radius: var(--r-m); }
+/* Col Tab il fuoco va sui comandi interni del video: il riquadro resta segnato. */
+.imp-video:focus-within { outline: 3px solid var(--abete); outline-offset: 2px; }
 .imp-sostituisci { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: var(--s2); font: 600 13px/1.3 var(--sans); }
 .imp-corpo { padding: var(--s4) var(--s5) var(--s5); overflow: auto; display: grid; gap: var(--s3); font-size: 14px; }
 .dialogo.imp-largo { width: min(1040px, calc(100vw - 32px)); }
@@ -108,3 +110,16 @@
 .imp-schermo { flex: 1; min-height: 0; display: flex; justify-content: center; }
 .imp-schermo iframe { width: 100%; height: 100%; border: 1px solid var(--bordo); border-radius: var(--r-m); background: #fff; }
 .imp-schermo[data-dispositivo="smartphone"] iframe { width: 402px; max-width: 100%; height: 856px; max-height: 100%; border: 6px solid var(--inchiostro); border-radius: 28px; }
+/* esito dell'anteprima: non più alto di un terzo, il player resta visibile */
+.imp-resoconto { flex: none; max-height: 30vh; overflow: auto; padding: var(--s2) var(--s3); border: 2px solid var(--inchiostro); border-radius: var(--r-m); font-size: 14px; }
+.imp-resoconto[hidden] { display: none; }
+.imp-resoconto h3 { margin: 0; font-size: 14px; }
+.imp-resoconto ul, .imp-collegamenti ul { margin: var(--s2) 0; padding-left: var(--s5); display: grid; gap: var(--s2); }
+.imp-libera-avviso:not([hidden]) { border: 2px dashed var(--inchiostro); }
+.imp-schermo.libera iframe { outline: 4px dashed var(--inchiostro); outline-offset: -8px; }
+.imp-collegamenti select { max-width: 100%; }
+.imp-continua { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-bottom: var(--s3); padding: var(--s2) var(--s3); border: 2px dashed var(--inchiostro); border-radius: var(--r-m); font-size: 14px; }
+.imp-continua p { margin: 0; flex: 1 1 260px; }
+.imp-regole, .imp-scelte { margin: 0; padding-left: var(--s5); display: grid; gap: var(--s3); }
+.imp-regole li > .imp-continua-scelta { display: block; margin: var(--s1) 0; max-width: 100%; }
+.imp-porta { margin: 0; font-size: 14px; }

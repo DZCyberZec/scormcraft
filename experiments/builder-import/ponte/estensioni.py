@@ -45,8 +45,19 @@ def quiz_slides(corso):
 
 
 def chiusa_da_domanda(s):
-    """La pagina si sblocca solo con la risposta giusta: con i tentativi limitati chi sbaglia resta fermo per sempre."""
-    return any(t["event"].get("type") == "quizPass" for t in s.get("triggers", []))
+    """La pagina si sblocca solo con la risposta giusta: con i tentativi limitati chi sbaglia resta fermo per sempre.
+    Se la apre anche quella sbagliata, basta rispondere."""
+    triggers = s.get("triggers", [])
+    return (any(t["event"].get("type") == "quizPass" for t in triggers)
+            and not any(t["event"].get("type") == "quizFail" and any(a.get("type") == "unlockNavigation" for a in t["actions"]) for t in triggers))
+
+
+def aspetta_video(s):
+    """La pagina ha un blocco di Avanti che aspetta un video, da solo o insieme a carte, schede o domande."""
+    attesi = {t["event"].get("objectId") for t in s.get("triggers", [])
+              if t["event"].get("type") == "mediaComplete" and any(a.get("type") == "unlockNavigation" for a in t["actions"])}
+    return (any(o.genere_blocco(s, t) for t in s.get("triggers", []))
+            and any(d.get("type") == "video" and d.get("id") in attesi for d in giro(s)))
 
 
 def tentativi(corso, slides, v):
@@ -92,11 +103,11 @@ def del_corso(f, corso, nome, v):
                 corso["metadata"]["supportedLocales"] = list(dict.fromkeys(v if x == f.lingua else x for x in corso["metadata"]["supportedLocales"]))
     elif nome == "navigazione":
         scelta(v, ("free", "linear", "locked"))
-        tenuti_fermi = [o.genere_blocco(s, t) for sc in corso["scenes"] for s in sc["slides"] for t in s.get("triggers", [])]
+        video_tenuti = any(aspetta_video(s) for sc in corso["scenes"] for s in sc["slides"])
         era = nav.get("mode")
         nav["mode"], nav["allowSkip"] = v, v == "free"
         avviso = None
-        if "video" in tenuti_fermi:  # la protezione del player terrebbe fermi i video anche in navigazione libera
+        if video_tenuti:  # la protezione del player terrebbe fermi i video anche in navigazione libera
             if v == "free" and nav.get("videoGuard", "off") != "off":
                 nav["videoGuard"] = "off"
                 avviso = "Navigazione libera: si va avanti senza aspettare video e domande. Ho spento anche la protezione dei video."
@@ -111,13 +122,23 @@ def del_corso(f, corso, nome, v):
         nav["videoGuard"] = scelta(v, ("off", "mobile", "always"))
         blocchi_di_avanti(corso)
     elif nome == "punteggio":
-        punteggio["passingScore"] = float(intero(v, 0, 100))
+        # la soglia sta anche nella regola «punteggio almeno» e nella pagina del punteggio (rise.rs): cambiano insieme,
+        # tranne dove Studio ne ha messa una diversa
+        era, soglia = punteggio.get("passingScore"), float(intero(v, 0, 100))
+        punteggio["passingScore"] = soglia
+        for r in (corso.get("completion") or {}).get("courseRules", []):
+            if r.get("type") == "scoreAtLeast" and r.get("minimum") == era:
+                r["minimum"] = soglia
+        for s in (s for sc in corso["scenes"] for s in sc["slides"]):
+            if s.get("type") == "results" and s.get("passingScore") == era:
+                s["passingScore"] = soglia
     elif nome == "tentativi":
         punteggio["maxAttempts"] = tentativi(corso, quiz_slides(corso), v)
     elif nome == "completamento":
         tipo, _, n = v.partition(":")
         regola = {"type": "allSlides"} if scelta(tipo, ("pagine", "viste")) == "pagine" else {"type": "percentViewed", "minimum": float(intero(n, 1, 100))}
-        corso["completion"] = {"courseRules": [regola], "logicOperator": "all"}
+        superare = [r for r in (corso.get("completion") or {}).get("courseRules", []) if r.get("type") == "scoreAtLeast"]
+        corso["completion"] = {"courseRules": [regola, *superare], "logicOperator": "all"}
     else:
         raise Rifiuto("Proprietà non prevista.")
 
